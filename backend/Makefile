@@ -9,15 +9,20 @@ run:
 worker:
 	go run ./cmd/worker
 
-# Migration'lar direct connection (DATABASE_URL) ile çalışır — pooler ile değil.
+# Migration'lar embed.FS + golang-migrate ile cmd/migrate binary'sinden çalışır
+# (ayrı `migrate` CLI kurulumu gerekmez). DATABASE_URL cmd/migrate tarafından .env'den okunur.
 migrate-up:
-	migrate -path infrastructure/db/migrations -database "$(DATABASE_URL)" up
+	go run ./cmd/migrate up
 
 migrate-down:
-	migrate -path infrastructure/db/migrations -database "$(DATABASE_URL)" down 1
+	go run ./cmd/migrate down
 
-migrate-create:
-	migrate create -ext sql -dir infrastructure/db/migrations -seq $(name)
+migrate-version:
+	go run ./cmd/migrate version
+
+# Yeni migration iskeleti üretmek için golang-migrate CLI gerekir (opsiyonel):
+#   migrate create -ext sql -dir infrastructure/db/migrations -seq $(name)
+# CLI yoksa .up.sql / .down.sql çiftini elle oluştur.
 
 # Seed (referans veri) — idempotent, manuel tetiklenir (SPEC §3.2.6).
 seed:

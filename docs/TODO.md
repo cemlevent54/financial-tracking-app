@@ -29,7 +29,7 @@
 - Direct connection (5432) ve pooler/Supavisor (6543) bağlantı dizeleri alınacak (SPEC §1.4)
 - `DATABASE_URL` (migration) ve `DATABASE_POOL_URL` (uygulama) env değişkenleri tanımlanacak
 
-[ ] golang-migrate kurulumu ve Makefile komutlarının eklenmesi (SPEC §3.2.5):
+[x] golang-migrate kurulumu ve Makefile komutlarının eklenmesi (SPEC §3.2.5):
 - `migrate-up`, `migrate-down`, `migrate-create` hedefleri Makefile'a eklenecek
 
 ### 1. Migration Altyapısı Temeli
