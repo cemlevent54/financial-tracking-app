@@ -124,6 +124,13 @@ definitions:
       value_date:
         type: string
     type: object
+  internal_modules_networth.createReq:
+    properties:
+      note:
+        type: string
+      snapshot_date:
+        type: string
+    type: object
   internal_modules_recurringrules.recurringRuleReq:
     properties:
       account_id:
@@ -1128,6 +1135,63 @@ paths:
       summary: Yeni değer girişi ekle
       tags:
       - investments
+  /net-worth-snapshots:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Net varlık geçmişini listele
+      tags:
+      - net-worth
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Anlık görüntü bilgileri (opsiyonel)
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_modules_networth.createReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Manuel net varlık anlık görüntüsü oluştur
+      tags:
+      - net-worth
+  /net-worth-snapshots/latest:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Güncel net varlığı getir
+      tags:
+      - net-worth
   /recurring-rules:
     get:
       produces:

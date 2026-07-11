@@ -10,13 +10,13 @@ import (
 )
 
 var (
-	ErrInvalidType        = errors.New("type must be 'income' or 'expense'")
-	ErrInvalidCurrency    = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidFrequency   = errors.New("frequency must be 'monthly' or 'yearly'")
-	ErrInvalidDayOfMonth  = errors.New("day_of_month must be between 1 and 31")
-	ErrInvalidAmount      = errors.New("amount must be greater than zero")
-	ErrCategoryRequired   = errors.New("category_id is required")
-	ErrStartDateRequired  = errors.New("start_date is required")
+	ErrInvalidType       = errors.New("type must be 'income' or 'expense'")
+	ErrInvalidCurrency   = errors.New("currency must be 'TRY' or 'USD'")
+	ErrInvalidFrequency  = errors.New("frequency must be 'monthly' or 'yearly'")
+	ErrInvalidDayOfMonth = errors.New("day_of_month must be between 1 and 31")
+	ErrInvalidAmount     = errors.New("amount must be greater than zero")
+	ErrCategoryRequired  = errors.New("category_id is required")
+	ErrStartDateRequired = errors.New("start_date is required")
 )
 
 const (

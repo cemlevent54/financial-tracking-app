@@ -8,6 +8,7 @@ import (
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
+	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"net/http"
@@ -28,6 +29,7 @@ func NewRouter(
 	creditCardsHandler *creditcards.Handler,
 	investmentsHandler *investments.Handler,
 	exchangeRatesHandler *exchangerates.Handler,
+	netWorthHandler *networth.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -138,6 +140,13 @@ func NewRouter(
 			r.Get("/", exchangeRatesHandler.List)
 			r.Get("/latest", exchangeRatesHandler.Latest)
 			r.Post("/", exchangeRatesHandler.Create)
+		})
+
+		r.Route("/net-worth-snapshots", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", netWorthHandler.List)
+			r.Get("/latest", netWorthHandler.Latest)
+			r.Post("/", netWorthHandler.Create)
 		})
 	})
 

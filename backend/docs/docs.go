@@ -1544,6 +1544,101 @@ const docTemplate = `{
                 }
             }
         },
+        "/net-worth-snapshots": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "net-worth"
+                ],
+                "summary": "Net varlık geçmişini listele",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "net-worth"
+                ],
+                "summary": "Manuel net varlık anlık görüntüsü oluştur",
+                "parameters": [
+                    {
+                        "description": "Anlık görüntü bilgileri (opsiyonel)",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_modules_networth.createReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/net-worth-snapshots/latest": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "net-worth"
+                ],
+                "summary": "Güncel net varlığı getir",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/recurring-rules": {
             "get": {
                 "security": [
@@ -2217,6 +2312,17 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "value_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_modules_networth.createReq": {
+            "type": "object",
+            "properties": {
+                "note": {
+                    "type": "string"
+                },
+                "snapshot_date": {
                     "type": "string"
                 }
             }

@@ -38,6 +38,17 @@ func main() {
 		log.Fatalf("cron: generate_recurring kaydı başarısız: %v", err)
 	}
 
+	// Her ayın 1'i 00:15 — her kullanıcı için nakit+yatırım−borç net varlık snapshot'ı ekler.
+	if _, err := c.AddFunc("15 0 1 * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer jobCancel()
+		if err := jobs.SnapshotNetWorth(jobCtx, pool, time.Now()); err != nil {
+			log.Printf("snapshot_net_worth failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: snapshot_net_worth kaydı başarısız: %v", err)
+	}
+
 	log.Println("worker: cron started")
 	c.Run()
 }

@@ -189,17 +189,19 @@
 [x] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET /api/v1/exchange-rates`, `GET /api/v1/exchange-rates/latest`, `POST /api/v1/exchange-rates` (manuel giriş)
 
-[ ] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
+[x] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
 - Alanlar: id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source (cron/manual), note, created_at
 - İndeks: (user_id, snapshot_date)
+- Migration hazır (000015), veritabanına uygulanması kullanıcı tarafından yapılacak
 
-[ ] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
+[x] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
 - Her ayın 1'i 00:15'te her kullanıcı için nakit+yatırım−borç hesaplayıp yeni snapshot ekler
+- Aktif hesap/yatırım/kredi kartlarının en güncel bakiyeleri kullanılır, USD tutarlar en son USDTRY kuruyla TRY'ye çevrilir; kur hiç girilmemişse çalıştırma o an atlanır
 
-[ ] Net varlık API endpoint'lerinin yazılması (SPEC §3.7):
-- `GET /api/v1/net-worth-snapshots`, `GET /api/v1/net-worth-snapshots/latest`, `POST /api/v1/net-worth-snapshots` (manuel anlık görüntü)
+[x] Net varlık API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET /api/v1/net-worth-snapshots`, `GET /api/v1/net-worth-snapshots/latest`, `POST /api/v1/net-worth-snapshots` (manuel anlık görüntü — cron ile aynı hesaplamayı `source=manual` olarak tetikler)
 
-[ ] Frontend: `/net-varlik` sayfasının temel görünümünün oluşturulması:
+[x] Frontend: `/net-varlik` sayfasının temel görünümünün oluşturulması:
 - Güncel net varlık kartı (nakit/yatırım/borç kırılımı + toplam)
 
 ### 11. Dashboard ve Takvim

@@ -12,6 +12,7 @@ import (
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
+	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"log"
@@ -73,7 +74,11 @@ func main() {
 	exchangeRatesSvc := exchangerates.NewService(exchangeRatesRepo)
 	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
 
-	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler)
+	netWorthRepo := networth.NewRepository(pool)
+	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)
+	netWorthHandler := networth.NewHandler(netWorthSvc)
+
+	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler)
 
 	port := os.Getenv("PORT")
 	if port == "" {

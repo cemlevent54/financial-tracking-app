@@ -17,8 +17,8 @@ var (
 )
 
 const (
-	defaultCurrency       = "TRY"
-	defaultBalanceStatus  = "pending"
+	defaultCurrency      = "TRY"
+	defaultBalanceStatus = "pending"
 )
 
 type Service interface {

@@ -1,0 +1,129 @@
+package networth
+
+import (
+	"context"
+	"errors"
+	"finans-app-backend/internal/models"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var ErrSnapshotNotFound = errors.New("net worth snapshot not found")
+
+type Repository interface {
+	SumCashTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error)
+	SumInvestmentTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error)
+	SumDebtTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error)
+
+	CreateSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error
+	ListByUser(ctx context.Context, userID uuid.UUID) ([]models.NetWorthSnapshot, error)
+	LatestByUser(ctx context.Context, userID uuid.UUID) (*models.NetWorthSnapshot, error)
+}
+
+type netWorthRepository struct {
+	db *pgxpool.Pool
+}
+
+func NewRepository(db *pgxpool.Pool) Repository {
+	return &netWorthRepository{db: db}
+}
+
+func (r *netWorthRepository) SumCashTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error) {
+	q := `
+		SELECT COALESCE(SUM(CASE WHEN latest.currency = 'TRY' THEN latest.balance ELSE latest.balance * $2 END), 0)
+		FROM (
+			SELECT DISTINCT ON (cb.account_id) cb.balance, cb.currency
+			FROM cash_balances cb
+			JOIN accounts a ON a.id = cb.account_id
+			WHERE a.user_id = $1 AND a.is_active = TRUE
+			ORDER BY cb.account_id, cb.balance_date DESC, cb.entered_at DESC
+		) latest
+	`
+	var total float64
+	err := r.db.QueryRow(ctx, q, userID, usdRate).Scan(&total)
+	return total, err
+}
+
+func (r *netWorthRepository) SumInvestmentTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error) {
+	q := `
+		SELECT COALESCE(SUM(CASE WHEN latest.currency = 'TRY' THEN latest.value ELSE latest.value * $2 END), 0)
+		FROM (
+			SELECT DISTINCT ON (iv.investment_id) iv.value, i.currency
+			FROM investment_values iv
+			JOIN investments i ON i.id = iv.investment_id
+			WHERE i.user_id = $1 AND i.is_active = TRUE
+			ORDER BY iv.investment_id, iv.entered_at DESC
+		) latest
+	`
+	var total float64
+	err := r.db.QueryRow(ctx, q, userID, usdRate).Scan(&total)
+	return total, err
+}
+
+func (r *netWorthRepository) SumDebtTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error) {
+	q := `
+		SELECT COALESCE(SUM(CASE WHEN latest.currency = 'TRY' THEN latest.balance ELSE latest.balance * $2 END), 0)
+		FROM (
+			SELECT DISTINCT ON (ccb.credit_card_id) ccb.balance, ccb.currency
+			FROM credit_card_balances ccb
+			JOIN credit_cards cc ON cc.id = ccb.credit_card_id
+			WHERE cc.user_id = $1 AND cc.is_active = TRUE
+			ORDER BY ccb.credit_card_id, ccb.snapshot_date DESC, ccb.entered_at DESC
+		) latest
+	`
+	var total float64
+	err := r.db.QueryRow(ctx, q, userID, usdRate).Scan(&total)
+	return total, err
+}
+
+func (r *netWorthRepository) CreateSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error {
+	q := `INSERT INTO net_worth_snapshots
+		(id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source, note)
+	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+	      RETURNING created_at`
+	return r.db.QueryRow(ctx, q, s.ID, s.UserID, s.SnapshotDate, s.TotalCashTRY, s.TotalInvestmentTRY,
+		s.TotalDebtTRY, s.NetWorthTRY, s.ExchangeRateUsed, s.Source, s.Note).Scan(&s.CreatedAt)
+}
+
+func (r *netWorthRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]models.NetWorthSnapshot, error) {
+	q := `SELECT id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try,
+	      net_worth_try, exchange_rate_used, source, note, created_at
+	      FROM net_worth_snapshots WHERE user_id = $1 ORDER BY snapshot_date DESC, created_at DESC`
+	rows, err := r.db.Query(ctx, q, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []models.NetWorthSnapshot{}
+	for rows.Next() {
+		var s models.NetWorthSnapshot
+		if err := rows.Scan(&s.ID, &s.UserID, &s.SnapshotDate, &s.TotalCashTRY, &s.TotalInvestmentTRY,
+			&s.TotalDebtTRY, &s.NetWorthTRY, &s.ExchangeRateUsed, &s.Source, &s.Note, &s.CreatedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, s)
+	}
+	return list, rows.Err()
+}
+
+func (r *netWorthRepository) LatestByUser(ctx context.Context, userID uuid.UUID) (*models.NetWorthSnapshot, error) {
+	q := `SELECT id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try,
+	      net_worth_try, exchange_rate_used, source, note, created_at
+	      FROM net_worth_snapshots WHERE user_id = $1
+	      ORDER BY snapshot_date DESC, created_at DESC LIMIT 1`
+	var s models.NetWorthSnapshot
+	err := r.db.QueryRow(ctx, q, userID).Scan(
+		&s.ID, &s.UserID, &s.SnapshotDate, &s.TotalCashTRY, &s.TotalInvestmentTRY,
+		&s.TotalDebtTRY, &s.NetWorthTRY, &s.ExchangeRateUsed, &s.Source, &s.Note, &s.CreatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrSnapshotNotFound
+		}
+		return nil, err
+	}
+	return &s, nil
+}
