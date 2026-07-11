@@ -1,8 +1,34 @@
 package response
 
-// Standart API response formatı (SPEC §3.5): { success, data, message }.
-type Envelope struct {
+import (
+	"encoding/json"
+	"net/http"
+)
+
+type APIResponse struct {
 	Success bool        `json:"success"`
 	Data    interface{} `json:"data,omitempty"`
 	Message string      `json:"message,omitempty"`
+}
+
+func JSON(w http.ResponseWriter, statusCode int, data interface{}, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	json.NewEncoder(w).Encode(APIResponse{
+		Success: statusCode >= 200 && statusCode < 300,
+		Data:    data,
+		Message: message,
+	})
+}
+
+func OK(w http.ResponseWriter, data interface{}, message string) {
+	JSON(w, http.StatusOK, data, message)
+}
+
+func Created(w http.ResponseWriter, data interface{}, message string) {
+	JSON(w, http.StatusCreated, data, message)
+}
+
+func Error(w http.ResponseWriter, statusCode int, message string) {
+	JSON(w, statusCode, nil, message)
 }

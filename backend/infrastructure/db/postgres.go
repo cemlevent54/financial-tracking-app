@@ -1,4 +1,32 @@
 package db
 
-// pgxpool bağlantı kurulumu (SPEC §1.4, §3.1).
-// Uygulama DATABASE_POOL_URL (pooler/6543) ile bağlanır; migration'lar DATABASE_URL (direct/5432).
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func NewPostgresPool(ctx context.Context) (*pgxpool.Pool, error) {
+	dbURL := os.Getenv("DATABASE_POOL_URL")
+	if dbURL == "" {
+		return nil, fmt.Errorf("DATABASE_POOL_URL is not set in environment")
+	}
+
+	config, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse db config: %w", err)
+	}
+
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to db: %w", err)
+	}
+
+	if err := pool.Ping(ctx); err != nil {
+		return nil, fmt.Errorf("db ping failed: %w", err)
+	}
+
+	return pool, nil
+}

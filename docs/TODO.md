@@ -34,11 +34,11 @@
 
 ### 1. Migration Altyapısı Temeli
 
-[ ] Veritabanına extension + trigger migration'ının eklenmesi (SPEC §3.2.3, migration 000001):
+[x] Veritabanına extension + trigger migration'ının eklenmesi (SPEC §3.2.3, migration 000001):
 - `pgcrypto` extension etkinleştirilecek
 - Ortak `set_updated_at()` trigger fonksiyonu tanımlanacak
 
-[ ] Veritabanına `users` tablosunun eklenmesi (SPEC §2.2, migration 000002):
+[x] Veritabanına `users` tablosunun eklenmesi (SPEC §2.2, migration 000002):
 - Alanlar: id, email, password_hash, name, is_active, last_login_at, created_at, updated_at
 - `trg_users_updated_at` trigger'ı bağlanacak
 

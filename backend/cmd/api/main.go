@@ -1,28 +1,43 @@
 package main
 
 import (
+	"context"
+	"finans-app-backend/infrastructure/config"
+	"finans-app-backend/infrastructure/db"
+	internalhttp "finans-app-backend/internal/http"
+	"finans-app-backend/internal/modules/auth"
 	"log"
 	"net/http"
+	"os"
+	"time"
 )
 
 func main() {
-	mux := http.NewServeMux()
+	config.LoadDotEnv(".env")
 
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"success":true,"data":{"status":"ok"},"message":"healthy"}`))
-	})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"success":true,"data":{},"message":"finans-app-backend up"}`))
-	})
+	pool, err := db.NewPostgresPool(ctx)
+	if err != nil {
+		log.Fatalf("Veritabanı bağlantı hatası: %v", err)
+	}
+	defer pool.Close()
 
-	addr := ":8080"
+	// Init modules
+	authRepo := auth.NewRepository(pool)
+	authSvc := auth.NewService(authRepo)
+	authHandler := auth.NewHandler(authSvc)
+
+	r := internalhttp.NewRouter(authHandler)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	addr := ":" + port
 	log.Printf("API listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	if err := http.ListenAndServe(addr, r); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -1,0 +1,149 @@
+package auth
+
+import (
+	"encoding/json"
+	"finans-app-backend/internal/http/response"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Handler struct {
+	svc Service
+}
+
+func NewHandler(svc Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+type registerReq struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Name     string `json:"name"`
+}
+
+func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+	var req registerReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	user, err := h.svc.Register(r.Context(), req.Email, req.Password, req.Name)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Created(w, user, "User registered successfully")
+}
+
+type loginReq struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	var req loginReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	userAgent := r.UserAgent()
+	ip := r.RemoteAddr // normally extract from headers if proxy
+
+	accessToken, refreshToken, err := h.svc.Login(r.Context(), req.Email, req.Password, userAgent, ip)
+	if err != nil {
+		if err == ErrInvalidCredentials {
+			response.Error(w, http.StatusUnauthorized, "Invalid credentials")
+		} else {
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    refreshToken,
+		Path:     "/api/v1/auth", // restrict to auth endpoints
+		HttpOnly: true,
+		Secure:   false, // set true in prod
+		SameSite: http.SameSiteLaxMode,
+		Expires:  time.Now().Add(7 * 24 * time.Hour),
+	})
+
+	response.OK(w, map[string]string{"access_token": accessToken}, "Login successful")
+}
+
+func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("refresh_token")
+	if err != nil {
+		response.Error(w, http.StatusUnauthorized, "Refresh token missing")
+		return
+	}
+
+	userAgent := r.UserAgent()
+	ip := r.RemoteAddr
+
+	accessToken, newRefreshToken, err := h.svc.Refresh(r.Context(), cookie.Value, userAgent, ip)
+	if err != nil {
+		response.Error(w, http.StatusUnauthorized, "Invalid or expired refresh token")
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    newRefreshToken,
+		Path:     "/api/v1/auth",
+		HttpOnly: true,
+		Secure:   false,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  time.Now().Add(7 * 24 * time.Hour),
+	})
+
+	response.OK(w, map[string]string{"access_token": accessToken}, "Token refreshed")
+}
+
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("refresh_token")
+	if err == nil && cookie.Value != "" {
+		_ = h.svc.Logout(r.Context(), cookie.Value)
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    "",
+		Path:     "/api/v1/auth",
+		HttpOnly: true,
+		MaxAge:   -1,
+	})
+
+	response.OK(w, nil, "Logged out successfully")
+}
+
+type contextKey string
+const UserIDKey contextKey = "user_id"
+
+func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
+	userIDStr, ok := r.Context().Value(UserIDKey).(string)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	uid, err := uuid.Parse(userIDStr)
+	if err != nil {
+		response.Error(w, http.StatusUnauthorized, "Invalid user ID")
+		return
+	}
+
+	user, err := h.svc.Me(r.Context(), uid)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.OK(w, user, "User fetched")
+}
