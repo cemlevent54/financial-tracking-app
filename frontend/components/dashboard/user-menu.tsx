@@ -1,0 +1,60 @@
+"use client";
+
+import { LogOut, User as UserIcon } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+function initials(name?: string) {
+  if (!name) return "?";
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+}
+
+export function UserMenu() {
+  const { user, logout } = useAuth();
+  const name = user?.name ?? "Misafir";
+  const email = user?.email ?? "Giriş yapılmadı";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-9 gap-2 px-2">
+          <Avatar className="h-7 w-7">
+            <AvatarFallback className="bg-primary/15 text-xs font-medium text-primary">
+              {initials(user?.name)}
+            </AvatarFallback>
+          </Avatar>
+          <span className="hidden text-sm font-medium sm:inline">{name}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="flex flex-col">
+          <span>{name}</span>
+          <span className="text-xs font-normal text-muted-foreground">{email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled>
+          <UserIcon className="mr-2 h-4 w-4" />
+          Hesabım
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">
+          <LogOut className="mr-2 h-4 w-4" />
+          Çıkış yap
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

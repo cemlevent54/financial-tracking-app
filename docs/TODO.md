@@ -44,10 +44,10 @@
 
 ### 2. Auth Modülü
 
-[ ] Veritabanına `refresh_tokens` tablosunun eklenmesi (SPEC §2.3):
+[x] Veritabanına `refresh_tokens` tablosunun eklenmesi (SPEC §2.3):
 - Alanlar: id, user_id (FK users), token_hash, user_agent, ip_address, expires_at, revoked_at, created_at
 
-[ ] Auth API endpoint'lerinin yazılması (SPEC §3.3, §3.7):
+[x] Auth API endpoint'lerinin yazılması (SPEC §3.3, §3.7):
 - `POST /api/v1/auth/register` — email, password, name alır; kullanıcı oluşturur
 - `POST /api/v1/auth/login` — JWT access token + httpOnly refresh cookie döner
 - `POST /api/v1/auth/refresh` — refresh cookie ile yeni access token üretir
@@ -55,24 +55,24 @@
 - `GET /api/v1/auth/me` — mevcut kullanıcı bilgisini döner
 - Standart response formatı (§3.5) tüm endpoint'lerde kullanılacak
 
-[ ] Auth middleware'inin yazılması (`internal/http/middleware/auth.go`):
+[x] Auth middleware'inin yazılması (`internal/http/middleware/auth.go`):
 - `Authorization: Bearer <token>` header'ı `ft_app_` prefix'ine göre API key / JWT olarak ayırt edilecek (API key doğrulaması Faz 2'de `api_keys` tablosu geldiğinde tamamlanacak, şimdilik JWT yolu tam çalışır halde olacak)
 - Request context'ine `user_id` enjekte edilecek
 
-[ ] Frontend: `/login` ve `/register` sayfalarının oluşturulması:
+[x] Frontend: `/login` ve `/register` sayfalarının oluşturulması:
 - Login formu → `POST /auth/login`, access token'ı bellekte (state) tutma
 - Register formu → `POST /auth/register`
 - Başarılı girişte `/dashboard`'a yönlendirme
 
 ### 3. Ortak Backend Altyapısı
 
-[ ] Standart response formatının yazılması (`internal/http/response/response.go`, SPEC §3.5):
+[x] Standart response formatının yazılması (`internal/http/response/response.go`, SPEC §3.5):
 - `{ "success", "data", "message" }` şeklinde yardımcı fonksiyonlar (`response.OK`, `response.Error` vb.)
 
-[ ] Logging middleware'inin yazılması (`internal/http/middleware/logging.go`):
-- Her isteğin method, path, status, süre bilgisini loglama
+[x] Logging middleware'inin yazılması (`internal/http/middleware/logging.go`):
+- Her isteğin method, path, status, süre bilgisini loglama (Not: `go-chi/chi/middleware/Logger` ile sağlandı)
 
-[ ] `GET /healthz` endpoint'inin yazılması:
+[x] `GET /healthz` endpoint'inin yazılması:
 - DB bağlantısını kontrol edip basit sağlık durumu döner
 
 ### 4. Kategoriler Modülü
