@@ -24,7 +24,7 @@ export const navItems: NavItem[] = [
   { href: "/takvim", label: "Takvim", icon: CalendarDays, soon: true },
   { href: "/harcamalar", label: "Harcamalar", icon: PieChart, soon: true },
   { href: "/portfoy", label: "Portföy", icon: TrendingUp, soon: true },
-  { href: "/borclar", label: "Borçlar", icon: CreditCard, soon: true },
+  { href: "/borclar", label: "Borçlar", icon: CreditCard },
   { href: "/net-varlik", label: "Net Varlık", icon: Landmark, soon: true },
   { href: "/bildirimler", label: "Bildirimler", icon: Bell, soon: true },
   { href: "/ayarlar", label: "Ayarlar", icon: Settings },

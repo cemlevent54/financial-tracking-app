@@ -8,6 +8,7 @@ import (
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
 	"finans-app-backend/internal/modules/categories"
+	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"log"
@@ -49,7 +50,11 @@ func main() {
 	recurringRulesSvc := recurringrules.NewService(recurringRulesRepo)
 	recurringRulesHandler := recurringrules.NewHandler(recurringRulesSvc)
 
-	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler)
+	creditCardsRepo := creditcards.NewRepository(pool)
+	creditCardsSvc := creditcards.NewService(creditCardsRepo)
+	creditCardsHandler := creditcards.NewHandler(creditCardsSvc)
+
+	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler)
 
 	port := os.Getenv("PORT")
 	if port == "" {

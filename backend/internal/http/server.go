@@ -5,6 +5,7 @@ import (
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
 	"finans-app-backend/internal/modules/categories"
+	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"net/http"
@@ -21,6 +22,7 @@ func NewRouter(
 	accountsHandler *accounts.Handler,
 	transactionsHandler *transactions.Handler,
 	recurringRulesHandler *recurringrules.Handler,
+	creditCardsHandler *creditcards.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -91,6 +93,18 @@ func NewRouter(
 			r.Get("/{id}", recurringRulesHandler.Get)
 			r.Put("/{id}", recurringRulesHandler.Update)
 			r.Delete("/{id}", recurringRulesHandler.Delete)
+		})
+
+		r.Route("/credit-cards", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", creditCardsHandler.List)
+			r.Post("/", creditCardsHandler.Create)
+			r.Get("/{id}", creditCardsHandler.Get)
+			r.Put("/{id}", creditCardsHandler.Update)
+			r.Delete("/{id}", creditCardsHandler.Delete)
+			r.Get("/{id}/balances", creditCardsHandler.ListBalances)
+			r.Post("/{id}/balances", creditCardsHandler.CreateBalance)
+			r.Patch("/{id}/balances/{balanceId}/status", creditCardsHandler.UpdateBalanceStatus)
 		})
 	})
 

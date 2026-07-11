@@ -139,18 +139,19 @@
 
 ### 8. Kredi Kartları Modülü
 
-[ ] Veritabanına `credit_cards` tablosunun eklenmesi (SPEC §2.9):
+[x] Veritabanına `credit_cards` tablosunun eklenmesi (SPEC §2.9):
 - Alanlar: id, user_id, name, bank_name, statement_day, due_day, is_active, created_at
 
-[ ] Veritabanına `credit_card_balances` tablosunun eklenmesi (SPEC §2.10):
+[x] Veritabanına `credit_card_balances` tablosunun eklenmesi (SPEC §2.10):
 - Alanlar: id, credit_card_id, balance, currency, snapshot_date, due_date, status (pending/paid), note, entered_at — her ekstre girişi her zaman yeni satır
 - İndeks: (credit_card_id, snapshot_date)
 
-[ ] Kredi kartları API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Kredi kartları API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/credit-cards`, `GET/PUT/DELETE /api/v1/credit-cards/{id}`
 - `GET/POST /api/v1/credit-cards/{id}/balances`
+- Ek: `PATCH /api/v1/credit-cards/{id}/balances/{balanceId}/status` — SPEC §3.7 listesinde yok ama frontend'in "ödeme durumu güncelleme" ihtiyacı için eklendi (transactions'daki PATCH .../status ile aynı desen)
 
-[ ] Frontend: `/borclar` sayfasının oluşturulması:
+[x] Frontend: `/borclar` sayfasının oluşturulması:
 - Kart listesi ve güncel bakiyeler (en son snapshot_date'e göre)
 - Bakiye geçmişi grafiği (borç azalma trendi)
 - Yeni ekstre/bakiye girişi formu, ödeme durumu (pending/paid) güncelleme
