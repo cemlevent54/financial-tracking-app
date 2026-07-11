@@ -182,10 +182,11 @@
 
 ### 10. Döviz Kuru (Manuel) ve Net Varlık Modülü
 
-[ ] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
+[x] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
 - Alanlar: id, currency_pair (varsayılan USDTRY), rate, effective_date, source (manual/auto), entered_at
+- Migration hazır (000014), veritabanına uygulanması kullanıcı tarafından yapılacak
 
-[ ] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET /api/v1/exchange-rates`, `GET /api/v1/exchange-rates/latest`, `POST /api/v1/exchange-rates` (manuel giriş)
 
 [ ] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):

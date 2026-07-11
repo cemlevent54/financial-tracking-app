@@ -6,6 +6,7 @@ import (
 	"finans-app-backend/internal/modules/auth"
 	"finans-app-backend/internal/modules/categories"
 	"finans-app-backend/internal/modules/creditcards"
+	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
@@ -26,6 +27,7 @@ func NewRouter(
 	recurringRulesHandler *recurringrules.Handler,
 	creditCardsHandler *creditcards.Handler,
 	investmentsHandler *investments.Handler,
+	exchangeRatesHandler *exchangerates.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -129,6 +131,13 @@ func NewRouter(
 			r.Delete("/{id}", investmentsHandler.Delete)
 			r.Get("/{id}/values", investmentsHandler.ListValues)
 			r.Post("/{id}/values", investmentsHandler.CreateValue)
+		})
+
+		r.Route("/exchange-rates", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", exchangeRatesHandler.List)
+			r.Get("/latest", exchangeRatesHandler.Latest)
+			r.Post("/", exchangeRatesHandler.Create)
 		})
 	})
 
