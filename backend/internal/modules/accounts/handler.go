@@ -37,6 +37,13 @@ type accountReq struct {
 	Currency    string `json:"currency"`
 }
 
+// List godoc
+// @Summary      Hesapları listele
+// @Tags         accounts
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Router       /accounts [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -52,6 +59,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Accounts fetched")
 }
 
+// Create godoc
+// @Summary      Hesap oluştur
+// @Tags         accounts
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body accountReq true "Hesap bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /accounts [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -79,6 +96,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	response.Created(w, a, "Account created")
 }
 
+// Get godoc
+// @Summary      Hesap getir
+// @Tags         accounts
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Hesap ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /accounts/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -105,6 +131,18 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, a, "Account fetched")
 }
 
+// Update godoc
+// @Summary      Hesap güncelle
+// @Tags         accounts
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Hesap ID"
+// @Param        body body accountReq true "Hesap bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /accounts/{id} [put]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -140,6 +178,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, a, "Account updated")
 }
 
+// Delete godoc
+// @Summary      Hesap sil (soft delete)
+// @Tags         accounts
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Hesap ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /accounts/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -172,6 +219,15 @@ type balanceReq struct {
 	Note        *string `json:"note"`
 }
 
+// ListBalances godoc
+// @Summary      Hesap bakiye geçmişi
+// @Tags         accounts
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Hesap ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /accounts/{id}/balances [get]
 func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -198,6 +254,18 @@ func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Balances fetched")
 }
 
+// CreateBalance godoc
+// @Summary      Yeni bakiye girişi ekle
+// @Tags         accounts
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Hesap ID"
+// @Param        body body balanceReq true "Bakiye bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /accounts/{id}/balances [post]
 func (h *Handler) CreateBalance(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {

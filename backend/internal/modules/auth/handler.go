@@ -23,6 +23,15 @@ type registerReq struct {
 	Name     string `json:"name"`
 }
 
+// Register godoc
+// @Summary      Kullanıcı kaydı
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body body registerReq true "Kayıt bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /auth/register [post]
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	var req registerReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -44,6 +53,15 @@ type loginReq struct {
 	Password string `json:"password"`
 }
 
+// Login godoc
+// @Summary      Giriş yap
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body body loginReq true "Giriş bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      401 {object} response.APIResponse
+// @Router       /auth/login [post]
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -77,6 +95,13 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, map[string]string{"access_token": accessToken}, "Login successful")
 }
 
+// Refresh godoc
+// @Summary      Access token yenile
+// @Tags         auth
+// @Produce      json
+// @Success      200 {object} response.APIResponse
+// @Failure      401 {object} response.APIResponse
+// @Router       /auth/refresh [post]
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("refresh_token")
 	if err != nil {
@@ -106,6 +131,12 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, map[string]string{"access_token": accessToken}, "Token refreshed")
 }
 
+// Logout godoc
+// @Summary      Çıkış yap
+// @Tags         auth
+// @Produce      json
+// @Success      200 {object} response.APIResponse
+// @Router       /auth/logout [post]
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("refresh_token")
 	if err == nil && cookie.Value != "" {
@@ -126,6 +157,14 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 type contextKey string
 const UserIDKey contextKey = "user_id"
 
+// Me godoc
+// @Summary      Mevcut kullanıcı bilgisi
+// @Tags         auth
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Failure      401 {object} response.APIResponse
+// @Router       /auth/me [get]
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	userIDStr, ok := r.Context().Value(UserIDKey).(string)
 	if !ok {

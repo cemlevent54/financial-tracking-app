@@ -1,0 +1,1075 @@
+basePath: /api/v1
+definitions:
+  finans-app-backend_internal_http_response.APIResponse:
+    properties:
+      data: {}
+      message:
+        type: string
+      success:
+        type: boolean
+    type: object
+  internal_modules_accounts.accountReq:
+    properties:
+      account_type:
+        type: string
+      currency:
+        type: string
+      name:
+        type: string
+    type: object
+  internal_modules_accounts.balanceReq:
+    properties:
+      balance:
+        type: number
+      balance_date:
+        type: string
+      currency:
+        type: string
+      note:
+        type: string
+    type: object
+  internal_modules_auth.loginReq:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  internal_modules_auth.registerReq:
+    properties:
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        type: string
+    type: object
+  internal_modules_categories.categoryReq:
+    properties:
+      color_hex:
+        type: string
+      icon:
+        type: string
+      name:
+        type: string
+      type:
+        type: string
+    type: object
+  internal_modules_creditcards.balanceReq:
+    properties:
+      balance:
+        type: number
+      currency:
+        type: string
+      due_date:
+        type: string
+      note:
+        type: string
+      snapshot_date:
+        type: string
+      status:
+        type: string
+    type: object
+  internal_modules_creditcards.balanceStatusReq:
+    properties:
+      status:
+        type: string
+    type: object
+  internal_modules_creditcards.creditCardReq:
+    properties:
+      bank_name:
+        type: string
+      due_day:
+        type: integer
+      name:
+        type: string
+      statement_day:
+        type: integer
+    type: object
+  internal_modules_recurringrules.recurringRuleReq:
+    properties:
+      account_id:
+        type: string
+      amount:
+        type: number
+      category_id:
+        type: string
+      currency:
+        type: string
+      day_of_month:
+        type: integer
+      end_date:
+        type: string
+      frequency:
+        type: string
+      note:
+        type: string
+      start_date:
+        type: string
+      type:
+        type: string
+    type: object
+  internal_modules_transactions.statusReq:
+    properties:
+      status:
+        type: string
+    type: object
+  internal_modules_transactions.transactionReq:
+    properties:
+      account_id:
+        type: string
+      amount:
+        type: number
+      category_id:
+        type: string
+      currency:
+        type: string
+      note:
+        type: string
+      status:
+        type: string
+      transaction_date:
+        type: string
+      type:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: Kişisel finans takip uygulaması REST API (SPEC.md).
+  title: Finans Takip API
+  version: "1.0"
+paths:
+  /accounts:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hesapları listele
+      tags:
+      - accounts
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Hesap bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_accounts.accountReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hesap oluştur
+      tags:
+      - accounts
+  /accounts/{id}:
+    delete:
+      parameters:
+      - description: Hesap ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hesap sil (soft delete)
+      tags:
+      - accounts
+    get:
+      parameters:
+      - description: Hesap ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hesap getir
+      tags:
+      - accounts
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Hesap ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Hesap bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_accounts.accountReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hesap güncelle
+      tags:
+      - accounts
+  /accounts/{id}/balances:
+    get:
+      parameters:
+      - description: Hesap ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hesap bakiye geçmişi
+      tags:
+      - accounts
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Hesap ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Bakiye bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_accounts.balanceReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yeni bakiye girişi ekle
+      tags:
+      - accounts
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Giriş bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_auth.loginReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      summary: Giriş yap
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      summary: Çıkış yap
+      tags:
+      - auth
+  /auth/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Mevcut kullanıcı bilgisi
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      summary: Access token yenile
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kayıt bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_auth.registerReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      summary: Kullanıcı kaydı
+      tags:
+      - auth
+  /categories:
+    get:
+      parameters:
+      - description: income veya expense
+        in: query
+        name: type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kategorileri listele
+      tags:
+      - categories
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kategori bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_categories.categoryReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kategori oluştur
+      tags:
+      - categories
+  /categories/{id}:
+    delete:
+      parameters:
+      - description: Kategori ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kategori sil (soft delete)
+      tags:
+      - categories
+    get:
+      parameters:
+      - description: Kategori ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kategori getir
+      tags:
+      - categories
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kategori ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Kategori bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_categories.categoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kategori güncelle
+      tags:
+      - categories
+  /credit-cards:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kredi kartlarını listele
+      tags:
+      - credit-cards
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kart bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_creditcards.creditCardReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kredi kartı oluştur
+      tags:
+      - credit-cards
+  /credit-cards/{id}:
+    delete:
+      parameters:
+      - description: Kart ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kredi kartı sil (soft delete)
+      tags:
+      - credit-cards
+    get:
+      parameters:
+      - description: Kart ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kredi kartı getir
+      tags:
+      - credit-cards
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kart ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Kart bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_creditcards.creditCardReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kredi kartı güncelle
+      tags:
+      - credit-cards
+  /credit-cards/{id}/balances:
+    get:
+      parameters:
+      - description: Kart ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kart ekstre/bakiye geçmişi
+      tags:
+      - credit-cards
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kart ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Ekstre bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_creditcards.balanceReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yeni ekstre/bakiye girişi ekle
+      tags:
+      - credit-cards
+  /credit-cards/{id}/balances/{balanceId}/status:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kart ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Ekstre/bakiye ID
+        in: path
+        name: balanceId
+        required: true
+        type: string
+      - description: Durum
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_creditcards.balanceStatusReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Ekstre ödeme durumunu güncelle (pending/paid)
+      tags:
+      - credit-cards
+  /recurring-rules:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Tekrarlayan kuralları listele
+      tags:
+      - recurring-rules
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kural bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_recurringrules.recurringRuleReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Tekrarlayan kural oluştur
+      tags:
+      - recurring-rules
+  /recurring-rules/{id}:
+    delete:
+      parameters:
+      - description: Kural ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Tekrarlayan kural sil (soft delete)
+      tags:
+      - recurring-rules
+    get:
+      parameters:
+      - description: Kural ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Tekrarlayan kural getir
+      tags:
+      - recurring-rules
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kural ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Kural bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_recurringrules.recurringRuleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Tekrarlayan kural güncelle
+      tags:
+      - recurring-rules
+  /transactions:
+    get:
+      parameters:
+      - description: income veya expense
+        in: query
+        name: type
+        type: string
+      - description: Kategori ID
+        in: query
+        name: category_id
+        type: string
+      - description: pending veya paid
+        in: query
+        name: status
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: from
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: İşlemleri listele
+      tags:
+      - transactions
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: İşlem bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_transactions.transactionReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: İşlem oluştur
+      tags:
+      - transactions
+  /transactions/{id}:
+    delete:
+      parameters:
+      - description: İşlem ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: İşlem sil
+      tags:
+      - transactions
+    get:
+      parameters:
+      - description: İşlem ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: İşlem getir
+      tags:
+      - transactions
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: İşlem ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: İşlem bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_transactions.transactionReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: İşlem güncelle
+      tags:
+      - transactions
+  /transactions/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: İşlem ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Durum
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_transactions.statusReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: İşlem durumunu güncelle (pending/paid)
+      tags:
+      - transactions
+securityDefinitions:
+  BearerAuth:
+    description: 'JWT access token veya API key. Format: "Bearer <token>".'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

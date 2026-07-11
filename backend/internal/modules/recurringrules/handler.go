@@ -76,6 +76,13 @@ func parseRecurringRuleReq(req recurringRuleReq) (categoryID uuid.UUID, accountI
 	return categoryID, accountID, startDate, endDate, nil
 }
 
+// List godoc
+// @Summary      Tekrarlayan kuralları listele
+// @Tags         recurring-rules
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Router       /recurring-rules [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -91,6 +98,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Recurring rules fetched")
 }
 
+// Create godoc
+// @Summary      Tekrarlayan kural oluştur
+// @Tags         recurring-rules
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body recurringRuleReq true "Kural bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /recurring-rules [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -135,6 +152,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	response.Created(w, rr, "Recurring rule created")
 }
 
+// Get godoc
+// @Summary      Tekrarlayan kural getir
+// @Tags         recurring-rules
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kural ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /recurring-rules/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -161,6 +187,18 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, rr, "Recurring rule fetched")
 }
 
+// Update godoc
+// @Summary      Tekrarlayan kural güncelle
+// @Tags         recurring-rules
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kural ID"
+// @Param        body body recurringRuleReq true "Kural bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /recurring-rules/{id} [put]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -213,6 +251,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, rr, "Recurring rule updated")
 }
 
+// Delete godoc
+// @Summary      Tekrarlayan kural sil (soft delete)
+// @Tags         recurring-rules
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kural ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /recurring-rules/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {

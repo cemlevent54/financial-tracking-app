@@ -40,6 +40,13 @@ type creditCardReq struct {
 	DueDay       *int16  `json:"due_day"`
 }
 
+// List godoc
+// @Summary      Kredi kartlarını listele
+// @Tags         credit-cards
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Router       /credit-cards [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -55,6 +62,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Credit cards fetched")
 }
 
+// Create godoc
+// @Summary      Kredi kartı oluştur
+// @Tags         credit-cards
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body creditCardReq true "Kart bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /credit-cards [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -82,6 +99,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	response.Created(w, c, "Credit card created")
 }
 
+// Get godoc
+// @Summary      Kredi kartı getir
+// @Tags         credit-cards
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kart ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /credit-cards/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -108,6 +134,18 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, c, "Credit card fetched")
 }
 
+// Update godoc
+// @Summary      Kredi kartı güncelle
+// @Tags         credit-cards
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kart ID"
+// @Param        body body creditCardReq true "Kart bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /credit-cards/{id} [put]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -143,6 +181,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, c, "Credit card updated")
 }
 
+// Delete godoc
+// @Summary      Kredi kartı sil (soft delete)
+// @Tags         credit-cards
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kart ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /credit-cards/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -177,6 +224,15 @@ type balanceReq struct {
 	Note         *string `json:"note"`
 }
 
+// ListBalances godoc
+// @Summary      Kart ekstre/bakiye geçmişi
+// @Tags         credit-cards
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kart ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /credit-cards/{id}/balances [get]
 func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -203,6 +259,18 @@ func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Balances fetched")
 }
 
+// CreateBalance godoc
+// @Summary      Yeni ekstre/bakiye girişi ekle
+// @Tags         credit-cards
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kart ID"
+// @Param        body body balanceReq true "Ekstre bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /credit-cards/{id}/balances [post]
 func (h *Handler) CreateBalance(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -263,6 +331,19 @@ type balanceStatusReq struct {
 	Status string `json:"status"`
 }
 
+// UpdateBalanceStatus godoc
+// @Summary      Ekstre ödeme durumunu güncelle (pending/paid)
+// @Tags         credit-cards
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kart ID"
+// @Param        balanceId path string true "Ekstre/bakiye ID"
+// @Param        body body balanceStatusReq true "Durum"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /credit-cards/{id}/balances/{balanceId}/status [patch]
 func (h *Handler) UpdateBalanceStatus(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {

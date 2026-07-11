@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "finans-app-backend/docs"
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	internalhttp "finans-app-backend/internal/http"
@@ -17,6 +18,14 @@ import (
 	"time"
 )
 
+// @title Finans Takip API
+// @version 1.0
+// @description Kişisel finans takip uygulaması REST API (SPEC.md).
+// @BasePath /api/v1
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description JWT access token veya API key. Format: "Bearer <token>".
 func main() {
 	config.LoadDotEnv(".env")
 

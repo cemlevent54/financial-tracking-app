@@ -37,6 +37,14 @@ type categoryReq struct {
 	Icon     *string `json:"icon"`
 }
 
+// List godoc
+// @Summary      Kategorileri listele
+// @Tags         categories
+// @Produce      json
+// @Security     BearerAuth
+// @Param        type query string false "income veya expense"
+// @Success      200 {object} response.APIResponse
+// @Router       /categories [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -58,6 +66,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Categories fetched")
 }
 
+// Create godoc
+// @Summary      Kategori oluştur
+// @Tags         categories
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body categoryReq true "Kategori bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /categories [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -85,6 +103,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	response.Created(w, c, "Category created")
 }
 
+// Get godoc
+// @Summary      Kategori getir
+// @Tags         categories
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kategori ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /categories/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -111,6 +138,18 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, c, "Category fetched")
 }
 
+// Update godoc
+// @Summary      Kategori güncelle
+// @Tags         categories
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kategori ID"
+// @Param        body body categoryReq true "Kategori bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /categories/{id} [put]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -146,6 +185,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, c, "Category updated")
 }
 
+// Delete godoc
+// @Summary      Kategori sil (soft delete)
+// @Tags         categories
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Kategori ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /categories/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
