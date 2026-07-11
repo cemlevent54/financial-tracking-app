@@ -4,8 +4,10 @@ import (
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
+	"finans-app-backend/internal/modules/calendar"
 	"finans-app-backend/internal/modules/categories"
 	"finans-app-backend/internal/modules/creditcards"
+	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
@@ -30,6 +32,8 @@ func NewRouter(
 	investmentsHandler *investments.Handler,
 	exchangeRatesHandler *exchangerates.Handler,
 	netWorthHandler *networth.Handler,
+	dashboardHandler *dashboard.Handler,
+	calendarHandler *calendar.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -147,6 +151,16 @@ func NewRouter(
 			r.Get("/", netWorthHandler.List)
 			r.Get("/latest", netWorthHandler.Latest)
 			r.Post("/", netWorthHandler.Create)
+		})
+
+		r.Route("/dashboard", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/summary", dashboardHandler.Summary)
+		})
+
+		r.Route("/calendar", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", calendarHandler.Get)
 		})
 	})
 

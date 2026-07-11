@@ -461,6 +461,35 @@ paths:
       summary: Kullanıcı kaydı
       tags:
       - auth
+  /calendar:
+    get:
+      parameters:
+      - description: ör. 2026
+        in: query
+        name: year
+        required: true
+        type: integer
+      - description: 1-12
+        in: query
+        name: month
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Aylık takvim görünümü
+      tags:
+      - calendar
   /categories:
     get:
       parameters:
@@ -810,6 +839,20 @@ paths:
       summary: Ekstre ödeme durumunu güncelle (pending/paid)
       tags:
       - credit-cards
+  /dashboard/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Güncel ay özet verisi
+      tags:
+      - dashboard
   /exchange-rates:
     get:
       parameters:

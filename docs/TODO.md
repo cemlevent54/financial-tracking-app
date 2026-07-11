@@ -206,17 +206,19 @@
 
 ### 11. Dashboard ve Takvim
 
-[ ] `GET /api/v1/dashboard/summary` endpoint'inin yazılması (SPEC §3.7):
+[x] `GET /api/v1/dashboard/summary` endpoint'inin yazılması (SPEC §3.7):
 - Güncel ay özet verisi: toplam gelir/gider, net nakit akışı, güncel net varlık, yaklaşan ödemeler
+- Gelir/gider USD işlemler en son USDTRY kuruyla TRY'ye çevrilir (kur yoksa 1 varsayılır, endpoint hata vermez); net varlık henüz snapshot yoksa 0 döner
 
-[ ] `GET /api/v1/calendar?year=&month=` endpoint'inin yazılması (SPEC §3.7):
+[x] `GET /api/v1/calendar?year=&month=` endpoint'inin yazılması (SPEC §3.7):
 - İlgili ay için tüm işlem/borç kayıtlarının tarihe göre gruplanmış listesi
 
-[ ] Frontend: `/dashboard` sayfasının oluşturulması:
-- Magic UI Bento Grid düzeni, Number Ticker ile özet rakamlar, Animated List (SPEC §4.2)
+[x] Frontend: `/dashboard` sayfasının oluşturulması:
+- Mock veri yerine gerçek `/dashboard/summary` verisine bağlandı (StatCard + Number Ticker mevcut düzen korundu), "Son İşlemler" yerine SPEC'teki "yaklaşan ödemeler" listesi eklendi
+- Net Varlık Trendi / Gider Kırılımı grafikleri Faz 2 analytics endpoint'leri gelene kadar mock veride kalıyor (kapsam dışı)
 
-[ ] Frontend: `/takvim` sayfasının oluşturulması:
-- Aylık takvim görünümü, gün hücrelerinde renk kodlu işaretler (gelir/gider/abonelik/yatırım tipi)
+[x] Frontend: `/takvim` sayfasının oluşturulması:
+- Aylık takvim görünümü, gün hücrelerinde renk kodlu işaretler (gelir yeşil/gider kırmızı/abonelik mor/kredi kartı borcu turuncu — yatırım işlemleri `/calendar` endpoint kapsamında değil, SPEC §3.7 sadece işlem/borç kayıtlarını belirtiyor)
 
 ---
 

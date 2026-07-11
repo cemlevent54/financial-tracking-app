@@ -8,8 +8,10 @@ import (
 	internalhttp "finans-app-backend/internal/http"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
+	"finans-app-backend/internal/modules/calendar"
 	"finans-app-backend/internal/modules/categories"
 	"finans-app-backend/internal/modules/creditcards"
+	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
@@ -78,7 +80,15 @@ func main() {
 	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)
 	netWorthHandler := networth.NewHandler(netWorthSvc)
 
-	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler)
+	dashboardRepo := dashboard.NewRepository(pool)
+	dashboardSvc := dashboard.NewService(dashboardRepo, exchangeRatesSvc, netWorthSvc)
+	dashboardHandler := dashboard.NewHandler(dashboardSvc)
+
+	calendarRepo := calendar.NewRepository(pool)
+	calendarSvc := calendar.NewService(calendarRepo)
+	calendarHandler := calendar.NewHandler(calendarSvc)
+
+	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler)
 
 	port := os.Getenv("PORT")
 	if port == "" {
