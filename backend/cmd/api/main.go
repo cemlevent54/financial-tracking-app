@@ -5,7 +5,11 @@ import (
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	internalhttp "finans-app-backend/internal/http"
+	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
+	"finans-app-backend/internal/modules/categories"
+	"finans-app-backend/internal/modules/recurringrules"
+	"finans-app-backend/internal/modules/transactions"
 	"log"
 	"net/http"
 	"os"
@@ -29,7 +33,23 @@ func main() {
 	authSvc := auth.NewService(authRepo)
 	authHandler := auth.NewHandler(authSvc)
 
-	r := internalhttp.NewRouter(authHandler)
+	categoriesRepo := categories.NewRepository(pool)
+	categoriesSvc := categories.NewService(categoriesRepo)
+	categoriesHandler := categories.NewHandler(categoriesSvc)
+
+	accountsRepo := accounts.NewRepository(pool)
+	accountsSvc := accounts.NewService(accountsRepo)
+	accountsHandler := accounts.NewHandler(accountsSvc)
+
+	transactionsRepo := transactions.NewRepository(pool)
+	transactionsSvc := transactions.NewService(transactionsRepo)
+	transactionsHandler := transactions.NewHandler(transactionsSvc)
+
+	recurringRulesRepo := recurringrules.NewRepository(pool)
+	recurringRulesSvc := recurringrules.NewService(recurringRulesRepo)
+	recurringRulesHandler := recurringrules.NewHandler(recurringRulesSvc)
+
+	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler)
 
 	port := os.Getenv("PORT")
 	if port == "" {

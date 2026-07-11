@@ -77,61 +77,64 @@
 
 ### 4. Kategoriler Modülü
 
-[ ] Veritabanına `categories` tablosunun eklenmesi (SPEC §2.4):
+[x] Veritabanına `categories` tablosunun eklenmesi (SPEC §2.4):
 - Alanlar: id, user_id, name, type (income/expense), color_hex, icon, is_active (soft delete), created_at, updated_at
 
-[ ] Kategoriler API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Kategoriler API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/categories`
 - `GET/PUT/DELETE /api/v1/categories/{id}` — DELETE soft delete olarak (`is_active=false`) uygulanacak
 
-[ ] Frontend: `/ayarlar` sayfası — kategori yönetimi bölümünün oluşturulması:
+[x] Frontend: `/ayarlar` sayfası — kategori yönetimi bölümünün oluşturulması:
 - Kategori listesi (tip + renk gösterimi), yeni kategori ekleme formu, düzenleme/soft-delete aksiyonu
 
 ### 5. Hesaplar (Nakit) Modülü
 
-[ ] Veritabanına `accounts` tablosunun eklenmesi (SPEC §2.5):
+[x] Veritabanına `accounts` tablosunun eklenmesi (SPEC §2.5):
 - Alanlar: id, user_id, name, account_type, currency (TRY/USD), is_active, created_at
 
-[ ] Veritabanına `cash_balances` tablosunun eklenmesi (SPEC §2.6):
+[x] Veritabanına `cash_balances` tablosunun eklenmesi (SPEC §2.6):
 - Alanlar: id, account_id, balance, currency, balance_date, entered_at, note — her güncelleme yeni satır
 - İndeks: (account_id, balance_date)
 
-[ ] Hesaplar API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Hesaplar API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/accounts`, `GET/PUT/DELETE /api/v1/accounts/{id}`
 - `GET/POST /api/v1/accounts/{id}/balances`
 
-[ ] Frontend: `/ayarlar` sayfası — hesap yönetimi bölümünün oluşturulması:
+[x] Frontend: `/ayarlar` sayfası — hesap yönetimi bölümünün oluşturulması:
 - Hesap listesi, yeni hesap ekleme, güncel bakiye girişi formu (yeni satır ekler)
 
 ### 6. İşlemler (Gelir/Gider) Modülü
 
-[ ] Veritabanına `transactions` tablosunun eklenmesi (SPEC §2.7):
+[x] Veritabanına `transactions` tablosunun eklenmesi (SPEC §2.7):
 - Alanlar: id, user_id, type (income/expense), category_id, account_id, amount, currency, transaction_date, status (pending/paid), is_recurring, recurring_rule_id, note, entered_at, updated_at
 - İndeksler: (user_id, transaction_date), (user_id, type, category_id), (status)
+- Not: `recurring_rule_id` FK kısıtı `recurring_rules` tablosu henüz olmadığı için migration 000007'de eklenmedi; §7'de recurring_rules oluşturulunca ALTER TABLE ile bağlanacak.
 
-[ ] İşlemler API endpoint'lerinin yazılması (SPEC §3.7):
+[x] İşlemler API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/transactions`
 - `GET/PUT/DELETE /api/v1/transactions/{id}`
 - `PATCH /api/v1/transactions/{id}/status` — pending/paid değişimi
 
-[ ] Frontend: `/gelir-gider` sayfasının oluşturulması:
+[x] Frontend: `/gelir-gider` sayfasının oluşturulması:
 - İşlem listesi (tarih, kategori, tutar, durum), filtreleme (tip/kategori/tarih aralığı)
 - Yeni gelir/gider ekleme formu (kategori, hesap, tutar, para birimi, tarih seçimi)
 - Renk kodlama: gelir yeşil, gider kırmızı, abonelik mor (SPEC §4.1)
 
 ### 7. Tekrarlayan Kurallar Modülü
 
-[ ] Veritabanına `recurring_rules` tablosunun eklenmesi (SPEC §2.8):
+[x] Veritabanına `recurring_rules` tablosunun eklenmesi (SPEC §2.8):
 - Alanlar: id, user_id, type, category_id, account_id, amount, currency, frequency (monthly/yearly), day_of_month, start_date, end_date, is_active, note, created_at
+- Migration 000008'de ayrıca `transactions.recurring_rule_id` FK'si ALTER TABLE ile bağlandı (§6'daki not)
 
-[ ] Tekrarlayan kurallar API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Tekrarlayan kurallar API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/recurring-rules`
 - `GET/PUT/DELETE /api/v1/recurring-rules/{id}`
 
-[ ] `generate_recurring` cron job'ının yazılması (worker, SPEC §3.4):
+[x] `generate_recurring` cron job'ının yazılması (worker, SPEC §3.4):
 - Her ayın 1'i 00:05'te çalışır, aktif kurallardan o ay için `transactions` satırları üretir
+- `robfig/cron/v3` eklendi, `cmd/worker/main.go` + `internal/jobs/generate_recurring.go`, aynı ay için tekrar çalıştırılırsa idempotent (var olan kaydı atlar)
 
-[ ] Frontend: `/gelir-gider` sayfasına tekrarlayan kural yönetiminin eklenmesi:
+[x] Frontend: `/gelir-gider` sayfasına tekrarlayan kural yönetiminin eklenmesi:
 - Tekrarlayan kural listesi, yeni kural ekleme formu (sıklık, gün, başlangıç/bitiş tarihi)
 
 ### 8. Kredi Kartları Modülü

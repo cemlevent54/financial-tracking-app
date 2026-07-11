@@ -1,0 +1,153 @@
+package transactions
+
+import (
+	"context"
+	"errors"
+	"finans-app-backend/internal/models"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var ErrTransactionNotFound = errors.New("transaction not found")
+
+type ListFilter struct {
+	Type       string
+	CategoryID *uuid.UUID
+	Status     string
+	From       *time.Time
+	To         *time.Time
+}
+
+type Repository interface {
+	Create(ctx context.Context, t *models.Transaction) error
+	List(ctx context.Context, userID uuid.UUID, filter ListFilter) ([]models.Transaction, error)
+	GetByID(ctx context.Context, id, userID uuid.UUID) (*models.Transaction, error)
+	Update(ctx context.Context, t *models.Transaction) error
+	UpdateStatus(ctx context.Context, id, userID uuid.UUID, status string) (*models.Transaction, error)
+	Delete(ctx context.Context, id, userID uuid.UUID) error
+}
+
+type transactionRepository struct {
+	db *pgxpool.Pool
+}
+
+func NewRepository(db *pgxpool.Pool) Repository {
+	return &transactionRepository{db: db}
+}
+
+const selectColumns = `id, user_id, type, category_id, account_id, amount, currency,
+	transaction_date, status, is_recurring, recurring_rule_id, note, entered_at, updated_at`
+
+func scanTransaction(row pgx.Row) (*models.Transaction, error) {
+	var t models.Transaction
+	err := row.Scan(
+		&t.ID, &t.UserID, &t.Type, &t.CategoryID, &t.AccountID, &t.Amount, &t.Currency,
+		&t.TransactionDate, &t.Status, &t.IsRecurring, &t.RecurringRuleID, &t.Note, &t.EnteredAt, &t.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrTransactionNotFound
+		}
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *transactionRepository) Create(ctx context.Context, t *models.Transaction) error {
+	q := `INSERT INTO transactions (id, user_id, type, category_id, account_id, amount, currency,
+		transaction_date, status, is_recurring, recurring_rule_id, note)
+	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+	      RETURNING entered_at, updated_at`
+	return r.db.QueryRow(ctx, q,
+		t.ID, t.UserID, t.Type, t.CategoryID, t.AccountID, t.Amount, t.Currency,
+		t.TransactionDate, t.Status, t.IsRecurring, t.RecurringRuleID, t.Note,
+	).Scan(&t.EnteredAt, &t.UpdatedAt)
+}
+
+func (r *transactionRepository) List(ctx context.Context, userID uuid.UUID, f ListFilter) ([]models.Transaction, error) {
+	q := `SELECT ` + selectColumns + ` FROM transactions WHERE user_id = $1`
+	args := []any{userID}
+
+	if f.Type != "" {
+		args = append(args, f.Type)
+		q += fmt.Sprintf(" AND type = $%d", len(args))
+	}
+	if f.CategoryID != nil {
+		args = append(args, *f.CategoryID)
+		q += fmt.Sprintf(" AND category_id = $%d", len(args))
+	}
+	if f.Status != "" {
+		args = append(args, f.Status)
+		q += fmt.Sprintf(" AND status = $%d", len(args))
+	}
+	if f.From != nil {
+		args = append(args, *f.From)
+		q += fmt.Sprintf(" AND transaction_date >= $%d", len(args))
+	}
+	if f.To != nil {
+		args = append(args, *f.To)
+		q += fmt.Sprintf(" AND transaction_date <= $%d", len(args))
+	}
+	q += ` ORDER BY transaction_date DESC, entered_at DESC`
+
+	rows, err := r.db.Query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []models.Transaction{}
+	for rows.Next() {
+		var t models.Transaction
+		if err := rows.Scan(
+			&t.ID, &t.UserID, &t.Type, &t.CategoryID, &t.AccountID, &t.Amount, &t.Currency,
+			&t.TransactionDate, &t.Status, &t.IsRecurring, &t.RecurringRuleID, &t.Note, &t.EnteredAt, &t.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		list = append(list, t)
+	}
+	return list, rows.Err()
+}
+
+func (r *transactionRepository) GetByID(ctx context.Context, id, userID uuid.UUID) (*models.Transaction, error) {
+	q := `SELECT ` + selectColumns + ` FROM transactions WHERE id = $1 AND user_id = $2`
+	return scanTransaction(r.db.QueryRow(ctx, q, id, userID))
+}
+
+func (r *transactionRepository) Update(ctx context.Context, t *models.Transaction) error {
+	q := `UPDATE transactions SET type=$1, category_id=$2, account_id=$3, amount=$4, currency=$5,
+	      transaction_date=$6, status=$7, note=$8
+	      WHERE id=$9 AND user_id=$10 RETURNING updated_at`
+	err := r.db.QueryRow(ctx, q, t.Type, t.CategoryID, t.AccountID, t.Amount, t.Currency,
+		t.TransactionDate, t.Status, t.Note, t.ID, t.UserID).Scan(&t.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrTransactionNotFound
+		}
+		return err
+	}
+	return nil
+}
+
+func (r *transactionRepository) UpdateStatus(ctx context.Context, id, userID uuid.UUID, status string) (*models.Transaction, error) {
+	q := `UPDATE transactions SET status = $1 WHERE id = $2 AND user_id = $3
+	      RETURNING ` + selectColumns
+	return scanTransaction(r.db.QueryRow(ctx, q, status, id, userID))
+}
+
+func (r *transactionRepository) Delete(ctx context.Context, id, userID uuid.UUID) error {
+	q := `DELETE FROM transactions WHERE id = $1 AND user_id = $2`
+	cmd, err := r.db.Exec(ctx, q, id, userID)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return ErrTransactionNotFound
+	}
+	return nil
+}

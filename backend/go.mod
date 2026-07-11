@@ -9,6 +9,7 @@ require (
 	github.com/golang-migrate/migrate/v4 v4.18.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.5.4
+	github.com/robfig/cron/v3 v3.0.1
 	golang.org/x/crypto v0.27.0
 )
 

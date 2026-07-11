@@ -2,7 +2,11 @@ package http
 
 import (
 	"finans-app-backend/internal/http/middleware"
+	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
+	"finans-app-backend/internal/modules/categories"
+	"finans-app-backend/internal/modules/recurringrules"
+	"finans-app-backend/internal/modules/transactions"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -11,7 +15,13 @@ import (
 )
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
-func NewRouter(authHandler *auth.Handler) http.Handler {
+func NewRouter(
+	authHandler *auth.Handler,
+	categoriesHandler *categories.Handler,
+	accountsHandler *accounts.Handler,
+	transactionsHandler *transactions.Handler,
+	recurringRulesHandler *recurringrules.Handler,
+) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(chimiddleware.Logger)
@@ -42,6 +52,45 @@ func NewRouter(authHandler *auth.Handler) http.Handler {
 				r.Use(middleware.Auth)
 				r.Get("/me", authHandler.Me)
 			})
+		})
+
+		r.Route("/categories", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", categoriesHandler.List)
+			r.Post("/", categoriesHandler.Create)
+			r.Get("/{id}", categoriesHandler.Get)
+			r.Put("/{id}", categoriesHandler.Update)
+			r.Delete("/{id}", categoriesHandler.Delete)
+		})
+
+		r.Route("/accounts", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", accountsHandler.List)
+			r.Post("/", accountsHandler.Create)
+			r.Get("/{id}", accountsHandler.Get)
+			r.Put("/{id}", accountsHandler.Update)
+			r.Delete("/{id}", accountsHandler.Delete)
+			r.Get("/{id}/balances", accountsHandler.ListBalances)
+			r.Post("/{id}/balances", accountsHandler.CreateBalance)
+		})
+
+		r.Route("/transactions", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", transactionsHandler.List)
+			r.Post("/", transactionsHandler.Create)
+			r.Get("/{id}", transactionsHandler.Get)
+			r.Put("/{id}", transactionsHandler.Update)
+			r.Delete("/{id}", transactionsHandler.Delete)
+			r.Patch("/{id}/status", transactionsHandler.UpdateStatus)
+		})
+
+		r.Route("/recurring-rules", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/", recurringRulesHandler.List)
+			r.Post("/", recurringRulesHandler.Create)
+			r.Get("/{id}", recurringRulesHandler.Get)
+			r.Put("/{id}", recurringRulesHandler.Update)
+			r.Delete("/{id}", recurringRulesHandler.Delete)
 		})
 	})
 
