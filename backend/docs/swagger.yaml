@@ -86,6 +86,35 @@ definitions:
       statement_day:
         type: integer
     type: object
+  internal_modules_investments.investmentReq:
+    properties:
+      currency:
+        type: string
+      custody_name:
+        type: string
+      investment_type_id:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+    type: object
+  internal_modules_investments.investmentTypeReq:
+    properties:
+      color_hex:
+        type: string
+      name:
+        type: string
+    type: object
+  internal_modules_investments.investmentValueReq:
+    properties:
+      note:
+        type: string
+      value:
+        type: number
+      value_date:
+        type: string
+    type: object
   internal_modules_recurringrules.recurringRuleReq:
     properties:
       account_id:
@@ -765,6 +794,263 @@ paths:
       summary: Ekstre ödeme durumunu güncelle (pending/paid)
       tags:
       - credit-cards
+  /investment-types:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım türlerini listele
+      tags:
+      - investment-types
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Tür bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.investmentTypeReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım türü oluştur
+      tags:
+      - investment-types
+  /investment-types/{id}:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Tür ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Tür bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.investmentTypeReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım türü güncelle
+      tags:
+      - investment-types
+  /investments:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırımları listele
+      tags:
+      - investments
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Yatırım bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.investmentReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım oluştur
+      tags:
+      - investments
+  /investments/{id}:
+    delete:
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım sil (soft delete)
+      tags:
+      - investments
+    get:
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım getir
+      tags:
+      - investments
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Yatırım bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.investmentReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım güncelle
+      tags:
+      - investments
+  /investments/{id}/values:
+    get:
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yatırım değer geçmişi
+      tags:
+      - investments
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Değer bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.investmentValueReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yeni değer girişi ekle
+      tags:
+      - investments
   /recurring-rules:
     get:
       produces:

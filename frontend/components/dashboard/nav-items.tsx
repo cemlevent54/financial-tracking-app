@@ -23,7 +23,7 @@ export const navItems: NavItem[] = [
   { href: "/gelir-gider", label: "Gelir & Gider", icon: ArrowLeftRight },
   { href: "/takvim", label: "Takvim", icon: CalendarDays, soon: true },
   { href: "/harcamalar", label: "Harcamalar", icon: PieChart, soon: true },
-  { href: "/portfoy", label: "Portföy", icon: TrendingUp, soon: true },
+  { href: "/portfoy", label: "Portföy", icon: TrendingUp },
   { href: "/borclar", label: "Borçlar", icon: CreditCard },
   { href: "/net-varlik", label: "Net Varlık", icon: Landmark, soon: true },
   { href: "/bildirimler", label: "Bildirimler", icon: Bell, soon: true },

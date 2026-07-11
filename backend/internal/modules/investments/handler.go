@@ -1,0 +1,439 @@
+package investments
+
+import (
+	"encoding/json"
+	"finans-app-backend/internal/http/middleware"
+	"finans-app-backend/internal/http/response"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+)
+
+type Handler struct {
+	svc Service
+}
+
+func NewHandler(svc Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+func userIDFromContext(r *http.Request) (uuid.UUID, bool) {
+	idStr, ok := r.Context().Value(middleware.UserIDKey).(string)
+	if !ok {
+		return uuid.UUID{}, false
+	}
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		return uuid.UUID{}, false
+	}
+	return id, true
+}
+
+const dateLayout = "2006-01-02"
+
+type investmentTypeReq struct {
+	Name     string `json:"name"`
+	ColorHex string `json:"color_hex"`
+}
+
+// ListTypes godoc
+// @Summary      Yatırım türlerini listele
+// @Tags         investment-types
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Router       /investment-types [get]
+func (h *Handler) ListTypes(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	list, err := h.svc.ListTypes(r.Context(), userID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.OK(w, list, "Investment types fetched")
+}
+
+// CreateType godoc
+// @Summary      Yatırım türü oluştur
+// @Tags         investment-types
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body investmentTypeReq true "Tür bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /investment-types [post]
+func (h *Handler) CreateType(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	var req investmentTypeReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	t, err := h.svc.CreateType(r.Context(), userID, req.Name, req.ColorHex)
+	if err != nil {
+		switch err {
+		case ErrNameRequired, ErrColorHexRequired:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.Created(w, t, "Investment type created")
+}
+
+// UpdateType godoc
+// @Summary      Yatırım türü güncelle
+// @Tags         investment-types
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Tür ID"
+// @Param        body body investmentTypeReq true "Tür bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investment-types/{id} [put]
+func (h *Handler) UpdateType(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment type id")
+		return
+	}
+
+	var req investmentTypeReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	t, err := h.svc.UpdateType(r.Context(), id, userID, req.Name, req.ColorHex)
+	if err != nil {
+		switch err {
+		case ErrNameRequired, ErrColorHexRequired:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrInvestmentTypeNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.OK(w, t, "Investment type updated")
+}
+
+type investmentReq struct {
+	InvestmentTypeID string  `json:"investment_type_id"`
+	Name             string  `json:"name"`
+	CustodyName      *string `json:"custody_name"`
+	Currency         string  `json:"currency"`
+	Note             *string `json:"note"`
+}
+
+// List godoc
+// @Summary      Yatırımları listele
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Router       /investments [get]
+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	list, err := h.svc.List(r.Context(), userID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.OK(w, list, "Investments fetched")
+}
+
+// Create godoc
+// @Summary      Yatırım oluştur
+// @Tags         investments
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body investmentReq true "Yatırım bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /investments [post]
+func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	var req investmentReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	typeID, err := uuid.Parse(req.InvestmentTypeID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment_type_id")
+		return
+	}
+
+	inv, err := h.svc.Create(r.Context(), userID, typeID, req.Name, req.CustodyName, req.Currency, req.Note)
+	if err != nil {
+		switch err {
+		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.Created(w, inv, "Investment created")
+}
+
+// Get godoc
+// @Summary      Yatırım getir
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id} [get]
+func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	inv, err := h.svc.Get(r.Context(), id, userID)
+	if err != nil {
+		if err == ErrInvestmentNotFound {
+			response.Error(w, http.StatusNotFound, "Investment not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.OK(w, inv, "Investment fetched")
+}
+
+// Update godoc
+// @Summary      Yatırım güncelle
+// @Tags         investments
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Param        body body investmentReq true "Yatırım bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id} [put]
+func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	var req investmentReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	typeID, err := uuid.Parse(req.InvestmentTypeID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment_type_id")
+		return
+	}
+
+	inv, err := h.svc.Update(r.Context(), id, userID, typeID, req.Name, req.CustodyName, req.Currency, req.Note)
+	if err != nil {
+		switch err {
+		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrInvestmentNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.OK(w, inv, "Investment updated")
+}
+
+// Delete godoc
+// @Summary      Yatırım sil (soft delete)
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id} [delete]
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
+		if err == ErrInvestmentNotFound {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.OK(w, nil, "Investment deleted")
+}
+
+type investmentValueReq struct {
+	Value     float64 `json:"value"`
+	ValueDate string  `json:"value_date"`
+	Note      *string `json:"note"`
+}
+
+// ListValues godoc
+// @Summary      Yatırım değer geçmişi
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/values [get]
+func (h *Handler) ListValues(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	list, err := h.svc.ListValues(r.Context(), investmentID, userID)
+	if err != nil {
+		if err == ErrInvestmentNotFound {
+			response.Error(w, http.StatusNotFound, "Investment not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.OK(w, list, "Investment values fetched")
+}
+
+// CreateValue godoc
+// @Summary      Yeni değer girişi ekle
+// @Tags         investments
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Param        body body investmentValueReq true "Değer bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/values [post]
+func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	var req investmentValueReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	var valueDate time.Time
+	if req.ValueDate != "" {
+		valueDate, err = time.Parse(dateLayout, req.ValueDate)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid value_date, expected YYYY-MM-DD")
+			return
+		}
+	} else {
+		valueDate = time.Now()
+	}
+
+	v, err := h.svc.AddValue(r.Context(), investmentID, userID, req.Value, valueDate, req.Note)
+	if err != nil {
+		switch err {
+		case ErrInvalidValue:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrInvestmentNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.Created(w, v, "Investment value recorded")
+}

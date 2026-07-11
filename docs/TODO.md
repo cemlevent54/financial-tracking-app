@@ -158,23 +158,26 @@
 
 ### 9. Yatırımlar Modülü
 
-[ ] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
+[x] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
 - Alanlar: id, user_id, name, color_hex, created_at
+- Migration hazır (000011), veritabanına uygulanması kullanıcı tarafından yapılacak
 
-[ ] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
+[x] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
 - Alanlar: id, user_id, investment_type_id, name, custody_name, currency, is_active, note, created_at
+- Migration hazır (000012)
 
-[ ] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
+[x] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
 - Alanlar: id, investment_id, value, value_date, entered_at, note — her zaman yeni satır eklenebilir
 - İndeks: (investment_id, value_date, entered_at); güncel değer = en son entered_at
+- Migration hazır (000013)
 
-[ ] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/investment-types`, `PUT /api/v1/investment-types/{id}`
 - `GET/POST /api/v1/investments`, `GET/PUT/DELETE /api/v1/investments/{id}`
 - `GET/POST /api/v1/investments/{id}/values`
 
-[ ] Frontend: `/portfoy` sayfasının oluşturulması:
-- Varlık türüne göre renkli kırılım (BES mavi, Fon indigo, Hisse turkuaz, Döviz sarı-yeşil, Kıymetli Maden amber — SPEC §4.1)
+[x] Frontend: `/portfoy` sayfasının oluşturulması:
+- Varlık türüne göre renkli kırılım — türler kullanıcı tanımlı `color_hex` ile (categories modülüyle aynı desen), SPEC §4.1 varsayılan renkleri kullanıcı tür oluştururken renk seçici ile girebilir
 - Varlık listesi + güncel değer, değer güncelleme formu (value_date ile)
 
 ### 10. Döviz Kuru (Manuel) ve Net Varlık Modülü
