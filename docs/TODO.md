@@ -1,0 +1,343 @@
+# TODO
+
+> SPEC.md ile sync — referanslar SPEC.md bölüm numaralarınadır.
+
+## Faz 1 — Temel (MVP)
+
+### 0. Proje İskeleti
+
+[x] Monorepo klasör yapısının oluşturulması (SPEC §8):
+- `git-repo/frontend/`, `git-repo/backend/`, kök `README.md` oluşturulacak
+- Kök README.md'ye kurulum adımları (env, migration, çalıştırma) eklenecek
+
+[x] Backend Go proje iskeletinin kurulması (SPEC §3.1):
+- `go.mod` oluşturulacak
+- `cmd/api/main.go`, `cmd/worker/main.go`, `cmd/migrate/main.go` boş giriş noktaları
+- `internal/config`, `internal/dependencies`, `internal/http`, `internal/models`, `internal/modules`, `internal/jobs` klasörleri
+- `infrastructure/db/migrations`, `infrastructure/db/seeds`, `infrastructure/externalapi` klasörleri
+- `Makefile` ve `.env.example` dosyaları
+
+[x] Frontend Next.js proje iskeletinin kurulması:
+- Next.js (App Router) projesi oluşturulacak
+- Tailwind CSS kurulacak
+- Magic UI bileşenlerinin kurulumu
+- Recharts veya Tremor kurulacak (grafikler için)
+- `.env.example` (`NEXT_PUBLIC_API_URL` vb.)
+
+[x] Supabase projesinin oluşturulması:
+- Supabase'de yeni proje açılacak
+- Direct connection (5432) ve pooler/Supavisor (6543) bağlantı dizeleri alınacak (SPEC §1.4)
+- `DATABASE_URL` (migration) ve `DATABASE_POOL_URL` (uygulama) env değişkenleri tanımlanacak
+
+[ ] golang-migrate kurulumu ve Makefile komutlarının eklenmesi (SPEC §3.2.5):
+- `migrate-up`, `migrate-down`, `migrate-create` hedefleri Makefile'a eklenecek
+
+### 1. Migration Altyapısı Temeli
+
+[ ] Veritabanına extension + trigger migration'ının eklenmesi (SPEC §3.2.3, migration 000001):
+- `pgcrypto` extension etkinleştirilecek
+- Ortak `set_updated_at()` trigger fonksiyonu tanımlanacak
+
+[ ] Veritabanına `users` tablosunun eklenmesi (SPEC §2.2, migration 000002):
+- Alanlar: id, email, password_hash, name, is_active, last_login_at, created_at, updated_at
+- `trg_users_updated_at` trigger'ı bağlanacak
+
+### 2. Auth Modülü
+
+[ ] Veritabanına `refresh_tokens` tablosunun eklenmesi (SPEC §2.3):
+- Alanlar: id, user_id (FK users), token_hash, user_agent, ip_address, expires_at, revoked_at, created_at
+
+[ ] Auth API endpoint'lerinin yazılması (SPEC §3.3, §3.7):
+- `POST /api/v1/auth/register` — email, password, name alır; kullanıcı oluşturur
+- `POST /api/v1/auth/login` — JWT access token + httpOnly refresh cookie döner
+- `POST /api/v1/auth/refresh` — refresh cookie ile yeni access token üretir
+- `POST /api/v1/auth/logout` — refresh token'ı revoke eder
+- `GET /api/v1/auth/me` — mevcut kullanıcı bilgisini döner
+- Standart response formatı (§3.5) tüm endpoint'lerde kullanılacak
+
+[ ] Auth middleware'inin yazılması (`internal/http/middleware/auth.go`):
+- `Authorization: Bearer <token>` header'ı `ft_app_` prefix'ine göre API key / JWT olarak ayırt edilecek (API key doğrulaması Faz 2'de `api_keys` tablosu geldiğinde tamamlanacak, şimdilik JWT yolu tam çalışır halde olacak)
+- Request context'ine `user_id` enjekte edilecek
+
+[ ] Frontend: `/login` ve `/register` sayfalarının oluşturulması:
+- Login formu → `POST /auth/login`, access token'ı bellekte (state) tutma
+- Register formu → `POST /auth/register`
+- Başarılı girişte `/dashboard`'a yönlendirme
+
+### 3. Ortak Backend Altyapısı
+
+[ ] Standart response formatının yazılması (`internal/http/response/response.go`, SPEC §3.5):
+- `{ "success", "data", "message" }` şeklinde yardımcı fonksiyonlar (`response.OK`, `response.Error` vb.)
+
+[ ] Logging middleware'inin yazılması (`internal/http/middleware/logging.go`):
+- Her isteğin method, path, status, süre bilgisini loglama
+
+[ ] `GET /healthz` endpoint'inin yazılması:
+- DB bağlantısını kontrol edip basit sağlık durumu döner
+
+### 4. Kategoriler Modülü
+
+[ ] Veritabanına `categories` tablosunun eklenmesi (SPEC §2.4):
+- Alanlar: id, user_id, name, type (income/expense), color_hex, icon, is_active (soft delete), created_at, updated_at
+
+[ ] Kategoriler API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/categories`
+- `GET/PUT/DELETE /api/v1/categories/{id}` — DELETE soft delete olarak (`is_active=false`) uygulanacak
+
+[ ] Frontend: `/ayarlar` sayfası — kategori yönetimi bölümünün oluşturulması:
+- Kategori listesi (tip + renk gösterimi), yeni kategori ekleme formu, düzenleme/soft-delete aksiyonu
+
+### 5. Hesaplar (Nakit) Modülü
+
+[ ] Veritabanına `accounts` tablosunun eklenmesi (SPEC §2.5):
+- Alanlar: id, user_id, name, account_type, currency (TRY/USD), is_active, created_at
+
+[ ] Veritabanına `cash_balances` tablosunun eklenmesi (SPEC §2.6):
+- Alanlar: id, account_id, balance, currency, balance_date, entered_at, note — her güncelleme yeni satır
+- İndeks: (account_id, balance_date)
+
+[ ] Hesaplar API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/accounts`, `GET/PUT/DELETE /api/v1/accounts/{id}`
+- `GET/POST /api/v1/accounts/{id}/balances`
+
+[ ] Frontend: `/ayarlar` sayfası — hesap yönetimi bölümünün oluşturulması:
+- Hesap listesi, yeni hesap ekleme, güncel bakiye girişi formu (yeni satır ekler)
+
+### 6. İşlemler (Gelir/Gider) Modülü
+
+[ ] Veritabanına `transactions` tablosunun eklenmesi (SPEC §2.7):
+- Alanlar: id, user_id, type (income/expense), category_id, account_id, amount, currency, transaction_date, status (pending/paid), is_recurring, recurring_rule_id, note, entered_at, updated_at
+- İndeksler: (user_id, transaction_date), (user_id, type, category_id), (status)
+
+[ ] İşlemler API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/transactions`
+- `GET/PUT/DELETE /api/v1/transactions/{id}`
+- `PATCH /api/v1/transactions/{id}/status` — pending/paid değişimi
+
+[ ] Frontend: `/gelir-gider` sayfasının oluşturulması:
+- İşlem listesi (tarih, kategori, tutar, durum), filtreleme (tip/kategori/tarih aralığı)
+- Yeni gelir/gider ekleme formu (kategori, hesap, tutar, para birimi, tarih seçimi)
+- Renk kodlama: gelir yeşil, gider kırmızı, abonelik mor (SPEC §4.1)
+
+### 7. Tekrarlayan Kurallar Modülü
+
+[ ] Veritabanına `recurring_rules` tablosunun eklenmesi (SPEC §2.8):
+- Alanlar: id, user_id, type, category_id, account_id, amount, currency, frequency (monthly/yearly), day_of_month, start_date, end_date, is_active, note, created_at
+
+[ ] Tekrarlayan kurallar API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/recurring-rules`
+- `GET/PUT/DELETE /api/v1/recurring-rules/{id}`
+
+[ ] `generate_recurring` cron job'ının yazılması (worker, SPEC §3.4):
+- Her ayın 1'i 00:05'te çalışır, aktif kurallardan o ay için `transactions` satırları üretir
+
+[ ] Frontend: `/gelir-gider` sayfasına tekrarlayan kural yönetiminin eklenmesi:
+- Tekrarlayan kural listesi, yeni kural ekleme formu (sıklık, gün, başlangıç/bitiş tarihi)
+
+### 8. Kredi Kartları Modülü
+
+[ ] Veritabanına `credit_cards` tablosunun eklenmesi (SPEC §2.9):
+- Alanlar: id, user_id, name, bank_name, statement_day, due_day, is_active, created_at
+
+[ ] Veritabanına `credit_card_balances` tablosunun eklenmesi (SPEC §2.10):
+- Alanlar: id, credit_card_id, balance, currency, snapshot_date, due_date, status (pending/paid), note, entered_at — her ekstre girişi her zaman yeni satır
+- İndeks: (credit_card_id, snapshot_date)
+
+[ ] Kredi kartları API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/credit-cards`, `GET/PUT/DELETE /api/v1/credit-cards/{id}`
+- `GET/POST /api/v1/credit-cards/{id}/balances`
+
+[ ] Frontend: `/borclar` sayfasının oluşturulması:
+- Kart listesi ve güncel bakiyeler (en son snapshot_date'e göre)
+- Bakiye geçmişi grafiği (borç azalma trendi)
+- Yeni ekstre/bakiye girişi formu, ödeme durumu (pending/paid) güncelleme
+
+### 9. Yatırımlar Modülü
+
+[ ] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
+- Alanlar: id, user_id, name, color_hex, created_at
+
+[ ] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
+- Alanlar: id, user_id, investment_type_id, name, custody_name, currency, is_active, note, created_at
+
+[ ] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
+- Alanlar: id, investment_id, value, value_date, entered_at, note — her zaman yeni satır eklenebilir
+- İndeks: (investment_id, value_date, entered_at); güncel değer = en son entered_at
+
+[ ] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/investment-types`, `PUT /api/v1/investment-types/{id}`
+- `GET/POST /api/v1/investments`, `GET/PUT/DELETE /api/v1/investments/{id}`
+- `GET/POST /api/v1/investments/{id}/values`
+
+[ ] Frontend: `/portfoy` sayfasının oluşturulması:
+- Varlık türüne göre renkli kırılım (BES mavi, Fon indigo, Hisse turkuaz, Döviz sarı-yeşil, Kıymetli Maden amber — SPEC §4.1)
+- Varlık listesi + güncel değer, değer güncelleme formu (value_date ile)
+
+### 10. Döviz Kuru (Manuel) ve Net Varlık Modülü
+
+[ ] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
+- Alanlar: id, currency_pair (varsayılan USDTRY), rate, effective_date, source (manual/auto), entered_at
+
+[ ] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET /api/v1/exchange-rates`, `GET /api/v1/exchange-rates/latest`, `POST /api/v1/exchange-rates` (manuel giriş)
+
+[ ] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
+- Alanlar: id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source (cron/manual), note, created_at
+- İndeks: (user_id, snapshot_date)
+
+[ ] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
+- Her ayın 1'i 00:15'te her kullanıcı için nakit+yatırım−borç hesaplayıp yeni snapshot ekler
+
+[ ] Net varlık API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET /api/v1/net-worth-snapshots`, `GET /api/v1/net-worth-snapshots/latest`, `POST /api/v1/net-worth-snapshots` (manuel anlık görüntü)
+
+[ ] Frontend: `/net-varlik` sayfasının temel görünümünün oluşturulması:
+- Güncel net varlık kartı (nakit/yatırım/borç kırılımı + toplam)
+
+### 11. Dashboard ve Takvim
+
+[ ] `GET /api/v1/dashboard/summary` endpoint'inin yazılması (SPEC §3.7):
+- Güncel ay özet verisi: toplam gelir/gider, net nakit akışı, güncel net varlık, yaklaşan ödemeler
+
+[ ] `GET /api/v1/calendar?year=&month=` endpoint'inin yazılması (SPEC §3.7):
+- İlgili ay için tüm işlem/borç kayıtlarının tarihe göre gruplanmış listesi
+
+[ ] Frontend: `/dashboard` sayfasının oluşturulması:
+- Magic UI Bento Grid düzeni, Number Ticker ile özet rakamlar, Animated List (SPEC §4.2)
+
+[ ] Frontend: `/takvim` sayfasının oluşturulması:
+- Aylık takvim görünümü, gün hücrelerinde renk kodlu işaretler (gelir/gider/abonelik/yatırım tipi)
+
+---
+
+## Faz 2 — Analiz Derinleştirme + Otomasyon Altyapısı
+
+### 12. Harcama Analizi
+
+[ ] `GET /api/v1/analytics/expenses-by-category?from=&to=&group_by=week|month` endpoint'inin yazılması (SPEC §3.7)
+
+[ ] Frontend: `/harcamalar` sayfasının oluşturulması:
+- Haftalık/aylık seçici, kategori kırılım tablosu + grafik (Recharts/Tremor)
+
+### 13. Aylık Genel Bakış
+
+[ ] `GET /api/v1/analytics/monthly-overview?year=&month=` endpoint'inin yazılması (SPEC §3.7)
+
+[ ] `GET /api/v1/analytics/income-sources?from=&to=` endpoint'inin yazılması (SPEC §3.7)
+
+[ ] Frontend: `/aylik-genel-bakis` sayfasının oluşturulması:
+- Yıl/ay seçici, gelir kaynak dağılımı, gider/gelir/net akış özeti (tablo + grafik)
+
+### 14. Net Varlık Trend Analizi
+
+[ ] `GET /api/v1/analytics/net-worth-history?from=&to=` endpoint'inin yazılması (SPEC §3.7)
+
+[ ] Frontend: `/net-varlik` sayfasının trend görünümüyle genişletilmesi:
+- Ay ay net varlık değişim grafiği, önceki aya göre % değişim gösterimi
+
+### 15. Otomatik Döviz Kuru Çekme
+
+[ ] Veritabanına `exchange_rate_settings` tablosunun eklenmesi (SPEC §2.15):
+- Alanlar: id, user_id (unique), provider, provider_api_key (şifreli), auto_fetch_enabled, fetch_frequency (hourly/daily), last_fetched_at, updated_at
+
+[ ] Döviz kuru ayarları API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/PUT /api/v1/settings/exchange-rate`
+- `POST /api/v1/settings/exchange-rate/fetch-now`
+
+[ ] `fetch_exchange_rate` cron job'ının yazılması (worker, SPEC §3.4):
+- `auto_fetch_enabled=true` olan kullanıcılar için `fetch_frequency`'e göre harici sağlayıcıdan (`infrastructure/externalapi/exchange_rate_client.go`) kur çekip `exchange_rates` tablosuna yazar
+
+[ ] Frontend: `/ayarlar` sayfasına döviz kuru ayarları bölümünün eklenmesi:
+- Sağlayıcı seçimi, API key girişi, otomatik çekme aç/kapa, sıklık seçimi, "şimdi çek" butonu
+
+### 16. API Anahtarları ve Audit Logs
+
+[ ] Veritabanına `api_keys` tablosunun eklenmesi (SPEC §2.17):
+- Alanlar: id, user_id, name, key_prefix, key_hash (SHA-256), expires_at, is_active, last_used_at, revoked_at, created_at
+- Format: `ft_app_{32+ karakter}`, ham anahtar sadece oluşturma anında bir kez gösterilir
+
+[ ] Auth middleware'ine API key doğrulamasının tamamlanması:
+- `ft_app_` prefix'li Bearer token `api_keys` tablosuna karşı hash ile doğrulanacak, `last_used_at` güncellenecek
+
+[ ] API anahtarları endpoint'lerinin yazılması (SPEC §3.7):
+- `GET/POST /api/v1/api-keys`
+- `PUT /api/v1/api-keys/{id}`
+- `POST /api/v1/api-keys/{id}/regenerate` — eskisini geçersiz kılar, yenisini üretir
+- `DELETE /api/v1/api-keys/{id}`
+
+[ ] Veritabanına `audit_logs` tablosunun eklenmesi (SPEC §2.18):
+- Alanlar: id, user_id, api_key_id, actor_type (user/api_key/system), http_method, endpoint, status_code, ip_address, entity_type, entity_id, action (create/read/update/delete), created_at
+- İndeksler: (user_id, created_at), (api_key_id, created_at), (endpoint)
+
+[ ] Audit middleware'inin yazılması (`internal/http/middleware/audit.go`):
+- Her mutasyon isteğinde `audit_logs` tablosuna satır yazılması
+
+[ ] `GET /api/v1/audit-logs?actor_type=&api_key_id=&from=&to=&endpoint=` endpoint'inin yazılması (SPEC §3.7)
+
+[ ] Frontend: `/ayarlar` sayfasına API Anahtarları yönetimi bölümünün eklenmesi:
+- Anahtar listesi (isim, oluşturulma/son kullanım/geçerlilik tarihi), yeni anahtar oluşturma (tam değer bir kez gösterilir), yenile/sil aksiyonları
+
+[ ] Frontend: `/audit-loglar` sayfasının oluşturulması:
+- Filtrelenebilir log tablosu (actor_type, api_key, tarih aralığı, endpoint)
+
+### 17. Bildirim Altyapısı (in-app)
+
+[ ] Veritabanına `notifications` tablosunun eklenmesi (SPEC §2.19):
+- Alanlar: id, user_id, type (credit_card_due/recurring_upcoming/custom), title, message, related_entity_type, related_entity_id, channel (in_app/email/push), is_read, scheduled_for, sent_at, created_at
+
+[ ] Veritabanına `notification_settings` tablosunun eklenmesi (SPEC §2.20):
+- Alanlar: id, user_id (unique), notify_days_before_due, email_enabled, push_enabled, updated_at
+
+[ ] `check_due_dates` cron job'ının yazılması (worker, SPEC §3.4):
+- Her gün 08:00'de çalışır, yaklaşan kredi kartı son ödeme günleri için `notifications` (in-app) satırı oluşturur
+
+[ ] Bildirim API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET /api/v1/notifications`
+- `PATCH /api/v1/notifications/{id}/read`
+- `GET/PUT /api/v1/settings/notifications`
+
+[ ] Frontend: `/bildirimler` sayfasının oluşturulması:
+- Bildirim listesi (okunmuş/okunmamış), okundu işaretleme
+
+[ ] Frontend: `/ayarlar` sayfasına bildirim ayarları bölümünün eklenmesi:
+- Kaç gün önceden hatırlatılacağı, e-posta/push aç-kapa seçenekleri
+
+---
+
+## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim
+
+[ ] E-posta bildirim gönderiminin geliştirilmesi:
+- `notifications.channel='email'` olan kayıtlar için e-posta servisi entegrasyonu (ör. SMTP/SendGrid), `sent_at` güncellenmesi
+
+[ ] Push bildirim gönderiminin geliştirilmesi:
+- `notifications.channel='push'` olan kayıtlar için push servisi entegrasyonu, `sent_at` güncellenmesi
+
+[ ] API anahtarları için rate limiting eklenmesi:
+- `api_keys` ile gelen isteklere istek sınırlama middleware'i eklenmesi
+
+[ ] Harici erişim için ek ihtiyaçların değerlendirilmesi (webhook vb.):
+- İhtiyaç netleştikçe ayrı task olarak detaylandırılacak
+
+---
+
+## Faz 4 — Mobil Uygulama (React Native)
+
+[ ] React Native (Expo) proje iskeletinin kurulması:
+- Aynı backend/API, aynı Supabase Postgres kullanılacak — sadece yeni istemci (SPEC §6)
+
+[ ] Mobil auth akışının kurulması:
+- Aynı JWT + refresh token akışı, refresh token Expo SecureStore'da saklanacak
+
+[ ] Mobil Dashboard ekranının oluşturulması:
+- `GET /api/v1/dashboard/summary` üzerinden özet gösterim
+
+[ ] Mobil Gelir/Gider Ekle-Listele ekranının oluşturulması:
+- `transactions` endpoint'leri üzerinden liste + yeni kayıt formu
+
+[ ] Mobil Takvim ekranının oluşturulması:
+- `GET /api/v1/calendar` üzerinden aylık görünüm
+
+[ ] Mobil Portföy ekranının oluşturulması:
+- `investments`/`investment-values` endpoint'leri üzerinden varlık listesi
+
+[ ] Push bildirimlerinin Expo Push Notifications ile Faz 3 altyapısına bağlanması

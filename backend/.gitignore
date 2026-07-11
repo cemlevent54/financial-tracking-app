@@ -1,0 +1,10 @@
+# Ortam değişkenleri — gerçek secret'lar
+.env
+.env.local
+
+# Derleme çıktıları
+/bin/
+*.exe
+
+# Go
+vendor/
