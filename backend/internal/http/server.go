@@ -21,6 +21,11 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
+// APIV1BasePath, tüm v1 API endpoint'lerinin ortak kök yoludur (SPEC §3.6).
+// Yeni bir API versiyonu gerektiğinde APIV2BasePath = "/api/v2" eklenip
+// ayrı bir r.Route bloğunda kayıt edilir; v1 değişmeden kalır.
+const APIV1BasePath = "/api/v1"
+
 // NewRouter configures and returns the main HTTP router with all routes attached.
 func NewRouter(
 	authHandler *auth.Handler,
@@ -56,7 +61,7 @@ func NewRouter(
 	r.Get("/docs", http.RedirectHandler("/docs/index.html", http.StatusMovedPermanently).ServeHTTP)
 	r.Get("/docs/*", httpSwagger.WrapHandler)
 
-	r.Route("/api/v1", func(r chi.Router) {
+	r.Route(APIV1BasePath, func(r chi.Router) {
 		r.Route("/auth", func(r chi.Router) {
 			r.Post("/register", authHandler.Register)
 			r.Post("/login", authHandler.Login)
