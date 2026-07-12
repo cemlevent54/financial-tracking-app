@@ -68,6 +68,18 @@ func parseTransactionReq(req transactionReq) (categoryID uuid.UUID, accountID *u
 	return categoryID, accountID, txDate, nil
 }
 
+// List godoc
+// @Summary      İşlemleri listele
+// @Tags         transactions
+// @Produce      json
+// @Security     BearerAuth
+// @Param        type query string false "income veya expense"
+// @Param        category_id query string false "Kategori ID"
+// @Param        status query string false "pending veya paid"
+// @Param        from query string false "YYYY-MM-DD"
+// @Param        to query string false "YYYY-MM-DD"
+// @Success      200 {object} response.APIResponse
+// @Router       /transactions [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -118,6 +130,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, list, "Transactions fetched")
 }
 
+// Create godoc
+// @Summary      İşlem oluştur
+// @Tags         transactions
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body body transactionReq true "İşlem bilgileri"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /transactions [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -160,6 +182,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	response.Created(w, t, "Transaction created")
 }
 
+// Get godoc
+// @Summary      İşlem getir
+// @Tags         transactions
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "İşlem ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /transactions/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -186,6 +217,18 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, t, "Transaction fetched")
 }
 
+// Update godoc
+// @Summary      İşlem güncelle
+// @Tags         transactions
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "İşlem ID"
+// @Param        body body transactionReq true "İşlem bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /transactions/{id} [put]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -240,6 +283,18 @@ type statusReq struct {
 	Status string `json:"status"`
 }
 
+// UpdateStatus godoc
+// @Summary      İşlem durumunu güncelle (pending/paid)
+// @Tags         transactions
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "İşlem ID"
+// @Param        body body statusReq true "Durum"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /transactions/{id}/status [patch]
 func (h *Handler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
@@ -275,6 +330,15 @@ func (h *Handler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, t, "Transaction status updated")
 }
 
+// Delete godoc
+// @Summary      İşlem sil
+// @Tags         transactions
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "İşlem ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /transactions/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {

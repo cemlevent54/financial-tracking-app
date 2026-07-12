@@ -1,10 +1,15 @@
 # Backend Makefile (SPEC §3.2.5)
 # DATABASE_URL .env'den okunur; make komutlarına ortamdan geçirilmeli.
 
-.PHONY: run worker migrate-up migrate-down migrate-create seed build
+.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger
 
 run:
 	go run ./cmd/api
+
+# Swagger UI, API çalışırken /docs üzerinde sunulur. Handler annotasyonları
+# değiştikten sonra docs/ altındaki dosyaları yeniden üretmek için çalıştır.
+swagger:
+	swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal
 
 worker:
 	go run ./cmd/worker

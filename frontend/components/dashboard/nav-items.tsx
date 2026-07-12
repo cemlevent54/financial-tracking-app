@@ -21,11 +21,11 @@ type NavItem = { href: string; label: string; icon: LucideIcon; soon?: boolean }
 export const navItems: NavItem[] = [
   { href: "/dashboard", label: "Panel", icon: LayoutDashboard },
   { href: "/gelir-gider", label: "Gelir & Gider", icon: ArrowLeftRight },
-  { href: "/takvim", label: "Takvim", icon: CalendarDays, soon: true },
+  { href: "/takvim", label: "Takvim", icon: CalendarDays },
   { href: "/harcamalar", label: "Harcamalar", icon: PieChart, soon: true },
-  { href: "/portfoy", label: "Portföy", icon: TrendingUp, soon: true },
-  { href: "/borclar", label: "Borçlar", icon: CreditCard, soon: true },
-  { href: "/net-varlik", label: "Net Varlık", icon: Landmark, soon: true },
+  { href: "/portfoy", label: "Portföy", icon: TrendingUp },
+  { href: "/borclar", label: "Borçlar", icon: CreditCard },
+  { href: "/net-varlik", label: "Net Varlık", icon: Landmark },
   { href: "/bildirimler", label: "Bildirimler", icon: Bell, soon: true },
   { href: "/ayarlar", label: "Ayarlar", icon: Settings },
 ];

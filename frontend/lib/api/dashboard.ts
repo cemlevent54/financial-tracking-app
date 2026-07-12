@@ -1,0 +1,28 @@
+import { fetchClient } from "./client";
+
+export interface UpcomingPayment {
+  credit_card_balance_id: string;
+  credit_card_name: string;
+  balance: number;
+  currency: "TRY" | "USD";
+  due_date: string;
+}
+
+export interface DashboardSummary {
+  month: string;
+  total_income_try: number;
+  total_expense_try: number;
+  net_cash_flow_try: number;
+  current_net_worth_try: number;
+  upcoming_payments: UpcomingPayment[];
+}
+
+function authHeaders(token: string) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+export const dashboardApi = {
+  summary: async (token: string) => {
+    return fetchClient("/dashboard/summary", { headers: authHeaders(token) });
+  },
+};

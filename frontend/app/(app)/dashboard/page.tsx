@@ -1,9 +1,8 @@
-import {
-  Landmark,
-  ArrowUpRight,
-  ArrowDownRight,
-  CreditCard,
-} from "lucide-react";
+"use client";
+
+import { useEffect, useState } from "react";
+import { Landmark, ArrowUpRight, ArrowDownRight, Wallet, CreditCard } from "lucide-react";
+import { toast } from "sonner";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
@@ -14,59 +13,75 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { recentTxns, summary } from "@/lib/mock";
-import { formatTRY } from "@/lib/format";
+import { dashboardApi, type DashboardSummary } from "@/lib/api/dashboard";
+import { useAuth } from "@/lib/auth-context";
+
+function formatMoney(value: number, currency: "TRY" | "USD" = "TRY") {
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
 
 export default function DashboardPage() {
+  const { accessToken } = useAuth();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    (async () => {
+      setLoading(true);
+      try {
+        const res = await dashboardApi.summary(accessToken);
+        setSummary(res?.data ?? null);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Özet yüklenemedi");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [accessToken]);
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Başlık */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight">
-            Merhaba 👋
-          </h2>
-          <p className="text-sm text-muted-foreground">Temmuz 2026 özeti</p>
-        </div>
-        <Badge variant="secondary" className="font-normal">
-          örnek veri
-        </Badge>
+      <div>
+        <h2 className="font-display text-2xl font-semibold tracking-tight">Merhaba 👋</h2>
+        <p className="text-sm text-muted-foreground">
+          {summary ? `${summary.month} özeti` : "Bu ay özeti"}
+        </p>
       </div>
 
       {/* İstatistik kartları */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Net Varlık"
-          value={summary.netWorth}
+          value={summary?.current_net_worth_try ?? 0}
           icon={<Landmark className="h-4 w-4" />}
           accent="text-primary"
-          delta="+%12,4 bu ay"
-          deltaTone="up"
         />
         <StatCard
           label="Bu Ay Gelir"
-          value={summary.income}
+          value={summary?.total_income_try ?? 0}
           icon={<ArrowUpRight className="h-4 w-4" />}
           accent="text-finance-income"
-          delta="+%8,1 geçen aya göre"
-          deltaTone="up"
         />
         <StatCard
           label="Bu Ay Gider"
-          value={summary.expense}
+          value={summary?.total_expense_try ?? 0}
           icon={<ArrowDownRight className="h-4 w-4" />}
           accent="text-finance-expense"
-          delta="−%3,4 geçen aya göre"
-          deltaTone="down"
         />
         <StatCard
-          label="Kredi Kartı Borcu"
-          value={summary.cardDebt}
-          icon={<CreditCard className="h-4 w-4" />}
-          accent="text-finance-debt"
-          delta="Son ödeme 12 gün sonra"
-          deltaTone="muted"
+          label="Net Nakit Akışı"
+          value={summary?.net_cash_flow_try ?? 0}
+          icon={<Wallet className="h-4 w-4" />}
+          accent={
+            (summary?.net_cash_flow_try ?? 0) >= 0 ? "text-finance-income" : "text-finance-expense"
+          }
         />
       </div>
 
@@ -93,48 +108,37 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Son işlemler */}
+      {/* Yaklaşan ödemeler */}
       <Card>
         <CardHeader>
-          <CardTitle>Son İşlemler</CardTitle>
-          <CardDescription>En son eklenen 5 kayıt</CardDescription>
+          <CardTitle>Yaklaşan Ödemeler</CardTitle>
+          <CardDescription>Son ödeme tarihi yaklaşan kredi kartı ekstreleri</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="divide-y">
-            {recentTxns.map((t) => (
-              <li key={t.id} className="flex items-center gap-3 py-3">
-                <span
-                  className={
-                    t.type === "income"
-                      ? "grid h-9 w-9 place-items-center rounded-full bg-finance-income/10 text-finance-income"
-                      : "grid h-9 w-9 place-items-center rounded-full bg-finance-expense/10 text-finance-expense"
-                  }
-                >
-                  {t.type === "income" ? (
-                    <ArrowUpRight className="h-4 w-4" />
-                  ) : (
-                    <ArrowDownRight className="h-4 w-4" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{t.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {t.category} · {t.date}
-                  </p>
-                </div>
-                <span
-                  className={
-                    t.type === "income"
-                      ? "ml-auto font-medium tabular-nums text-finance-income"
-                      : "ml-auto font-medium tabular-nums"
-                  }
-                >
-                  {t.amount > 0 ? "+" : ""}
-                  {formatTRY(t.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          ) : !summary || summary.upcoming_payments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Yaklaşan ödeme yok.</p>
+          ) : (
+            <ul className="divide-y">
+              {summary.upcoming_payments.map((p) => (
+                <li key={p.credit_card_balance_id} className="flex items-center gap-3 py-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-finance-debt/10 text-finance-debt">
+                    <CreditCard className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{p.credit_card_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Son ödeme {new Date(p.due_date).toLocaleDateString("tr-TR")}
+                    </p>
+                  </div>
+                  <span className="ml-auto font-medium tabular-nums text-finance-debt">
+                    {formatMoney(p.balance, p.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </div>

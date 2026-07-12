@@ -139,77 +139,86 @@
 
 ### 8. Kredi Kartları Modülü
 
-[ ] Veritabanına `credit_cards` tablosunun eklenmesi (SPEC §2.9):
+[x] Veritabanına `credit_cards` tablosunun eklenmesi (SPEC §2.9):
 - Alanlar: id, user_id, name, bank_name, statement_day, due_day, is_active, created_at
 
-[ ] Veritabanına `credit_card_balances` tablosunun eklenmesi (SPEC §2.10):
+[x] Veritabanına `credit_card_balances` tablosunun eklenmesi (SPEC §2.10):
 - Alanlar: id, credit_card_id, balance, currency, snapshot_date, due_date, status (pending/paid), note, entered_at — her ekstre girişi her zaman yeni satır
 - İndeks: (credit_card_id, snapshot_date)
 
-[ ] Kredi kartları API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Kredi kartları API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/credit-cards`, `GET/PUT/DELETE /api/v1/credit-cards/{id}`
 - `GET/POST /api/v1/credit-cards/{id}/balances`
+- Ek: `PATCH /api/v1/credit-cards/{id}/balances/{balanceId}/status` — SPEC §3.7 listesinde yok ama frontend'in "ödeme durumu güncelleme" ihtiyacı için eklendi (transactions'daki PATCH .../status ile aynı desen)
 
-[ ] Frontend: `/borclar` sayfasının oluşturulması:
+[x] Frontend: `/borclar` sayfasının oluşturulması:
 - Kart listesi ve güncel bakiyeler (en son snapshot_date'e göre)
 - Bakiye geçmişi grafiği (borç azalma trendi)
 - Yeni ekstre/bakiye girişi formu, ödeme durumu (pending/paid) güncelleme
 
 ### 9. Yatırımlar Modülü
 
-[ ] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
+[x] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
 - Alanlar: id, user_id, name, color_hex, created_at
+- Migration hazır (000011), veritabanına uygulanması kullanıcı tarafından yapılacak
 
-[ ] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
+[x] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
 - Alanlar: id, user_id, investment_type_id, name, custody_name, currency, is_active, note, created_at
+- Migration hazır (000012)
 
-[ ] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
+[x] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
 - Alanlar: id, investment_id, value, value_date, entered_at, note — her zaman yeni satır eklenebilir
 - İndeks: (investment_id, value_date, entered_at); güncel değer = en son entered_at
+- Migration hazır (000013)
 
-[ ] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/investment-types`, `PUT /api/v1/investment-types/{id}`
 - `GET/POST /api/v1/investments`, `GET/PUT/DELETE /api/v1/investments/{id}`
 - `GET/POST /api/v1/investments/{id}/values`
 
-[ ] Frontend: `/portfoy` sayfasının oluşturulması:
-- Varlık türüne göre renkli kırılım (BES mavi, Fon indigo, Hisse turkuaz, Döviz sarı-yeşil, Kıymetli Maden amber — SPEC §4.1)
+[x] Frontend: `/portfoy` sayfasının oluşturulması:
+- Varlık türüne göre renkli kırılım — türler kullanıcı tanımlı `color_hex` ile (categories modülüyle aynı desen), SPEC §4.1 varsayılan renkleri kullanıcı tür oluştururken renk seçici ile girebilir
 - Varlık listesi + güncel değer, değer güncelleme formu (value_date ile)
 
 ### 10. Döviz Kuru (Manuel) ve Net Varlık Modülü
 
-[ ] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
+[x] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
 - Alanlar: id, currency_pair (varsayılan USDTRY), rate, effective_date, source (manual/auto), entered_at
+- Migration hazır (000014), veritabanına uygulanması kullanıcı tarafından yapılacak
 
-[ ] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
+[x] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET /api/v1/exchange-rates`, `GET /api/v1/exchange-rates/latest`, `POST /api/v1/exchange-rates` (manuel giriş)
 
-[ ] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
+[x] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
 - Alanlar: id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source (cron/manual), note, created_at
 - İndeks: (user_id, snapshot_date)
+- Migration hazır (000015), veritabanına uygulanması kullanıcı tarafından yapılacak
 
-[ ] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
+[x] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
 - Her ayın 1'i 00:15'te her kullanıcı için nakit+yatırım−borç hesaplayıp yeni snapshot ekler
+- Aktif hesap/yatırım/kredi kartlarının en güncel bakiyeleri kullanılır, USD tutarlar en son USDTRY kuruyla TRY'ye çevrilir; kur hiç girilmemişse çalıştırma o an atlanır
 
-[ ] Net varlık API endpoint'lerinin yazılması (SPEC §3.7):
-- `GET /api/v1/net-worth-snapshots`, `GET /api/v1/net-worth-snapshots/latest`, `POST /api/v1/net-worth-snapshots` (manuel anlık görüntü)
+[x] Net varlık API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET /api/v1/net-worth-snapshots`, `GET /api/v1/net-worth-snapshots/latest`, `POST /api/v1/net-worth-snapshots` (manuel anlık görüntü — cron ile aynı hesaplamayı `source=manual` olarak tetikler)
 
-[ ] Frontend: `/net-varlik` sayfasının temel görünümünün oluşturulması:
+[x] Frontend: `/net-varlik` sayfasının temel görünümünün oluşturulması:
 - Güncel net varlık kartı (nakit/yatırım/borç kırılımı + toplam)
 
 ### 11. Dashboard ve Takvim
 
-[ ] `GET /api/v1/dashboard/summary` endpoint'inin yazılması (SPEC §3.7):
+[x] `GET /api/v1/dashboard/summary` endpoint'inin yazılması (SPEC §3.7):
 - Güncel ay özet verisi: toplam gelir/gider, net nakit akışı, güncel net varlık, yaklaşan ödemeler
+- Gelir/gider USD işlemler en son USDTRY kuruyla TRY'ye çevrilir (kur yoksa 1 varsayılır, endpoint hata vermez); net varlık henüz snapshot yoksa 0 döner
 
-[ ] `GET /api/v1/calendar?year=&month=` endpoint'inin yazılması (SPEC §3.7):
+[x] `GET /api/v1/calendar?year=&month=` endpoint'inin yazılması (SPEC §3.7):
 - İlgili ay için tüm işlem/borç kayıtlarının tarihe göre gruplanmış listesi
 
-[ ] Frontend: `/dashboard` sayfasının oluşturulması:
-- Magic UI Bento Grid düzeni, Number Ticker ile özet rakamlar, Animated List (SPEC §4.2)
+[x] Frontend: `/dashboard` sayfasının oluşturulması:
+- Mock veri yerine gerçek `/dashboard/summary` verisine bağlandı (StatCard + Number Ticker mevcut düzen korundu), "Son İşlemler" yerine SPEC'teki "yaklaşan ödemeler" listesi eklendi
+- Net Varlık Trendi / Gider Kırılımı grafikleri Faz 2 analytics endpoint'leri gelene kadar mock veride kalıyor (kapsam dışı)
 
-[ ] Frontend: `/takvim` sayfasının oluşturulması:
-- Aylık takvim görünümü, gün hücrelerinde renk kodlu işaretler (gelir/gider/abonelik/yatırım tipi)
+[x] Frontend: `/takvim` sayfasının oluşturulması:
+- Aylık takvim görünümü, gün hücrelerinde renk kodlu işaretler (gelir yeşil/gider kırmızı/abonelik mor/kredi kartı borcu turuncu — yatırım işlemleri `/calendar` endpoint kapsamında değil, SPEC §3.7 sadece işlem/borç kayıtlarını belirtiyor)
 
 ---
 

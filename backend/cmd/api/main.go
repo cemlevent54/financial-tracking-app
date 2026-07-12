@@ -2,12 +2,19 @@ package main
 
 import (
 	"context"
+	_ "finans-app-backend/docs"
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	internalhttp "finans-app-backend/internal/http"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/auth"
+	"finans-app-backend/internal/modules/calendar"
 	"finans-app-backend/internal/modules/categories"
+	"finans-app-backend/internal/modules/creditcards"
+	"finans-app-backend/internal/modules/dashboard"
+	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/investments"
+	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"log"
@@ -16,6 +23,14 @@ import (
 	"time"
 )
 
+// @title Finans Takip API
+// @version 1.0
+// @description Kişisel finans takip uygulaması REST API (SPEC.md).
+// @BasePath /api/v1
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description JWT access token veya API key. Format: "Bearer <token>".
 func main() {
 	config.LoadDotEnv(".env")
 
@@ -49,7 +64,31 @@ func main() {
 	recurringRulesSvc := recurringrules.NewService(recurringRulesRepo)
 	recurringRulesHandler := recurringrules.NewHandler(recurringRulesSvc)
 
-	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler)
+	creditCardsRepo := creditcards.NewRepository(pool)
+	creditCardsSvc := creditcards.NewService(creditCardsRepo)
+	creditCardsHandler := creditcards.NewHandler(creditCardsSvc)
+
+	investmentsRepo := investments.NewRepository(pool)
+	investmentsSvc := investments.NewService(investmentsRepo)
+	investmentsHandler := investments.NewHandler(investmentsSvc)
+
+	exchangeRatesRepo := exchangerates.NewRepository(pool)
+	exchangeRatesSvc := exchangerates.NewService(exchangeRatesRepo)
+	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
+
+	netWorthRepo := networth.NewRepository(pool)
+	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)
+	netWorthHandler := networth.NewHandler(netWorthSvc)
+
+	dashboardRepo := dashboard.NewRepository(pool)
+	dashboardSvc := dashboard.NewService(dashboardRepo, exchangeRatesSvc, netWorthSvc)
+	dashboardHandler := dashboard.NewHandler(dashboardSvc)
+
+	calendarRepo := calendar.NewRepository(pool)
+	calendarSvc := calendar.NewService(calendarRepo)
+	calendarHandler := calendar.NewHandler(calendarSvc)
+
+	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler)
 
 	port := os.Getenv("PORT")
 	if port == "" {

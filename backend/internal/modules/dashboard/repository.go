@@ -1,0 +1,62 @@
+package dashboard
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Repository interface {
+	SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (income, expense float64, err error)
+	UpcomingCreditCardPayments(ctx context.Context, userID uuid.UUID, limit int) ([]UpcomingPayment, error)
+}
+
+type dashboardRepository struct {
+	db *pgxpool.Pool
+}
+
+func NewRepository(db *pgxpool.Pool) Repository {
+	return &dashboardRepository{db: db}
+}
+
+func (r *dashboardRepository) SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (float64, float64, error) {
+	q := `
+		SELECT
+			COALESCE(SUM(CASE WHEN type = 'income' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN type = 'expense' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0)
+		FROM transactions
+		WHERE user_id = $1 AND transaction_date >= $2 AND transaction_date < $3
+	`
+	var income, expense float64
+	err := r.db.QueryRow(ctx, q, userID, monthStart, monthEnd, usdRate).Scan(&income, &expense)
+	return income, expense, err
+}
+
+func (r *dashboardRepository) UpcomingCreditCardPayments(ctx context.Context, userID uuid.UUID, limit int) ([]UpcomingPayment, error) {
+	q := `
+		SELECT ccb.id, cc.name, ccb.balance, ccb.currency, ccb.due_date
+		FROM credit_card_balances ccb
+		JOIN credit_cards cc ON cc.id = ccb.credit_card_id
+		WHERE cc.user_id = $1 AND cc.is_active = TRUE AND ccb.status = 'pending'
+		  AND ccb.due_date IS NOT NULL AND ccb.due_date >= CURRENT_DATE
+		ORDER BY ccb.due_date ASC
+		LIMIT $2
+	`
+	rows, err := r.db.Query(ctx, q, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []UpcomingPayment{}
+	for rows.Next() {
+		var p UpcomingPayment
+		if err := rows.Scan(&p.CreditCardBalanceID, &p.CreditCardName, &p.Balance, &p.Currency, &p.DueDate); err != nil {
+			return nil, err
+		}
+		list = append(list, p)
+	}
+	return list, rows.Err()
+}

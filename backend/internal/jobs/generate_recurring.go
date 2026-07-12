@@ -58,10 +58,7 @@ func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, forMonth time.Time
 	generated := 0
 
 	for _, rr := range rules {
-		day := rr.dayOfMonth
-		if day > lastDay {
-			day = lastDay
-		}
+		day := min(rr.dayOfMonth, lastDay)
 		txDate := time.Date(monthStart.Year(), monthStart.Month(), day, 0, 0, 0, 0, time.UTC)
 
 		var exists bool

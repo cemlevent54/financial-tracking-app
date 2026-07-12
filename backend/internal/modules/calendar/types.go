@@ -1,0 +1,34 @@
+package calendar
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type txnRow struct {
+	ID           uuid.UUID
+	Type         string
+	CategoryName string
+	Amount       float64
+	Currency     string
+	IsRecurring  bool
+	Date         time.Time
+}
+
+type dueRow struct {
+	ID       uuid.UUID
+	CardName string
+	Balance  float64
+	Currency string
+	DueDate  time.Time
+}
+
+type Entry struct {
+	Type        string  `json:"type"`
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	Amount      float64 `json:"amount"`
+	Currency    string  `json:"currency"`
+	IsRecurring bool    `json:"is_recurring"`
+}
