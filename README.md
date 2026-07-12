@@ -21,7 +21,8 @@ Sağlık kontrolü: http://localhost:8080/healthz
 ### Migration (DB kurulunca)
 ```bash
 cd backend
-make migrate-up           # direct connection (DATABASE_URL) ile çalışır
+make migrate-up            # direct connection (DATABASE_URL) ile çalışır
+go run ./cmd/migrate up    # make'siz eşdeğeri
 make migrate-create name=create_users_table
 make seed                 # referans veri (idempotent)
 ```
