@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Card,
   CardContent,
@@ -352,25 +353,21 @@ export function CreditCardManager() {
                         </div>
                         <div className="space-y-1">
                           <Label htmlFor={`ccb-date-${card.id}`}>Ekstre Tarihi</Label>
-                          <Input
+                          <DatePicker
                             id={`ccb-date-${card.id}`}
-                            type="date"
                             value={balanceForm.snapshot_date}
-                            onChange={(e) =>
-                              setBalanceForm((f) => ({ ...f, snapshot_date: e.target.value }))
+                            onChange={(date) =>
+                              setBalanceForm((f) => ({ ...f, snapshot_date: date }))
                             }
-                            required
                           />
                         </div>
                         <div className="space-y-1">
                           <Label htmlFor={`ccb-due-${card.id}`}>Son Ödeme (opsiyonel)</Label>
-                          <Input
+                          <DatePicker
                             id={`ccb-due-${card.id}`}
-                            type="date"
                             value={balanceForm.due_date}
-                            onChange={(e) =>
-                              setBalanceForm((f) => ({ ...f, due_date: e.target.value }))
-                            }
+                            onChange={(date) => setBalanceForm((f) => ({ ...f, due_date: date }))}
+                            placeholder="Yok"
                           />
                         </div>
                         <div className="space-y-1">
