@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
 	"time"
@@ -154,9 +155,6 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, nil, "Logged out successfully")
 }
 
-type contextKey string
-const UserIDKey contextKey = "user_id"
-
 // Me godoc
 // @Summary      Mevcut kullanıcı bilgisi
 // @Tags         auth
@@ -166,7 +164,7 @@ const UserIDKey contextKey = "user_id"
 // @Failure      401 {object} response.APIResponse
 // @Router       /auth/me [get]
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
-	userIDStr, ok := r.Context().Value(UserIDKey).(string)
+	userIDStr, ok := r.Context().Value(middleware.UserIDKey).(string)
 	if !ok {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return

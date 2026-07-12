@@ -33,10 +33,10 @@ func NewRepository(db *pgxpool.Pool) Repository {
 func (r *authRepository) CreateUser(ctx context.Context, user *models.User) error {
 	q := `INSERT INTO users (id, email, password_hash, name, is_active) 
 		  VALUES ($1, $2, $3, $4, $5) RETURNING created_at, updated_at`
-	
+
 	err := r.db.QueryRow(ctx, q, user.ID, user.Email, user.PasswordHash, user.Name, user.IsActive).
 		Scan(&user.CreatedAt, &user.UpdatedAt)
-		
+
 	if err != nil {
 		return err // TODO: duplicate key error handling
 	}
@@ -46,7 +46,7 @@ func (r *authRepository) CreateUser(ctx context.Context, user *models.User) erro
 func (r *authRepository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
 	q := `SELECT id, email, password_hash, name, is_active, last_login_at, created_at, updated_at 
 	      FROM users WHERE email = $1`
-	
+
 	var u models.User
 	err := r.db.QueryRow(ctx, q, email).Scan(
 		&u.ID, &u.Email, &u.PasswordHash, &u.Name, &u.IsActive, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt,
@@ -63,7 +63,7 @@ func (r *authRepository) GetUserByEmail(ctx context.Context, email string) (*mod
 func (r *authRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	q := `SELECT id, email, password_hash, name, is_active, last_login_at, created_at, updated_at 
 	      FROM users WHERE id = $1`
-	
+
 	var u models.User
 	err := r.db.QueryRow(ctx, q, id).Scan(
 		&u.ID, &u.Email, &u.PasswordHash, &u.Name, &u.IsActive, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt,
