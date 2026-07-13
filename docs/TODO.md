@@ -222,6 +222,59 @@
 
 ---
 
+## Faz 1 Revizyon Taskları
+
+> Faz 1 tamamlandıktan sonra gerçek kullanım sırasında tespit edilen düzeltme/iyileştirme talepleri. Tek tek işlenecek.
+
+### R1. Kredi Kartları — bekleyen toplamların sayfa yüklendiğinde görünmesi
+
+[ ] `/borclar` sayfası: her kartın "bekliyor" durumundaki ekstre toplamı, "Ekstreler" paneli açılmadan (sayfa yüklenir yüklenmez) kart satırında görünmeli
+- Şu an bakiye sadece panel açılınca (lazy fetch) görünüyor
+- Sayfa yüklenirken tüm kartların güncel bakiyesi eager fetch edilecek (veya backend kart listesiyle birlikte özet alan dönecek)
+
+### R2. Kredi Kartları — karta özel düzenleme
+
+[ ] `/borclar` sayfası: kart bilgilerinin (isim, banka, ekstre günü, son ödeme günü) düzenlenebilmesi
+- Backend `PUT /api/v1/credit-cards/{id}` zaten var, frontend'de düzenleme aksiyonu eksik — CategoryManager/AccountManager'daki inline-edit deseni uygulanacak
+
+### R3. Yatırımlar — değer düzeltme ve silme
+
+[ ] `/portfoy` sayfası: yatırım değer geçmişindeki bir kaydın düzeltilebilmesi (update) ve silinebilmesi (delete)
+- Yanlış yatırıma girilen değerin düzeltilebilmesi ihtiyacından doğdu
+- Backend: `PUT /api/v1/investments/{id}/values/{valueId}`, `DELETE /api/v1/investments/{id}/values/{valueId}` eklenecek (SPEC'in "her zaman yeni satır" ilkesinden bilinçli sapma — kullanıcı hatası düzeltme ihtiyacı)
+- Frontend: değer geçmişi listesinde düzenle/sil aksiyonları
+
+### R4. Tekrarlayan Kurallar — düzenleme
+
+[ ] `/gelir-gider` sayfası: tekrarlayan kuralın düzenlenebilmesi (update)
+- Backend `PUT /api/v1/recurring-rules/{id}` zaten var, frontend'de düzenleme aksiyonu eksik
+
+### R5. Tekrarlayan Kurallar — not gösterimi
+
+[ ] `/gelir-gider` sayfası: tekrarlayan kural listesinde `note` alanı gösterilecek
+
+### R6. İşlemler — not gösterimi ve ödeme durumu (manuel + tekrarlayan kaynaklı)
+
+[ ] `/gelir-gider` sayfası: işlem listesinde `note` alanı gösterilecek
+[ ] Hem manuel eklenen hem tekrarlayan kuraldan üretilen işlemlerin ödenme durumunun (pending/paid) kayıt bazında görünür ve düzenlenebilir olduğu doğrulanacak/tamamlanacak
+
+### R7. Takvim — abonelikler
+
+[ ] `/takvim` sayfası: abonelikler (tekrarlayan kurallar) görünür olmalı
+- Henüz `transactions`'a düşmemiş (generate_recurring cron'u o ay için çalışmamış) gelecek aylardaki abonelik günleri için `recurring_rules`'tan projeksiyon gösterilecek
+- Backend `/calendar` endpoint'i güncellenecek
+
+### R8. Dashboard — çalışmıyor
+
+[ ] `/dashboard` sayfası çalışmıyor — hata tespit edilip gerçek veriyle çalışır hale getirilecek
+
+### R9. Net Varlık — döviz kuru hatası
+
+[ ] `/net-varlik` sayfası: "no exchange rate available; add a USDTRY rate first" hatası kullanıcı dostu şekilde çözülecek
+- Sayfadan direkt USDTRY kuru girilebilecek bir akış eklenecek (çıplak hata mesajı yerine)
+
+---
+
 ## Faz 2 — Analiz Derinleştirme + Otomasyon Altyapısı
 
 ### 12. Harcama Analizi
