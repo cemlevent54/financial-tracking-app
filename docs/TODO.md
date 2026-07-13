@@ -160,16 +160,16 @@
 
 [x] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
 - Alanlar: id, user_id, name, color_hex, created_at
-- Migration hazır (000011), veritabanına uygulanması kullanıcı tarafından yapılacak
+- Migration 000011 DB'ye uygulandı
 
 [x] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
 - Alanlar: id, user_id, investment_type_id, name, custody_name, currency, is_active, note, created_at
-- Migration hazır (000012)
+- Migration 000012 DB'ye uygulandı
 
 [x] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
 - Alanlar: id, investment_id, value, value_date, entered_at, note — her zaman yeni satır eklenebilir
 - İndeks: (investment_id, value_date, entered_at); güncel değer = en son entered_at
-- Migration hazır (000013)
+- Migration 000013 DB'ye uygulandı
 
 [x] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/investment-types`, `PUT /api/v1/investment-types/{id}`
@@ -184,7 +184,7 @@
 
 [x] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
 - Alanlar: id, currency_pair (varsayılan USDTRY), rate, effective_date, source (manual/auto), entered_at
-- Migration hazır (000014), veritabanına uygulanması kullanıcı tarafından yapılacak
+- Migration 000014 DB'ye uygulandı
 
 [x] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET /api/v1/exchange-rates`, `GET /api/v1/exchange-rates/latest`, `POST /api/v1/exchange-rates` (manuel giriş)
@@ -192,7 +192,7 @@
 [x] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
 - Alanlar: id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source (cron/manual), note, created_at
 - İndeks: (user_id, snapshot_date)
-- Migration hazır (000015), veritabanına uygulanması kullanıcı tarafından yapılacak
+- Migration 000015 DB'ye uygulandı
 
 [x] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
 - Her ayın 1'i 00:15'te her kullanıcı için nakit+yatırım−borç hesaplayıp yeni snapshot ekler
