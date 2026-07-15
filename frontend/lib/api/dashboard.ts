@@ -19,6 +19,8 @@ export interface DashboardSummary {
   month: string;
   total_income_try: number;
   total_expense_try: number;
+  pending_income_try: number;
+  pending_expense_try: number;
   net_cash_flow_try: number;
   current_net_worth_try: number;
   upcoming_payments: UpcomingPayment[];

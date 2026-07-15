@@ -41,7 +41,7 @@ func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summ
 		return nil, err
 	}
 
-	income, expense, err := s.repo.SumIncomeExpenseTRY(ctx, userID, monthStart, monthEnd, usdRate)
+	income, expense, pendingIncome, pendingExpense, err := s.repo.SumIncomeExpenseTRY(ctx, userID, monthStart, monthEnd, usdRate)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +67,8 @@ func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summ
 		Month:              monthStart.Format("2006-01"),
 		TotalIncomeTRY:     income,
 		TotalExpenseTRY:    expense,
+		PendingIncomeTRY:   pendingIncome,
+		PendingExpenseTRY:  pendingExpense,
 		NetCashFlowTRY:     income - expense,
 		CurrentNetWorthTRY: currentNetWorth,
 		UpcomingPayments:   payments,

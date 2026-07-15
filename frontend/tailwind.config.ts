@@ -15,8 +15,8 @@ const config: Config = {
     },
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-sans)", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-monospace", "monospace"],
+        display: ["var(--font-sans)", "ui-monospace", "monospace"],
       },
       colors: {
         border: "hsl(var(--border))",

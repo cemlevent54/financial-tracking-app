@@ -68,12 +68,24 @@ export default function DashboardPage() {
           value={summary?.total_income_try ?? 0}
           icon={<ArrowUpRight className="h-4 w-4" />}
           accent="text-finance-income"
+          delta={
+            summary && summary.pending_income_try > 0
+              ? `+${formatMoney(summary.pending_income_try)} bekliyor`
+              : undefined
+          }
+          deltaTone="muted"
         />
         <StatCard
           label="Bu Ay Gider"
           value={summary?.total_expense_try ?? 0}
           icon={<ArrowDownRight className="h-4 w-4" />}
           accent="text-finance-expense"
+          delta={
+            summary && summary.pending_expense_try > 0
+              ? `+${formatMoney(summary.pending_expense_try)} bekliyor`
+              : undefined
+          }
+          deltaTone="muted"
         />
         <StatCard
           label="Net Nakit Akışı"

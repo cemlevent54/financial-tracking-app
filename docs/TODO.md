@@ -271,12 +271,26 @@
 - Kök neden: `NetWorthChart` ve `CategoryDonut` bileşenleri `lib/mock.ts`'ten sahte veri gösteriyordu
 - `NetWorthChart` artık gerçek `/net-worth-snapshots` listesine bağlı (son 6 kayıt)
 - `CategoryDonut` için backend `dashboard/summary` yanıtına `expense_by_category` alanı eklendi (bu ay, kategori bazlı TRY toplamı)
+- Ek düzeltme: "Bu Ay Gelir/Gider" toplamları artık sadece `status='paid'` işlemlerden hesaplanıyor (önceden pending de dahildi, pending→paid değişince rakam görünür şekilde değişmiyordu). Pending tutar `total_income_try`/`total_expense_try` kartlarında "bekliyor" delta'sı olarak ayrı gösteriliyor (`pending_income_try`, `pending_expense_try`)
 
 ### R9. Net Varlık — döviz kuru hatası
 
 [x] `/net-varlik` sayfası: "no exchange rate available; add a USDTRY rate first" hatası kullanıcı dostu şekilde çözülecek
 - Sayfadan direkt USDTRY kuru girilebilecek bir akış eklenecek (çıplak hata mesajı yerine)
 - Kök neden: frontend'de hiç döviz kuru giriş arayüzü yoktu (backend `/exchange-rates` zaten vardı) — `lib/api/exchange-rates.ts` eklendi, `/net-varlik` sayfasına güncel kur gösterimi + kur giriş formu eklendi, kaydettikten sonra otomatik "Şimdi Hesapla" tetikleniyor
+
+### R10. İşlemler ve Tekrarlayan Kurallar — sayfa ayrımı + modal + sayfalama
+
+[x] `/gelir-gider` kaldırıldı, yerine iki sayfa: `/islemler` (işlemler) ve `/islemler/tekrarlayan` (tekrarlayan kurallar)
+[x] Sidebar: "Gelir & Gider" kaldırılıp yerine "İşlemler" ve "Tekrarlayan Kurallar" iki ayrı nav-item eklendi
+[x] `/islemler`: sağ üstte `[Tekrarlayan Kurallar]` (git) + `[Yeni İşlem Ekle]` (modal) butonları; altta filtreler + liste
+- Yeni işlem ekleme formu Dialog içinde açılıyor, her zaman açık inline form kaldırıldı
+- Mevcut satır bazlı düzenleme (status toggle, silme) listede kaldı
+[x] `/islemler`: client-side sayfalama — sayfa başına 10/20/50 seçici + ileri/geri, mobilde `overflow-x-auto`
+- Backend'de limit/offset yok, tüm liste çekilip frontend'de dilimleniyor
+[x] `/islemler/tekrarlayan`: sağ üstte `[İşlemler]` (git) + `[Tekrarlayan Kural Ekle]` (modal) butonları; altta liste
+- Yeni kural ekleme formu Dialog içinde açılıyor, mevcut satır bazlı inline-edit (R4) korundu
+[x] `components/ui/dialog.tsx` — Radix Dialog wrapper (zaten `@radix-ui/react-dialog` yüklüydü), blur'lu overlay
 
 ---
 

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   ArrowLeftRight,
+  Repeat,
   CalendarDays,
   PieChart,
   TrendingUp,
@@ -21,7 +22,8 @@ type NavItem = { href: string; label: string; icon: LucideIcon; soon?: boolean }
 
 export const navItems: NavItem[] = [
   { href: "/dashboard", label: "Panel", icon: LayoutDashboard },
-  { href: "/gelir-gider", label: "Gelir & Gider", icon: ArrowLeftRight },
+  { href: "/islemler", label: "İşlemler", icon: ArrowLeftRight },
+  { href: "/islemler/tekrarlayan", label: "Tekrarlayan Kurallar", icon: Repeat },
   { href: "/takvim", label: "Takvim", icon: CalendarDays },
   { href: "/harcamalar", label: "Harcamalar", icon: PieChart },
   { href: "/aylik-genel-bakis", label: "Aylık Genel Bakış", icon: BarChart3 },

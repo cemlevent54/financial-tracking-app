@@ -9,7 +9,7 @@ import (
 )
 
 type Repository interface {
-	SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (income, expense float64, err error)
+	SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (paidIncome, paidExpense, pendingIncome, pendingExpense float64, err error)
 	UpcomingCreditCardPayments(ctx context.Context, userID uuid.UUID, limit int) ([]UpcomingPayment, error)
 	ExpenseByCategoryTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) ([]CategoryBreakdown, error)
 }
@@ -22,17 +22,19 @@ func NewRepository(db *pgxpool.Pool) Repository {
 	return &dashboardRepository{db: db}
 }
 
-func (r *dashboardRepository) SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (float64, float64, error) {
+func (r *dashboardRepository) SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (float64, float64, float64, float64, error) {
 	q := `
 		SELECT
-			COALESCE(SUM(CASE WHEN type = 'income' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN type = 'expense' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN type = 'income' AND status = 'paid' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN type = 'expense' AND status = 'paid' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN type = 'income' AND status = 'pending' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN type = 'expense' AND status = 'pending' THEN (CASE WHEN currency = 'TRY' THEN amount ELSE amount * $4 END) ELSE 0 END), 0)
 		FROM transactions
 		WHERE user_id = $1 AND transaction_date >= $2 AND transaction_date < $3
 	`
-	var income, expense float64
-	err := r.db.QueryRow(ctx, q, userID, monthStart, monthEnd, usdRate).Scan(&income, &expense)
-	return income, expense, err
+	var paidIncome, paidExpense, pendingIncome, pendingExpense float64
+	err := r.db.QueryRow(ctx, q, userID, monthStart, monthEnd, usdRate).Scan(&paidIncome, &paidExpense, &pendingIncome, &pendingExpense)
+	return paidIncome, paidExpense, pendingIncome, pendingExpense, err
 }
 
 func (r *dashboardRepository) UpcomingCreditCardPayments(ctx context.Context, userID uuid.UUID, limit int) ([]UpcomingPayment, error) {
