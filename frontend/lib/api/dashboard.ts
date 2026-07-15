@@ -8,6 +8,13 @@ export interface UpcomingPayment {
   due_date: string;
 }
 
+export interface CategoryBreakdown {
+  category_id: string;
+  name: string;
+  color_hex: string;
+  amount_try: number;
+}
+
 export interface DashboardSummary {
   month: string;
   total_income_try: number;
@@ -15,6 +22,7 @@ export interface DashboardSummary {
   net_cash_flow_try: number;
   current_net_worth_try: number;
   upcoming_payments: UpcomingPayment[];
+  expense_by_category: CategoryBreakdown[];
 }
 
 function authHeaders(token: string) {

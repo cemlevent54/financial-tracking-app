@@ -11,6 +11,7 @@ import (
 type Repository interface {
 	SumIncomeExpenseTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) (income, expense float64, err error)
 	UpcomingCreditCardPayments(ctx context.Context, userID uuid.UUID, limit int) ([]UpcomingPayment, error)
+	ExpenseByCategoryTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) ([]CategoryBreakdown, error)
 }
 
 type dashboardRepository struct {
@@ -57,6 +58,34 @@ func (r *dashboardRepository) UpcomingCreditCardPayments(ctx context.Context, us
 			return nil, err
 		}
 		list = append(list, p)
+	}
+	return list, rows.Err()
+}
+
+func (r *dashboardRepository) ExpenseByCategoryTRY(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time, usdRate float64) ([]CategoryBreakdown, error) {
+	q := `
+		SELECT c.id, c.name, c.color_hex,
+			SUM(CASE WHEN t.currency = 'TRY' THEN t.amount ELSE t.amount * $4 END) AS amount_try
+		FROM transactions t
+		JOIN categories c ON c.id = t.category_id
+		WHERE t.user_id = $1 AND t.type = 'expense'
+		  AND t.transaction_date >= $2 AND t.transaction_date < $3
+		GROUP BY c.id, c.name, c.color_hex
+		ORDER BY amount_try DESC
+	`
+	rows, err := r.db.Query(ctx, q, userID, monthStart, monthEnd, usdRate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []CategoryBreakdown{}
+	for rows.Next() {
+		var c CategoryBreakdown
+		if err := rows.Scan(&c.CategoryID, &c.Name, &c.ColorHex, &c.AmountTRY); err != nil {
+			return nil, err
+		}
+		list = append(list, c)
 	}
 	return list, rows.Err()
 }

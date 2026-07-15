@@ -39,6 +39,7 @@ func (s *calendarService) Build(ctx context.Context, userID uuid.UUID, year, mon
 	if err != nil {
 		return nil, err
 	}
+	materializedRules := map[uuid.UUID]bool{}
 	for _, t := range txns {
 		key := t.Date.Format(dateKeyLayout)
 		days[key] = append(days[key], Entry{
@@ -48,6 +49,38 @@ func (s *calendarService) Build(ctx context.Context, userID uuid.UUID, year, mon
 			Amount:      t.Amount,
 			Currency:    t.Currency,
 			IsRecurring: t.IsRecurring,
+		})
+		if t.RecurringRuleID != nil {
+			materializedRules[*t.RecurringRuleID] = true
+		}
+	}
+
+	rules, err := s.repo.ListActiveRecurringRules(ctx, userID, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	lastDay := monthEnd.AddDate(0, 0, -1).Day()
+	for _, rule := range rules {
+		if materializedRules[rule.ID] {
+			continue
+		}
+		if rule.Frequency == "yearly" && rule.StartDate.Month() != monthStart.Month() {
+			continue
+		}
+		day := rule.DayOfMonth
+		if day > lastDay {
+			day = lastDay
+		}
+		occDate := time.Date(monthStart.Year(), monthStart.Month(), day, 0, 0, 0, 0, time.UTC)
+		key := occDate.Format(dateKeyLayout)
+		days[key] = append(days[key], Entry{
+			Type:        rule.Type,
+			ID:          rule.ID.String(),
+			Title:       rule.CategoryName,
+			Amount:      rule.Amount,
+			Currency:    rule.Currency,
+			IsRecurring: true,
+			Projected:   true,
 		})
 	}
 

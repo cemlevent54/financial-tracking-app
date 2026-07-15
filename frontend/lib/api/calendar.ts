@@ -7,6 +7,7 @@ export interface CalendarEntry {
   amount: number;
   currency: "TRY" | "USD";
   is_recurring: boolean;
+  projected: boolean;
 }
 
 export type CalendarDays = Record<string, CalendarEntry[]>;

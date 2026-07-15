@@ -116,4 +116,24 @@ export const investmentsApi = {
       headers: authHeaders(token),
     });
   },
+
+  updateValue: async (
+    token: string,
+    investmentId: string,
+    valueId: string,
+    data: InvestmentValueInput
+  ) => {
+    return fetchClient(`/investments/${investmentId}/values/${valueId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+      headers: authHeaders(token),
+    });
+  },
+
+  removeValue: async (token: string, investmentId: string, valueId: string) => {
+    return fetchClient(`/investments/${investmentId}/values/${valueId}`, {
+      method: "DELETE",
+      headers: authHeaders(token),
+    });
+  },
 };

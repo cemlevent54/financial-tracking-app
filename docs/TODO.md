@@ -228,50 +228,55 @@
 
 ### R1. Kredi Kartları — bekleyen toplamların sayfa yüklendiğinde görünmesi
 
-[ ] `/borclar` sayfası: her kartın "bekliyor" durumundaki ekstre toplamı, "Ekstreler" paneli açılmadan (sayfa yüklenir yüklenmez) kart satırında görünmeli
+[x] `/borclar` sayfası: her kartın "bekliyor" durumundaki ekstre toplamı, "Ekstreler" paneli açılmadan (sayfa yüklenir yüklenmez) kart satırında görünmeli
 - Şu an bakiye sadece panel açılınca (lazy fetch) görünüyor
 - Sayfa yüklenirken tüm kartların güncel bakiyesi eager fetch edilecek (veya backend kart listesiyle birlikte özet alan dönecek)
 
 ### R2. Kredi Kartları — karta özel düzenleme
 
-[ ] `/borclar` sayfası: kart bilgilerinin (isim, banka, ekstre günü, son ödeme günü) düzenlenebilmesi
+[x] `/borclar` sayfası: kart bilgilerinin (isim, banka, ekstre günü, son ödeme günü) düzenlenebilmesi
 - Backend `PUT /api/v1/credit-cards/{id}` zaten var, frontend'de düzenleme aksiyonu eksik — CategoryManager/AccountManager'daki inline-edit deseni uygulanacak
 
 ### R3. Yatırımlar — değer düzeltme ve silme
 
-[ ] `/portfoy` sayfası: yatırım değer geçmişindeki bir kaydın düzeltilebilmesi (update) ve silinebilmesi (delete)
+[x] `/portfoy` sayfası: yatırım değer geçmişindeki bir kaydın düzeltilebilmesi (update) ve silinebilmesi (delete)
 - Yanlış yatırıma girilen değerin düzeltilebilmesi ihtiyacından doğdu
 - Backend: `PUT /api/v1/investments/{id}/values/{valueId}`, `DELETE /api/v1/investments/{id}/values/{valueId}` eklenecek (SPEC'in "her zaman yeni satır" ilkesinden bilinçli sapma — kullanıcı hatası düzeltme ihtiyacı)
 - Frontend: değer geçmişi listesinde düzenle/sil aksiyonları
 
 ### R4. Tekrarlayan Kurallar — düzenleme
 
-[ ] `/gelir-gider` sayfası: tekrarlayan kuralın düzenlenebilmesi (update)
+[x] `/gelir-gider` sayfası: tekrarlayan kuralın düzenlenebilmesi (update)
 - Backend `PUT /api/v1/recurring-rules/{id}` zaten var, frontend'de düzenleme aksiyonu eksik
 
 ### R5. Tekrarlayan Kurallar — not gösterimi
 
-[ ] `/gelir-gider` sayfası: tekrarlayan kural listesinde `note` alanı gösterilecek
+[x] `/gelir-gider` sayfası: tekrarlayan kural listesinde `note` alanı gösterilecek
 
 ### R6. İşlemler — not gösterimi ve ödeme durumu (manuel + tekrarlayan kaynaklı)
 
-[ ] `/gelir-gider` sayfası: işlem listesinde `note` alanı gösterilecek
-[ ] Hem manuel eklenen hem tekrarlayan kuraldan üretilen işlemlerin ödenme durumunun (pending/paid) kayıt bazında görünür ve düzenlenebilir olduğu doğrulanacak/tamamlanacak
+[x] `/gelir-gider` sayfası: işlem listesinde `note` alanı gösterilecek
+[x] Hem manuel eklenen hem tekrarlayan kuraldan üretilen işlemlerin ödenme durumunun (pending/paid) kayıt bazında görünür ve düzenlenebilir olduğu doğrulanacak/tamamlanacak — zaten çalışıyordu (aynı transactions tablosu, onToggleStatus tüm kayıtlarda), sadece not eksikti
 
 ### R7. Takvim — abonelikler
 
-[ ] `/takvim` sayfası: abonelikler (tekrarlayan kurallar) görünür olmalı
+[x] `/takvim` sayfası: abonelikler (tekrarlayan kurallar) görünür olmalı
 - Henüz `transactions`'a düşmemiş (generate_recurring cron'u o ay için çalışmamış) gelecek aylardaki abonelik günleri için `recurring_rules`'tan projeksiyon gösterilecek
 - Backend `/calendar` endpoint'i güncellenecek
+- `Entry.Projected` alanı eklendi, frontend'de "Planlanan" badge'i gösteriliyor
 
 ### R8. Dashboard — çalışmıyor
 
-[ ] `/dashboard` sayfası çalışmıyor — hata tespit edilip gerçek veriyle çalışır hale getirilecek
+[x] `/dashboard` sayfası çalışmıyor — hata tespit edilip gerçek veriyle çalışır hale getirilecek
+- Kök neden: `NetWorthChart` ve `CategoryDonut` bileşenleri `lib/mock.ts`'ten sahte veri gösteriyordu
+- `NetWorthChart` artık gerçek `/net-worth-snapshots` listesine bağlı (son 6 kayıt)
+- `CategoryDonut` için backend `dashboard/summary` yanıtına `expense_by_category` alanı eklendi (bu ay, kategori bazlı TRY toplamı)
 
 ### R9. Net Varlık — döviz kuru hatası
 
-[ ] `/net-varlik` sayfası: "no exchange rate available; add a USDTRY rate first" hatası kullanıcı dostu şekilde çözülecek
+[x] `/net-varlik` sayfası: "no exchange rate available; add a USDTRY rate first" hatası kullanıcı dostu şekilde çözülecek
 - Sayfadan direkt USDTRY kuru girilebilecek bir akış eklenecek (çıplak hata mesajı yerine)
+- Kök neden: frontend'de hiç döviz kuru giriş arayüzü yoktu (backend `/exchange-rates` zaten vardı) — `lib/api/exchange-rates.ts` eklendi, `/net-varlik` sayfasına güncel kur gösterimi + kur giriş formu eklendi, kaydettikten sonra otomatik "Şimdi Hesapla" tetikleniyor
 
 ---
 

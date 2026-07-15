@@ -373,6 +373,9 @@ export function TransactionManager() {
                         )}
                       </Badge>
                     </button>
+                    {t.note && (
+                      <span className="truncate text-sm text-muted-foreground">{t.note}</span>
+                    )}
                     <span className={`ml-auto font-medium tabular-nums ${colorClass}`}>
                       {t.type === "income" ? "+" : "-"}
                       {formatMoney(t.amount, t.currency)}

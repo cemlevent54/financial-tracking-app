@@ -1178,6 +1178,75 @@ paths:
       summary: Yeni değer girişi ekle
       tags:
       - investments
+  /investments/{id}/values/{valueId}:
+    delete:
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Değer ID
+        in: path
+        name: valueId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Değer girişini sil
+      tags:
+      - investments
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Değer ID
+        in: path
+        name: valueId
+        required: true
+        type: string
+      - description: Değer bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.investmentValueReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Değer girişini düzenle
+      tags:
+      - investments
   /net-worth-snapshots:
     get:
       produces:

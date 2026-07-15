@@ -103,7 +103,7 @@ export default function DashboardPage() {
             <CardDescription>Bu ay · kategoriye göre</CardDescription>
           </CardHeader>
           <CardContent>
-            <CategoryDonut />
+            <CategoryDonut data={summary?.expense_by_category ?? []} />
           </CardContent>
         </Card>
       </div>

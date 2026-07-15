@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	ErrInvestmentTypeNotFound = errors.New("investment type not found")
-	ErrInvestmentNotFound     = errors.New("investment not found")
+	ErrInvestmentTypeNotFound  = errors.New("investment type not found")
+	ErrInvestmentNotFound      = errors.New("investment not found")
+	ErrInvestmentValueNotFound = errors.New("investment value not found")
 )
 
 type Repository interface {
@@ -28,6 +29,8 @@ type Repository interface {
 
 	CreateValue(ctx context.Context, v *models.InvestmentValue) error
 	ListValues(ctx context.Context, investmentID uuid.UUID) ([]models.InvestmentValue, error)
+	UpdateValue(ctx context.Context, v *models.InvestmentValue) error
+	DeleteValue(ctx context.Context, valueID, investmentID uuid.UUID) error
 }
 
 type investmentRepository struct {
@@ -168,4 +171,28 @@ func (r *investmentRepository) ListValues(ctx context.Context, investmentID uuid
 		list = append(list, v)
 	}
 	return list, rows.Err()
+}
+
+func (r *investmentRepository) UpdateValue(ctx context.Context, v *models.InvestmentValue) error {
+	q := `UPDATE investment_values SET value=$1, value_date=$2, note=$3 WHERE id=$4 AND investment_id=$5`
+	cmd, err := r.db.Exec(ctx, q, v.Value, v.ValueDate, v.Note, v.ID, v.InvestmentID)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return ErrInvestmentValueNotFound
+	}
+	return nil
+}
+
+func (r *investmentRepository) DeleteValue(ctx context.Context, valueID, investmentID uuid.UUID) error {
+	q := `DELETE FROM investment_values WHERE id=$1 AND investment_id=$2`
+	cmd, err := r.db.Exec(ctx, q, valueID, investmentID)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return ErrInvestmentValueNotFound
+	}
+	return nil
 }

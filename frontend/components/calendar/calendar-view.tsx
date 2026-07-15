@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { calendarApi, type CalendarDays, type CalendarEntry } from "@/lib/api/calendar";
 import { useAuth } from "@/lib/auth-context";
@@ -193,6 +194,11 @@ export function CalendarView() {
                 <li key={e.id} className="flex items-center gap-3 py-2">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass(e)}`} />
                   <span className="text-sm font-medium">{e.title}</span>
+                  {e.projected && (
+                    <Badge variant="secondary" className="text-xs">
+                      Planlanan
+                    </Badge>
+                  )}
                   <span
                     className={`ml-auto text-sm font-medium tabular-nums ${amountClass(e)}`}
                   >

@@ -82,6 +82,10 @@ export function InvestmentManager() {
   const [valuesLoading, setValuesLoading] = useState(false);
   const [valueForm, setValueForm] = useState({ value: "", value_date: todayISO(), note: "" });
   const [addingValue, setAddingValue] = useState(false);
+  const [editingValueId, setEditingValueId] = useState<string | null>(null);
+  const [editValueForm, setEditValueForm] = useState({ value: "", value_date: todayISO(), note: "" });
+  const [savingValueId, setSavingValueId] = useState<string | null>(null);
+  const [deletingValueId, setDeletingValueId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -276,6 +280,65 @@ export function InvestmentManager() {
       toast.error(err instanceof Error ? err.message : "Değer kaydedilemedi");
     } finally {
       setAddingValue(false);
+    }
+  }
+
+  async function refreshValues(investmentId: string) {
+    if (!accessToken) return;
+    const res = await investmentsApi.listValues(accessToken, investmentId);
+    setValuesByInvestment((prev) => ({ ...prev, [investmentId]: res?.data ?? [] }));
+  }
+
+  function startEditValue(v: InvestmentValue) {
+    setEditingValueId(v.id);
+    setEditValueForm({
+      value: String(v.value),
+      value_date: v.value_date.slice(0, 10),
+      note: v.note ?? "",
+    });
+  }
+
+  function cancelEditValue() {
+    setEditingValueId(null);
+    setEditValueForm({ value: "", value_date: todayISO(), note: "" });
+  }
+
+  async function onSaveEditValue(inv: Investment, valueId: string) {
+    if (!accessToken) return;
+    const amount = parseFloat(editValueForm.value);
+    if (Number.isNaN(amount) || amount <= 0) {
+      toast.error("Geçerli bir değer gir");
+      return;
+    }
+    setSavingValueId(valueId);
+    try {
+      await investmentsApi.updateValue(accessToken, inv.id, valueId, {
+        value: amount,
+        value_date: editValueForm.value_date,
+        note: editValueForm.note.trim() === "" ? null : editValueForm.note,
+      });
+      toast.success("Değer güncellendi");
+      cancelEditValue();
+      await refreshValues(inv.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Değer güncellenemedi");
+    } finally {
+      setSavingValueId(null);
+    }
+  }
+
+  async function onDeleteValue(inv: Investment, valueId: string) {
+    if (!accessToken) return;
+    if (!confirm("Bu değer kaydını silmek istediğine emin misin?")) return;
+    setDeletingValueId(valueId);
+    try {
+      await investmentsApi.removeValue(accessToken, inv.id, valueId);
+      toast.success("Değer silindi");
+      await refreshValues(inv.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Değer silinemedi");
+    } finally {
+      setDeletingValueId(null);
     }
   }
 
@@ -656,21 +719,87 @@ export function InvestmentManager() {
                           <p className="text-sm text-muted-foreground">Henüz değer girişi yok.</p>
                         ) : (
                           <ul className="divide-y text-sm">
-                            {values.map((v) => (
-                              <li key={v.id} className="flex items-center gap-3 py-2">
-                                <span className="tabular-nums font-medium">
-                                  {formatMoney(v.value, inv.currency)}
-                                </span>
-                                <span className="text-muted-foreground">
-                                  {new Date(v.value_date).toLocaleDateString("tr-TR")}
-                                </span>
-                                {v.note && (
-                                  <span className="ml-auto truncate text-muted-foreground">
-                                    {v.note}
+                            {values.map((v) =>
+                              editingValueId === v.id ? (
+                                <li key={v.id} className="flex flex-wrap items-center gap-2 py-2">
+                                  <Input
+                                    className="w-28"
+                                    type="number"
+                                    step="0.01"
+                                    value={editValueForm.value}
+                                    onChange={(e) =>
+                                      setEditValueForm((f) => ({ ...f, value: e.target.value }))
+                                    }
+                                  />
+                                  <Input
+                                    className="w-36"
+                                    type="date"
+                                    value={editValueForm.value_date}
+                                    onChange={(e) =>
+                                      setEditValueForm((f) => ({ ...f, value_date: e.target.value }))
+                                    }
+                                  />
+                                  <Input
+                                    className="w-40"
+                                    placeholder="Not (opsiyonel)"
+                                    value={editValueForm.note}
+                                    onChange={(e) =>
+                                      setEditValueForm((f) => ({ ...f, note: e.target.value }))
+                                    }
+                                  />
+                                  <div className="ml-auto flex gap-1">
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      onClick={() => onSaveEditValue(inv, v.id)}
+                                      disabled={savingValueId === v.id}
+                                    >
+                                      {savingValueId === v.id ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <Check className="h-4 w-4" />
+                                      )}
+                                    </Button>
+                                    <Button size="icon" variant="ghost" onClick={cancelEditValue}>
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </li>
+                              ) : (
+                                <li key={v.id} className="flex items-center gap-3 py-2">
+                                  <span className="tabular-nums font-medium">
+                                    {formatMoney(v.value, inv.currency)}
                                   </span>
-                                )}
-                              </li>
-                            ))}
+                                  <span className="text-muted-foreground">
+                                    {new Date(v.value_date).toLocaleDateString("tr-TR")}
+                                  </span>
+                                  {v.note && (
+                                    <span className="truncate text-muted-foreground">{v.note}</span>
+                                  )}
+                                  <div className="ml-auto flex gap-1">
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      onClick={() => startEditValue(v)}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      onClick={() => onDeleteValue(inv, v.id)}
+                                      disabled={deletingValueId === v.id}
+                                    >
+                                      {deletingValueId === v.id ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                      )}
+                                    </Button>
+                                  </div>
+                                </li>
+                              )
+                            )}
                           </ul>
                         )}
                       </div>

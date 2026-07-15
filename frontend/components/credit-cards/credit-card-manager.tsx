@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Loader2, Trash2, Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Trash2, Plus, Pencil, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Area,
@@ -60,6 +60,10 @@ export function CreditCardManager() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [cardForm, setCardForm] = useState<CreditCardInput>(emptyCardForm);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<CreditCardInput>(emptyCardForm);
+  const [savingId, setSavingId] = useState<string | null>(null);
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [balancesByCard, setBalancesByCard] = useState<Record<string, CreditCardBalance[]>>({});
   const [balancesLoading, setBalancesLoading] = useState(false);
@@ -84,7 +88,19 @@ export function CreditCardManager() {
     setLoading(true);
     try {
       const res = await creditCardsApi.list(accessToken);
-      setCards(res?.data ?? []);
+      const list: CreditCard[] = res?.data ?? [];
+      setCards(list);
+      const entries = await Promise.all(
+        list.map(async (card) => {
+          try {
+            const balRes = await creditCardsApi.listBalances(accessToken, card.id);
+            return [card.id, balRes?.data ?? []] as const;
+          } catch {
+            return [card.id, []] as const;
+          }
+        })
+      );
+      setBalancesByCard((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Kartlar yüklenemedi");
     } finally {
@@ -108,6 +124,39 @@ export function CreditCardManager() {
       toast.error(err instanceof Error ? err.message : "Kart eklenemedi");
     } finally {
       setCreating(false);
+    }
+  }
+
+  function startEdit(card: CreditCard) {
+    setEditingId(card.id);
+    setEditForm({
+      name: card.name,
+      bank_name: card.bank_name,
+      statement_day: card.statement_day,
+      due_day: card.due_day,
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditForm(emptyCardForm);
+  }
+
+  async function onSaveEdit(id: string) {
+    if (!accessToken) return;
+    setSavingId(id);
+    try {
+      await creditCardsApi.update(accessToken, id, {
+        ...editForm,
+        bank_name: editForm.bank_name && editForm.bank_name.trim() !== "" ? editForm.bank_name : null,
+      });
+      toast.success("Kart güncellendi");
+      cancelEdit();
+      await loadCards();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Kart güncellenemedi");
+    } finally {
+      setSavingId(null);
     }
   }
 
@@ -290,42 +339,109 @@ export function CreditCardManager() {
               return (
                 <li key={card.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-medium">{card.name}</span>
-                    {card.bank_name && (
-                      <span className="text-sm text-muted-foreground">{card.bank_name}</span>
-                    )}
-                    {latest && (
+                    {editingId === card.id ? (
                       <>
-                        <span className="text-sm font-medium tabular-nums text-finance-debt">
-                          {formatMoney(latest.balance, latest.currency)}
-                        </span>
-                        <Badge variant={latest.status === "paid" ? "default" : "secondary"}>
-                          {latest.status === "paid" ? "Ödendi" : "Bekliyor"}
-                        </Badge>
+                        <Input
+                          className="w-36"
+                          placeholder="İsim"
+                          value={editForm.name}
+                          onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                        />
+                        <Input
+                          className="w-36"
+                          placeholder="Banka"
+                          value={editForm.bank_name ?? ""}
+                          onChange={(e) => setEditForm((f) => ({ ...f, bank_name: e.target.value }))}
+                        />
+                        <Input
+                          className="w-24"
+                          type="number"
+                          min={1}
+                          max={31}
+                          placeholder="Ekstre günü"
+                          value={editForm.statement_day ?? ""}
+                          onChange={(e) =>
+                            setEditForm((f) => ({
+                              ...f,
+                              statement_day: e.target.value === "" ? null : Number(e.target.value),
+                            }))
+                          }
+                        />
+                        <Input
+                          className="w-24"
+                          type="number"
+                          min={1}
+                          max={31}
+                          placeholder="Son ödeme günü"
+                          value={editForm.due_day ?? ""}
+                          onChange={(e) =>
+                            setEditForm((f) => ({
+                              ...f,
+                              due_day: e.target.value === "" ? null : Number(e.target.value),
+                            }))
+                          }
+                        />
+                        <div className="ml-auto flex gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => onSaveEdit(card.id)}
+                            disabled={savingId === card.id}
+                          >
+                            {savingId === card.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Check className="h-4 w-4" />
+                            )}
+                          </Button>
+                          <Button size="icon" variant="ghost" onClick={cancelEdit}>
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium">{card.name}</span>
+                        {card.bank_name && (
+                          <span className="text-sm text-muted-foreground">{card.bank_name}</span>
+                        )}
+                        {latest && (
+                          <>
+                            <span className="text-sm font-medium tabular-nums text-finance-debt">
+                              {formatMoney(latest.balance, latest.currency)}
+                            </span>
+                            <Badge variant={latest.status === "paid" ? "default" : "secondary"}>
+                              {latest.status === "paid" ? "Ödendi" : "Bekliyor"}
+                            </Badge>
+                          </>
+                        )}
+                        <div className="ml-auto flex gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => toggleExpand(card)}>
+                            Ekstreler
+                            {expanded ? (
+                              <ChevronUp className="h-4 w-4" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                          </Button>
+                          <Button size="icon" variant="ghost" onClick={() => startEdit(card)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => onDeleteCard(card.id)}
+                            disabled={deletingId === card.id}
+                          >
+                            {deletingId === card.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            )}
+                          </Button>
+                        </div>
                       </>
                     )}
-                    <div className="ml-auto flex gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => toggleExpand(card)}>
-                        Ekstreler
-                        {expanded ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" />
-                        )}
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => onDeleteCard(card.id)}
-                        disabled={deletingId === card.id}
-                      >
-                        {deletingId === card.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        )}
-                      </Button>
-                    </div>
                   </div>
 
                   {expanded && (

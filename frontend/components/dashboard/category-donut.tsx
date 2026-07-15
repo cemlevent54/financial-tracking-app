@@ -1,11 +1,19 @@
 "use client";
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { categoryBreakdown } from "@/lib/mock";
+import type { CategoryBreakdown } from "@/lib/api/dashboard";
 import { formatTRY } from "@/lib/format";
 
-export function CategoryDonut() {
-  const total = categoryBreakdown.reduce((s, d) => s + d.value, 0);
+export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
+  const total = data.reduce((s, d) => s + d.amount_try, 0);
+
+  if (data.length === 0) {
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        Bu ay için gider kaydı yok.
+      </p>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row">
@@ -23,16 +31,16 @@ export function CategoryDonut() {
               formatter={(v: number, n) => [formatTRY(v), n as string]}
             />
             <Pie
-              data={categoryBreakdown}
-              dataKey="value"
+              data={data}
+              dataKey="amount_try"
               nameKey="name"
               innerRadius={58}
               outerRadius={82}
               paddingAngle={2}
               strokeWidth={0}
             >
-              {categoryBreakdown.map((d) => (
-                <Cell key={d.name} fill={d.color} />
+              {data.map((d) => (
+                <Cell key={d.category_id} fill={d.color_hex} />
               ))}
             </Pie>
           </PieChart>
@@ -45,11 +53,11 @@ export function CategoryDonut() {
         </div>
       </div>
       <ul className="w-full space-y-2">
-        {categoryBreakdown.map((d) => (
-          <li key={d.name} className="flex items-center gap-2 text-sm">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color }} />
+        {data.map((d) => (
+          <li key={d.category_id} className="flex items-center gap-2 text-sm">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color_hex }} />
             <span className="text-muted-foreground">{d.name}</span>
-            <span className="ml-auto font-medium tabular-nums">{formatTRY(d.value)}</span>
+            <span className="ml-auto font-medium tabular-nums">{formatTRY(d.amount_try)}</span>
           </li>
         ))}
       </ul>
