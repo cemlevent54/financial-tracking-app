@@ -284,26 +284,31 @@
 
 ### 12. Harcama Analizi
 
-[ ] `GET /api/v1/analytics/expenses-by-category?from=&to=&group_by=week|month` endpoint'inin yazılması (SPEC §3.7)
+[x] `GET /api/v1/analytics/expenses-by-category?from=&to=&group_by=week|month` endpoint'inin yazılması (SPEC §3.7)
+- Yeni `backend/internal/modules/analytics` modülü (repository/service/handler)
 
-[ ] Frontend: `/harcamalar` sayfasının oluşturulması:
+[x] Frontend: `/harcamalar` sayfasının oluşturulması:
 - Haftalık/aylık seçici, kategori kırılım tablosu + grafik (Recharts/Tremor)
+- `components/analytics/expenses-analysis.tsx` — bar chart + kategori kırılım tablosu, nav'da "yakında" kaldırıldı
 
 ### 13. Aylık Genel Bakış
 
-[ ] `GET /api/v1/analytics/monthly-overview?year=&month=` endpoint'inin yazılması (SPEC §3.7)
+[x] `GET /api/v1/analytics/monthly-overview?year=&month=` endpoint'inin yazılması (SPEC §3.7)
 
-[ ] `GET /api/v1/analytics/income-sources?from=&to=` endpoint'inin yazılması (SPEC §3.7)
+[x] `GET /api/v1/analytics/income-sources?from=&to=` endpoint'inin yazılması (SPEC §3.7)
 
-[ ] Frontend: `/aylik-genel-bakis` sayfasının oluşturulması:
+[x] Frontend: `/aylik-genel-bakis` sayfasının oluşturulması:
 - Yıl/ay seçici, gelir kaynak dağılımı, gider/gelir/net akış özeti (tablo + grafik)
+- `components/analytics/monthly-overview.tsx`, nav'a eklendi
 
 ### 14. Net Varlık Trend Analizi
 
-[ ] `GET /api/v1/analytics/net-worth-history?from=&to=` endpoint'inin yazılması (SPEC §3.7)
+[x] `GET /api/v1/analytics/net-worth-history?from=&to=` endpoint'inin yazılması (SPEC §3.7)
+- Mevcut `net_worth_snapshots` verisi üzerinden hesaplanıyor, ay-ay % değişim backend'de hesaplanıyor
 
-[ ] Frontend: `/net-varlik` sayfasının trend görünümüyle genişletilmesi:
+[x] Frontend: `/net-varlik` sayfasının trend görünümüyle genişletilmesi:
 - Ay ay net varlık değişim grafiği, önceki aya göre % değişim gösterimi
+- `components/net-worth/net-worth-trend.tsx` eklendi
 
 ### 15. Otomatik Döviz Kuru Çekme
 

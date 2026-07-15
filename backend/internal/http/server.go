@@ -3,6 +3,7 @@ package http
 import (
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/modules/accounts"
+	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/auth"
 	"finans-app-backend/internal/modules/calendar"
 	"finans-app-backend/internal/modules/categories"
@@ -39,6 +40,7 @@ func NewRouter(
 	netWorthHandler *networth.Handler,
 	dashboardHandler *dashboard.Handler,
 	calendarHandler *calendar.Handler,
+	analyticsHandler *analytics.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -168,6 +170,14 @@ func NewRouter(
 		r.Route("/calendar", func(r chi.Router) {
 			r.Use(middleware.Auth)
 			r.Get("/", calendarHandler.Get)
+		})
+
+		r.Route("/analytics", func(r chi.Router) {
+			r.Use(middleware.Auth)
+			r.Get("/expenses-by-category", analyticsHandler.ExpensesByCategory)
+			r.Get("/monthly-overview", analyticsHandler.MonthlyOverview)
+			r.Get("/income-sources", analyticsHandler.IncomeSources)
+			r.Get("/net-worth-history", analyticsHandler.NetWorthHistory)
 		})
 	})
 

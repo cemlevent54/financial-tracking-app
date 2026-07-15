@@ -1,4 +1,5 @@
 import { NetWorthSummary } from "@/components/net-worth/net-worth-summary";
+import { NetWorthTrend } from "@/components/net-worth/net-worth-trend";
 
 export default function NetVarlikPage() {
   return (
@@ -10,6 +11,7 @@ export default function NetVarlikPage() {
         </p>
       </div>
       <NetWorthSummary />
+      <NetWorthTrend />
     </div>
   );
 }

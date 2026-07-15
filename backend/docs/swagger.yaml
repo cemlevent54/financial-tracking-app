@@ -365,6 +365,120 @@ paths:
       summary: Yeni bakiye girişi ekle
       tags:
       - accounts
+  /analytics/expenses-by-category:
+    get:
+      parameters:
+      - description: 'YYYY-MM-DD (varsayılan: 6 ay önce)'
+        in: query
+        name: from
+        type: string
+      - description: 'YYYY-MM-DD (varsayılan: bugün)'
+        in: query
+        name: to
+        type: string
+      - description: 'week|month (varsayılan: month)'
+        in: query
+        name: group_by
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kategoriye göre harcama analizi
+      tags:
+      - analytics
+  /analytics/income-sources:
+    get:
+      parameters:
+      - description: 'YYYY-MM-DD (varsayılan: 6 ay önce)'
+        in: query
+        name: from
+        type: string
+      - description: 'YYYY-MM-DD (varsayılan: bugün)'
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Gelir kaynak dağılımı
+      tags:
+      - analytics
+  /analytics/monthly-overview:
+    get:
+      parameters:
+      - description: ör. 2026
+        in: query
+        name: year
+        required: true
+        type: integer
+      - description: 1-12
+        in: query
+        name: month
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Aylık genel bakış
+      tags:
+      - analytics
+  /analytics/net-worth-history:
+    get:
+      parameters:
+      - description: 'YYYY-MM-DD (varsayılan: 6 ay önce)'
+        in: query
+        name: from
+        type: string
+      - description: 'YYYY-MM-DD (varsayılan: bugün)'
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Net varlık trend geçmişi
+      tags:
+      - analytics
   /auth/login:
     post:
       consumes:
