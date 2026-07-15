@@ -11,6 +11,7 @@ import (
 type Repository interface {
 	ListTransactions(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]txnRow, error)
 	ListCreditCardDues(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]dueRow, error)
+	ListActiveRecurringRules(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]ruleRow, error)
 }
 
 type calendarRepository struct {
@@ -23,7 +24,7 @@ func NewRepository(db *pgxpool.Pool) Repository {
 
 func (r *calendarRepository) ListTransactions(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]txnRow, error) {
 	q := `
-		SELECT t.id, t.type, c.name, t.amount, t.currency, t.is_recurring, t.transaction_date
+		SELECT t.id, t.type, c.name, t.amount, t.currency, t.is_recurring, t.transaction_date, t.recurring_rule_id
 		FROM transactions t
 		JOIN categories c ON c.id = t.category_id
 		WHERE t.user_id = $1 AND t.transaction_date >= $2 AND t.transaction_date < $3
@@ -38,10 +39,38 @@ func (r *calendarRepository) ListTransactions(ctx context.Context, userID uuid.U
 	list := []txnRow{}
 	for rows.Next() {
 		var t txnRow
-		if err := rows.Scan(&t.ID, &t.Type, &t.CategoryName, &t.Amount, &t.Currency, &t.IsRecurring, &t.Date); err != nil {
+		if err := rows.Scan(&t.ID, &t.Type, &t.CategoryName, &t.Amount, &t.Currency, &t.IsRecurring, &t.Date, &t.RecurringRuleID); err != nil {
 			return nil, err
 		}
 		list = append(list, t)
+	}
+	return list, rows.Err()
+}
+
+func (r *calendarRepository) ListActiveRecurringRules(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]ruleRow, error) {
+	q := `
+		SELECT rr.id, rr.type, c.name, rr.amount, rr.currency, rr.frequency, rr.day_of_month, rr.start_date, rr.end_date
+		FROM recurring_rules rr
+		JOIN categories c ON c.id = rr.category_id
+		WHERE rr.user_id = $1 AND rr.is_active = TRUE
+		  AND rr.start_date < $2
+		  AND (rr.end_date IS NULL OR rr.end_date >= $3)
+		ORDER BY rr.day_of_month ASC
+	`
+	rows, err := r.db.Query(ctx, q, userID, monthEnd, monthStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []ruleRow{}
+	for rows.Next() {
+		var rr ruleRow
+		if err := rows.Scan(&rr.ID, &rr.Type, &rr.CategoryName, &rr.Amount, &rr.Currency,
+			&rr.Frequency, &rr.DayOfMonth, &rr.StartDate, &rr.EndDate); err != nil {
+			return nil, err
+		}
+		list = append(list, rr)
 	}
 	return list, rows.Err()
 }

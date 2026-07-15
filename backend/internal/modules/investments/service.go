@@ -32,6 +32,8 @@ type Service interface {
 
 	AddValue(ctx context.Context, investmentID, userID uuid.UUID, value float64, valueDate time.Time, note *string) (*models.InvestmentValue, error)
 	ListValues(ctx context.Context, investmentID, userID uuid.UUID) ([]models.InvestmentValue, error)
+	UpdateValue(ctx context.Context, investmentID, valueID, userID uuid.UUID, value float64, valueDate time.Time, note *string) (*models.InvestmentValue, error)
+	DeleteValue(ctx context.Context, investmentID, valueID, userID uuid.UUID) error
 }
 
 type investmentService struct {
@@ -190,4 +192,35 @@ func (s *investmentService) ListValues(ctx context.Context, investmentID, userID
 		return nil, err
 	}
 	return s.repo.ListValues(ctx, investmentID)
+}
+
+func (s *investmentService) UpdateValue(ctx context.Context, investmentID, valueID, userID uuid.UUID, value float64, valueDate time.Time, note *string) (*models.InvestmentValue, error) {
+	if _, err := s.repo.GetByID(ctx, investmentID, userID); err != nil {
+		return nil, err
+	}
+	if value <= 0 {
+		return nil, ErrInvalidValue
+	}
+	if valueDate.IsZero() {
+		valueDate = time.Now()
+	}
+
+	v := &models.InvestmentValue{
+		ID:           valueID,
+		InvestmentID: investmentID,
+		Value:        value,
+		ValueDate:    valueDate,
+		Note:         note,
+	}
+	if err := s.repo.UpdateValue(ctx, v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func (s *investmentService) DeleteValue(ctx context.Context, investmentID, valueID, userID uuid.UUID) error {
+	if _, err := s.repo.GetByID(ctx, investmentID, userID); err != nil {
+		return err
+	}
+	return s.repo.DeleteValue(ctx, valueID, investmentID)
 }

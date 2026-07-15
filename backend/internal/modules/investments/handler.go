@@ -437,3 +437,106 @@ func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
 
 	response.Created(w, v, "Investment value recorded")
 }
+
+// UpdateValue godoc
+// @Summary      Değer girişini düzenle
+// @Tags         investments
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Param        valueId path string true "Değer ID"
+// @Param        body body investmentValueReq true "Değer bilgileri"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/values/{valueId} [put]
+func (h *Handler) UpdateValue(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+	valueID, err := uuid.Parse(chi.URLParam(r, "valueId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid value id")
+		return
+	}
+
+	var req investmentValueReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	var valueDate time.Time
+	if req.ValueDate != "" {
+		valueDate, err = time.Parse(dateLayout, req.ValueDate)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid value_date, expected YYYY-MM-DD")
+			return
+		}
+	}
+
+	v, err := h.svc.UpdateValue(r.Context(), investmentID, valueID, userID, req.Value, valueDate, req.Note)
+	if err != nil {
+		switch err {
+		case ErrInvalidValue:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrInvestmentNotFound, ErrInvestmentValueNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.OK(w, v, "Investment value updated")
+}
+
+// DeleteValue godoc
+// @Summary      Değer girişini sil
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Param        valueId path string true "Değer ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/values/{valueId} [delete]
+func (h *Handler) DeleteValue(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+	valueID, err := uuid.Parse(chi.URLParam(r, "valueId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid value id")
+		return
+	}
+
+	if err := h.svc.DeleteValue(r.Context(), investmentID, valueID, userID); err != nil {
+		switch err {
+		case ErrInvestmentNotFound, ErrInvestmentValueNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	response.OK(w, nil, "Investment value deleted")
+}

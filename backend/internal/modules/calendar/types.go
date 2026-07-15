@@ -7,13 +7,14 @@ import (
 )
 
 type txnRow struct {
-	ID           uuid.UUID
-	Type         string
-	CategoryName string
-	Amount       float64
-	Currency     string
-	IsRecurring  bool
-	Date         time.Time
+	ID              uuid.UUID
+	Type            string
+	CategoryName    string
+	Amount          float64
+	Currency        string
+	IsRecurring     bool
+	Date            time.Time
+	RecurringRuleID *uuid.UUID
 }
 
 type dueRow struct {
@@ -24,6 +25,18 @@ type dueRow struct {
 	DueDate  time.Time
 }
 
+type ruleRow struct {
+	ID           uuid.UUID
+	Type         string
+	CategoryName string
+	Amount       float64
+	Currency     string
+	Frequency    string
+	DayOfMonth   int
+	StartDate    time.Time
+	EndDate      *time.Time
+}
+
 type Entry struct {
 	Type        string  `json:"type"`
 	ID          string  `json:"id"`
@@ -31,4 +44,5 @@ type Entry struct {
 	Amount      float64 `json:"amount"`
 	Currency    string  `json:"currency"`
 	IsRecurring bool    `json:"is_recurring"`
+	Projected   bool    `json:"projected"`
 }

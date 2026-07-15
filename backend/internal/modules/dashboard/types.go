@@ -14,11 +14,19 @@ type UpcomingPayment struct {
 	DueDate             time.Time `json:"due_date"`
 }
 
+type CategoryBreakdown struct {
+	CategoryID uuid.UUID `json:"category_id"`
+	Name       string    `json:"name"`
+	ColorHex   string    `json:"color_hex"`
+	AmountTRY  float64   `json:"amount_try"`
+}
+
 type Summary struct {
-	Month              string            `json:"month"`
-	TotalIncomeTRY     float64           `json:"total_income_try"`
-	TotalExpenseTRY    float64           `json:"total_expense_try"`
-	NetCashFlowTRY     float64           `json:"net_cash_flow_try"`
-	CurrentNetWorthTRY float64           `json:"current_net_worth_try"`
-	UpcomingPayments   []UpcomingPayment `json:"upcoming_payments"`
+	Month              string              `json:"month"`
+	TotalIncomeTRY     float64             `json:"total_income_try"`
+	TotalExpenseTRY    float64             `json:"total_expense_try"`
+	NetCashFlowTRY     float64             `json:"net_cash_flow_try"`
+	CurrentNetWorthTRY float64             `json:"current_net_worth_try"`
+	UpcomingPayments   []UpcomingPayment   `json:"upcoming_payments"`
+	ExpenseByCategory  []CategoryBreakdown `json:"expense_by_category"`
 }

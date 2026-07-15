@@ -160,16 +160,16 @@
 
 [x] Veritabanına `investment_types` tablosunun eklenmesi (SPEC §2.11):
 - Alanlar: id, user_id, name, color_hex, created_at
-- Migration hazır (000011), veritabanına uygulanması kullanıcı tarafından yapılacak
+- Migration 000011 DB'ye uygulandı
 
 [x] Veritabanına `investments` tablosunun eklenmesi (SPEC §2.12):
 - Alanlar: id, user_id, investment_type_id, name, custody_name, currency, is_active, note, created_at
-- Migration hazır (000012)
+- Migration 000012 DB'ye uygulandı
 
 [x] Veritabanına `investment_values` tablosunun eklenmesi (SPEC §2.13):
 - Alanlar: id, investment_id, value, value_date, entered_at, note — her zaman yeni satır eklenebilir
 - İndeks: (investment_id, value_date, entered_at); güncel değer = en son entered_at
-- Migration hazır (000013)
+- Migration 000013 DB'ye uygulandı
 
 [x] Yatırımlar API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/investment-types`, `PUT /api/v1/investment-types/{id}`
@@ -184,7 +184,7 @@
 
 [x] Veritabanına `exchange_rates` tablosunun eklenmesi (SPEC §2.14):
 - Alanlar: id, currency_pair (varsayılan USDTRY), rate, effective_date, source (manual/auto), entered_at
-- Migration hazır (000014), veritabanına uygulanması kullanıcı tarafından yapılacak
+- Migration 000014 DB'ye uygulandı
 
 [x] Döviz kuru API endpoint'lerinin yazılması (SPEC §3.7):
 - `GET /api/v1/exchange-rates`, `GET /api/v1/exchange-rates/latest`, `POST /api/v1/exchange-rates` (manuel giriş)
@@ -192,7 +192,7 @@
 [x] Veritabanına `net_worth_snapshots` tablosunun eklenmesi (SPEC §2.16):
 - Alanlar: id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source (cron/manual), note, created_at
 - İndeks: (user_id, snapshot_date)
-- Migration hazır (000015), veritabanına uygulanması kullanıcı tarafından yapılacak
+- Migration 000015 DB'ye uygulandı
 
 [x] `snapshot_net_worth` cron job'ının yazılması (worker, SPEC §3.4):
 - Her ayın 1'i 00:15'te her kullanıcı için nakit+yatırım−borç hesaplayıp yeni snapshot ekler
@@ -219,6 +219,64 @@
 
 [x] Frontend: `/takvim` sayfasının oluşturulması:
 - Aylık takvim görünümü, gün hücrelerinde renk kodlu işaretler (gelir yeşil/gider kırmızı/abonelik mor/kredi kartı borcu turuncu — yatırım işlemleri `/calendar` endpoint kapsamında değil, SPEC §3.7 sadece işlem/borç kayıtlarını belirtiyor)
+
+---
+
+## Faz 1 Revizyon Taskları
+
+> Faz 1 tamamlandıktan sonra gerçek kullanım sırasında tespit edilen düzeltme/iyileştirme talepleri. Tek tek işlenecek.
+
+### R1. Kredi Kartları — bekleyen toplamların sayfa yüklendiğinde görünmesi
+
+[x] `/borclar` sayfası: her kartın "bekliyor" durumundaki ekstre toplamı, "Ekstreler" paneli açılmadan (sayfa yüklenir yüklenmez) kart satırında görünmeli
+- Şu an bakiye sadece panel açılınca (lazy fetch) görünüyor
+- Sayfa yüklenirken tüm kartların güncel bakiyesi eager fetch edilecek (veya backend kart listesiyle birlikte özet alan dönecek)
+
+### R2. Kredi Kartları — karta özel düzenleme
+
+[x] `/borclar` sayfası: kart bilgilerinin (isim, banka, ekstre günü, son ödeme günü) düzenlenebilmesi
+- Backend `PUT /api/v1/credit-cards/{id}` zaten var, frontend'de düzenleme aksiyonu eksik — CategoryManager/AccountManager'daki inline-edit deseni uygulanacak
+
+### R3. Yatırımlar — değer düzeltme ve silme
+
+[x] `/portfoy` sayfası: yatırım değer geçmişindeki bir kaydın düzeltilebilmesi (update) ve silinebilmesi (delete)
+- Yanlış yatırıma girilen değerin düzeltilebilmesi ihtiyacından doğdu
+- Backend: `PUT /api/v1/investments/{id}/values/{valueId}`, `DELETE /api/v1/investments/{id}/values/{valueId}` eklenecek (SPEC'in "her zaman yeni satır" ilkesinden bilinçli sapma — kullanıcı hatası düzeltme ihtiyacı)
+- Frontend: değer geçmişi listesinde düzenle/sil aksiyonları
+
+### R4. Tekrarlayan Kurallar — düzenleme
+
+[x] `/gelir-gider` sayfası: tekrarlayan kuralın düzenlenebilmesi (update)
+- Backend `PUT /api/v1/recurring-rules/{id}` zaten var, frontend'de düzenleme aksiyonu eksik
+
+### R5. Tekrarlayan Kurallar — not gösterimi
+
+[x] `/gelir-gider` sayfası: tekrarlayan kural listesinde `note` alanı gösterilecek
+
+### R6. İşlemler — not gösterimi ve ödeme durumu (manuel + tekrarlayan kaynaklı)
+
+[x] `/gelir-gider` sayfası: işlem listesinde `note` alanı gösterilecek
+[x] Hem manuel eklenen hem tekrarlayan kuraldan üretilen işlemlerin ödenme durumunun (pending/paid) kayıt bazında görünür ve düzenlenebilir olduğu doğrulanacak/tamamlanacak — zaten çalışıyordu (aynı transactions tablosu, onToggleStatus tüm kayıtlarda), sadece not eksikti
+
+### R7. Takvim — abonelikler
+
+[x] `/takvim` sayfası: abonelikler (tekrarlayan kurallar) görünür olmalı
+- Henüz `transactions`'a düşmemiş (generate_recurring cron'u o ay için çalışmamış) gelecek aylardaki abonelik günleri için `recurring_rules`'tan projeksiyon gösterilecek
+- Backend `/calendar` endpoint'i güncellenecek
+- `Entry.Projected` alanı eklendi, frontend'de "Planlanan" badge'i gösteriliyor
+
+### R8. Dashboard — çalışmıyor
+
+[x] `/dashboard` sayfası çalışmıyor — hata tespit edilip gerçek veriyle çalışır hale getirilecek
+- Kök neden: `NetWorthChart` ve `CategoryDonut` bileşenleri `lib/mock.ts`'ten sahte veri gösteriyordu
+- `NetWorthChart` artık gerçek `/net-worth-snapshots` listesine bağlı (son 6 kayıt)
+- `CategoryDonut` için backend `dashboard/summary` yanıtına `expense_by_category` alanı eklendi (bu ay, kategori bazlı TRY toplamı)
+
+### R9. Net Varlık — döviz kuru hatası
+
+[x] `/net-varlik` sayfası: "no exchange rate available; add a USDTRY rate first" hatası kullanıcı dostu şekilde çözülecek
+- Sayfadan direkt USDTRY kuru girilebilecek bir akış eklenecek (çıplak hata mesajı yerine)
+- Kök neden: frontend'de hiç döviz kuru giriş arayüzü yoktu (backend `/exchange-rates` zaten vardı) — `lib/api/exchange-rates.ts` eklendi, `/net-varlik` sayfasına güncel kur gösterimi + kur giriş formu eklendi, kaydettikten sonra otomatik "Şimdi Hesapla" tetikleniyor
 
 ---
 

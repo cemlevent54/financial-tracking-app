@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Landmark, Wallet, TrendingUp, CreditCard, Loader2, RefreshCw } from "lucide-react";
+import { Landmark, Wallet, TrendingUp, CreditCard, Loader2, RefreshCw, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { StatCard } from "@/components/dashboard/stat-card";
 import {
   Card,
@@ -13,7 +15,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { netWorthApi, type NetWorthSnapshot } from "@/lib/api/net-worth";
+import { exchangeRatesApi, type ExchangeRate } from "@/lib/api/exchange-rates";
 import { useAuth } from "@/lib/auth-context";
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+const MISSING_RATE_MESSAGE = "no exchange rate available; add a usdtry rate first";
 
 export function NetWorthSummary() {
   const { accessToken } = useAuth();
@@ -22,9 +31,15 @@ export function NetWorthSummary() {
   const [computing, setComputing] = useState(false);
   const [notFound, setNotFound] = useState(false);
 
+  const [latestRate, setLatestRate] = useState<ExchangeRate | null>(null);
+  const [rateForm, setRateForm] = useState({ rate: "", effective_date: todayISO() });
+  const [savingRate, setSavingRate] = useState(false);
+  const [showRateForm, setShowRateForm] = useState(false);
+
   useEffect(() => {
     if (!accessToken) return;
     load();
+    loadRate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
 
@@ -46,6 +61,16 @@ export function NetWorthSummary() {
     }
   }
 
+  async function loadRate() {
+    if (!accessToken) return;
+    try {
+      const res = await exchangeRatesApi.latest(accessToken);
+      setLatestRate(res?.data ?? null);
+    } catch {
+      setLatestRate(null);
+    }
+  }
+
   async function onCompute() {
     if (!accessToken) return;
     setComputing(true);
@@ -54,9 +79,42 @@ export function NetWorthSummary() {
       toast.success("Net varlık hesaplandı");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Hesaplanamadı");
+      const message = err instanceof Error ? err.message : "Hesaplanamadı";
+      if (message.toLowerCase().includes(MISSING_RATE_MESSAGE)) {
+        setShowRateForm(true);
+        toast.error("Önce USDTRY kuru gir");
+      } else {
+        toast.error(message);
+      }
     } finally {
       setComputing(false);
+    }
+  }
+
+  async function onSaveRate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!accessToken) return;
+    const rate = parseFloat(rateForm.rate);
+    if (Number.isNaN(rate) || rate <= 0) {
+      toast.error("Geçerli bir kur gir");
+      return;
+    }
+    setSavingRate(true);
+    try {
+      await exchangeRatesApi.create(accessToken, {
+        currency_pair: "USDTRY",
+        rate,
+        effective_date: rateForm.effective_date,
+      });
+      toast.success("USDTRY kuru kaydedildi");
+      setShowRateForm(false);
+      setRateForm({ rate: "", effective_date: todayISO() });
+      await loadRate();
+      await onCompute();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Kur kaydedilemedi");
+    } finally {
+      setSavingRate(false);
     }
   }
 
@@ -80,7 +138,67 @@ export function NetWorthSummary() {
           Şimdi Hesapla
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-3 text-sm">
+          <span className="text-muted-foreground">USDTRY kuru:</span>
+          {latestRate ? (
+            <span className="font-medium tabular-nums">
+              {latestRate.rate.toLocaleString("tr-TR", { minimumFractionDigits: 2 })}
+              <span className="ml-1 text-xs text-muted-foreground">
+                ({new Date(latestRate.effective_date).toLocaleDateString("tr-TR")})
+              </span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground">girilmedi</span>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => setShowRateForm((v) => !v)}
+          >
+            {latestRate ? "Kuru Güncelle" : "Kur Gir"}
+          </Button>
+        </div>
+
+        {showRateForm && (
+          <form
+            onSubmit={onSaveRate}
+            className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end rounded-md border p-3"
+          >
+            <div className="space-y-1">
+              <Label htmlFor="nw-rate">USDTRY Kuru</Label>
+              <Input
+                id="nw-rate"
+                type="number"
+                step="0.0001"
+                placeholder="ör. 34.25"
+                value={rateForm.rate}
+                onChange={(e) => setRateForm((f) => ({ ...f, rate: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="nw-rate-date">Tarih</Label>
+              <Input
+                id="nw-rate-date"
+                type="date"
+                value={rateForm.effective_date}
+                onChange={(e) => setRateForm((f) => ({ ...f, effective_date: e.target.value }))}
+                required
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={savingRate}>
+              {savingRate ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="h-4 w-4" />
+              )}
+              Kaydet
+            </Button>
+          </form>
+        )}
+
         {loading ? (
           <p className="text-sm text-muted-foreground">Yükleniyor…</p>
         ) : notFound || !snapshot ? (

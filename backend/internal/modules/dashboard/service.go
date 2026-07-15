@@ -58,6 +58,11 @@ func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summ
 		return nil, err
 	}
 
+	breakdown, err := s.repo.ExpenseByCategoryTRY(ctx, userID, monthStart, monthEnd, usdRate)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Summary{
 		Month:              monthStart.Format("2006-01"),
 		TotalIncomeTRY:     income,
@@ -65,5 +70,6 @@ func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summ
 		NetCashFlowTRY:     income - expense,
 		CurrentNetWorthTRY: currentNetWorth,
 		UpcomingPayments:   payments,
+		ExpenseByCategory:  breakdown,
 	}, nil
 }
