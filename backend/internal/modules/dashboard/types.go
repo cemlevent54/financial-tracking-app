@@ -22,7 +22,8 @@ type CategoryBreakdown struct {
 }
 
 type Summary struct {
-	Month               string              `json:"month"`
+	From                string              `json:"from"`
+	To                  string              `json:"to"`
 	TotalIncomeTRY      float64             `json:"total_income_try"`
 	TotalExpenseTRY     float64             `json:"total_expense_try"`
 	PendingIncomeTRY    float64             `json:"pending_income_try"`

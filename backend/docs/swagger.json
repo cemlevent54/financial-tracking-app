@@ -1254,10 +1254,30 @@
                 "tags": [
                     "dashboard"
                 ],
-                "summary": "Güncel ay özet verisi",
+                "summary": "Özet verisi (tarih aralığı destekli)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD (varsayılan: bu ayın 1'i)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM-DD (varsayılan: bugün)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
                         }

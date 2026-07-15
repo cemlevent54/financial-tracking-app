@@ -16,7 +16,7 @@ const (
 )
 
 type Service interface {
-	Summary(ctx context.Context, userID uuid.UUID) (*Summary, error)
+	Summary(ctx context.Context, userID uuid.UUID, from, to time.Time) (*Summary, error)
 }
 
 type dashboardService struct {
@@ -29,11 +29,7 @@ func NewService(repo Repository, rateSvc exchangerates.Service, netWorthSvc netw
 	return &dashboardService{repo: repo, rateSvc: rateSvc, netWorthSvc: netWorthSvc}
 }
 
-func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summary, error) {
-	now := time.Now()
-	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-	monthEnd := monthStart.AddDate(0, 1, 0)
-
+func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID, from, to time.Time) (*Summary, error) {
 	usdRate := 1.0
 	if rate, err := s.rateSvc.Latest(ctx, usdtryPair); err == nil {
 		usdRate = rate.Rate
@@ -41,7 +37,7 @@ func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summ
 		return nil, err
 	}
 
-	income, expense, pendingIncome, pendingExpense, err := s.repo.SumIncomeExpenseTRY(ctx, userID, monthStart, monthEnd, usdRate)
+	income, expense, pendingIncome, pendingExpense, err := s.repo.SumIncomeExpenseTRY(ctx, userID, from, to, usdRate)
 	if err != nil {
 		return nil, err
 	}
@@ -58,13 +54,14 @@ func (s *dashboardService) Summary(ctx context.Context, userID uuid.UUID) (*Summ
 		return nil, err
 	}
 
-	breakdown, err := s.repo.ExpenseByCategoryTRY(ctx, userID, monthStart, monthEnd, usdRate)
+	breakdown, err := s.repo.ExpenseByCategoryTRY(ctx, userID, from, to, usdRate)
 	if err != nil {
 		return nil, err
 	}
 
 	return &Summary{
-		Month:              monthStart.Format("2006-01"),
+		From:               from.Format("2006-01-02"),
+		To:                 to.AddDate(0, 0, -1).Format("2006-01-02"),
 		TotalIncomeTRY:     income,
 		TotalExpenseTRY:    expense,
 		PendingIncomeTRY:   pendingIncome,

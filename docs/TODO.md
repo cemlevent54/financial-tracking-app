@@ -292,6 +292,14 @@
 - Yeni kural ekleme formu Dialog içinde açılıyor, mevcut satır bazlı inline-edit (R4) korundu
 [x] `components/ui/dialog.tsx` — Radix Dialog wrapper (zaten `@radix-ui/react-dialog` yüklüydü), blur'lu overlay
 
+### R11. Dashboard — tarih aralığı seçici
+
+[x] `/dashboard`: Bugün / Bu Ay / Bu Yıl / Yıl Başından İtibaren / Tarih Aralığı (custom) seçenekleri
+[x] Seçim URL'e senkron (`?range=month` veya `?range=custom&from=&to=`), sayfa yenilenince/paylaşılınca korunuyor
+[x] Backend `GET /api/v1/dashboard/summary` artık `from`/`to` query param alıyor (varsayılan: bu ayın 1'i → bugün, önceki davranışla birebir aynı)
+- `Summary.Month` alanı kaldırıldı, yerine `From`/`To` (uygulanan aralığın ISO tarihleri) eklendi
+- Gelir/Gider/Net Nakit Akışı ve kategori kırılımı seçili aralığa göre hesaplanıyor; Net Varlık (güncel), Net Varlık Trendi (son 6 snapshot) ve Yaklaşan Ödemeler aralıktan bağımsız kaldı (kavramsal olarak "an" / "gelecek" bazlı, aralık filtresi anlamlı değil)
+
 ---
 
 ## Faz 2 — Analiz Derinleştirme + Otomasyon Altyapısı

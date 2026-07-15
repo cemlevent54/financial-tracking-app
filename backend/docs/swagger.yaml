@@ -955,6 +955,15 @@ paths:
       - credit-cards
   /dashboard/summary:
     get:
+      parameters:
+      - description: 'YYYY-MM-DD (varsayılan: bu ayın 1''i)'
+        in: query
+        name: from
+        type: string
+      - description: 'YYYY-MM-DD (varsayılan: bugün)'
+        in: query
+        name: to
+        type: string
       produces:
       - application/json
       responses:
@@ -962,9 +971,13 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
       security:
       - BearerAuth: []
-      summary: Güncel ay özet verisi
+      summary: Özet verisi (tarih aralığı destekli)
       tags:
       - dashboard
   /exchange-rates:
