@@ -6,6 +6,7 @@ import (
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	internalhttp "finans-app-backend/internal/http"
+	"finans-app-backend/internal/jobs"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/auth"
@@ -94,6 +95,15 @@ func main() {
 	analyticsHandler := analytics.NewHandler(analyticsSvc)
 
 	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler)
+
+	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
+	go func() {
+		bootCtx, bootCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer bootCancel()
+		if err := jobs.GenerateRecurring(bootCtx, pool, time.Now()); err != nil {
+			log.Printf("boot generate_recurring failed: %v", err)
+		}
+	}()
 
 	port := os.Getenv("PORT")
 	if port == "" {

@@ -17,49 +17,78 @@ type recurringRuleRow struct {
 	accountID  *uuid.UUID
 	amount     float64
 	currency   string
+	frequency  string
 	dayOfMonth int
+	startDate  time.Time
 	note       *string
 }
 
-// GenerateRecurring, forMonth ayı için aktif recurring_rules kayıtlarından transactions satırları üretir (SPEC §3.4).
-// Aynı kural için aynı ay tekrar çalıştırıldığında var olan kaydı bulup atlar (idempotent).
-func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, forMonth time.Time) error {
-	monthStart := time.Date(forMonth.Year(), forMonth.Month(), 1, 0, 0, 0, 0, time.UTC)
+// GenerateRecurring, asOf tarihine göre günü gelmiş (transaction_date <= asOf) tekrarlayan kuralları
+// transactions'a işler (SPEC §3.4). Uygulamanın kapalı kaldığı ay geçişlerini de yakalamak için
+// asOf'un bulunduğu ay ve bir önceki ay taranır. Aynı kural+ay için tekrar çalıştırıldığında
+// var olan kaydı bulup atlar (idempotent).
+func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
+	asOf = time.Date(asOf.Year(), asOf.Month(), asOf.Day(), 0, 0, 0, 0, time.UTC)
+	currentMonthStart := time.Date(asOf.Year(), asOf.Month(), 1, 0, 0, 0, 0, time.UTC)
+	previousMonthStart := currentMonthStart.AddDate(0, -1, 0)
+
+	total := 0
+	for _, monthStart := range []time.Time{previousMonthStart, currentMonthStart} {
+		n, err := generateForMonth(ctx, db, monthStart, asOf)
+		if err != nil {
+			return err
+		}
+		total += n
+	}
+
+	log.Printf("generate_recurring: %d transaction(s) created (as of %s)", total, asOf.Format("2006-01-02"))
+	return nil
+}
+
+func generateForMonth(ctx context.Context, db *pgxpool.Pool, monthStart, asOf time.Time) (int, error) {
 	monthEnd := monthStart.AddDate(0, 1, 0)
 
 	rows, err := db.Query(ctx, `
-		SELECT id, user_id, type, category_id, account_id, amount, currency, day_of_month, note
+		SELECT id, user_id, type, category_id, account_id, amount, currency, frequency, day_of_month, start_date, note
 		FROM recurring_rules
 		WHERE is_active = TRUE
 		  AND start_date < $1
 		  AND (end_date IS NULL OR end_date >= $2)
 	`, monthEnd, monthStart)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	var rules []recurringRuleRow
 	for rows.Next() {
 		var rr recurringRuleRow
 		if err := rows.Scan(&rr.id, &rr.userID, &rr.ruleType, &rr.categoryID, &rr.accountID,
-			&rr.amount, &rr.currency, &rr.dayOfMonth, &rr.note); err != nil {
+			&rr.amount, &rr.currency, &rr.frequency, &rr.dayOfMonth, &rr.startDate, &rr.note); err != nil {
 			rows.Close()
-			return err
+			return 0, err
 		}
 		rules = append(rules, rr)
 	}
 	rowsErr := rows.Err()
 	rows.Close()
 	if rowsErr != nil {
-		return rowsErr
+		return 0, rowsErr
 	}
 
 	lastDay := monthEnd.AddDate(0, 0, -1).Day()
 	generated := 0
 
 	for _, rr := range rules {
+		// yearly kurallar sadece start_date'in ayında üretilir.
+		if rr.frequency == "yearly" && rr.startDate.Month() != monthStart.Month() {
+			continue
+		}
+
 		day := min(rr.dayOfMonth, lastDay)
 		txDate := time.Date(monthStart.Year(), monthStart.Month(), day, 0, 0, 0, 0, time.UTC)
+		if txDate.After(asOf) {
+			continue // günü henüz gelmedi
+		}
 
 		var exists bool
 		err := db.QueryRow(ctx, `
@@ -69,7 +98,7 @@ func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, forMonth time.Time
 			)
 		`, rr.id, monthStart, monthEnd).Scan(&exists)
 		if err != nil {
-			return err
+			return generated, err
 		}
 		if exists {
 			continue
@@ -82,11 +111,10 @@ func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, forMonth time.Time
 		`, uuid.New(), rr.userID, rr.ruleType, rr.categoryID, rr.accountID, rr.amount, rr.currency,
 			txDate, rr.id, rr.note)
 		if err != nil {
-			return err
+			return generated, err
 		}
 		generated++
 	}
 
-	log.Printf("generate_recurring: %d transaction(s) created for %s", generated, monthStart.Format("2006-01"))
-	return nil
+	return generated, nil
 }

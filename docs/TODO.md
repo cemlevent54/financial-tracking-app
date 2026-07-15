@@ -310,6 +310,17 @@
 - Ay ay net varlık değişim grafiği, önceki aya göre % değişim gösterimi
 - `components/net-worth/net-worth-trend.tsx` eklendi
 
+### 14.5. Tekrarlayan İşlemler — "Günü Geldiğinde" Ekleme
+
+> Önceki davranış: `generate_recurring` her ayın 1'inde çalışıp o ayın tüm kurallarını (gelecek tarihli günler dahil) tek seferde `pending` ekliyordu — ör. ayın 20'sindeki maaş 1'inden itibaren "Bekliyor" görünüyordu.
+
+[x] `internal/jobs/generate_recurring.go`: sadece `transaction_date <= asOf` olan (günü gelmiş/geçmiş) kurallar eklenecek, idempotent kontrol korunacak
+[x] Backfill penceresi: `asOf`'un ayı + bir önceki ay taranacak — uygulama ay geçişinde kapalı kalsa bile kaçırılan günler yakalanır
+[x] Yearly frequency bug fix: `frequency='yearly'` kurallar artık sadece `start_date`'in ayında üretiliyor (önceden her ay üretiyordu)
+[x] `cmd/worker/main.go`: cron `5 0 1 * *` → `5 0 * * *` (her gün 00:05)
+[x] `cmd/api/main.go`: API açılışında bir kez `GenerateRecurring` goroutine içinde tetikleniyor (açılışı geciktirmeden)
+[x] Status yine `pending` olarak eklenir (mevcut convention korundu)
+
 ### 15. Otomatik Döviz Kuru Çekme
 
 [ ] Veritabanına `exchange_rate_settings` tablosunun eklenmesi (SPEC §2.15):

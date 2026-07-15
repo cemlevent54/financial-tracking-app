@@ -27,8 +27,8 @@ func main() {
 
 	c := cron.New()
 
-	// Her ayın 1'i 00:05 — aktif kurallardan o ay için transactions üretir.
-	if _, err := c.AddFunc("5 0 1 * *", func() {
+	// Her gün 00:05 — günü gelmiş (bugün veya geçmiş tarihli) aktif kurallardan transactions üretir.
+	if _, err := c.AddFunc("5 0 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer jobCancel()
 		if err := jobs.GenerateRecurring(jobCtx, pool, time.Now()); err != nil {
