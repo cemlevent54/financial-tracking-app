@@ -49,6 +49,18 @@ func main() {
 		log.Fatalf("cron: snapshot_net_worth kaydı başarısız: %v", err)
 	}
 
+	// Her 10 dakikada bir — global USDTRY kurunu TCMB'den tazeler (son auto kayıt
+	// 10 dk'dan taze ise no-op, gerçek istek atılmaz).
+	if _, err := c.AddFunc("@every 10m", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer jobCancel()
+		if err := jobs.FetchExchangeRate(jobCtx, pool); err != nil {
+			log.Printf("fetch_exchange_rate failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_exchange_rate kaydı başarısız: %v", err)
+	}
+
 	log.Println("worker: cron started")
 	c.Run()
 }

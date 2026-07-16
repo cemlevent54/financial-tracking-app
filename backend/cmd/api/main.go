@@ -109,6 +109,15 @@ func main() {
 		}
 	}()
 
+	// Açılışta bir kez USDTRY kurunu tazeler (son auto kayıt 10 dk'dan taze ise no-op).
+	go func() {
+		bootCtx, bootCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer bootCancel()
+		if err := jobs.FetchExchangeRate(bootCtx, pool); err != nil {
+			log.Printf("boot fetch_exchange_rate failed: %v", err)
+		}
+	}()
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

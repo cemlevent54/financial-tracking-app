@@ -345,18 +345,15 @@
 
 ### 15. Otomatik Döviz Kuru Çekme
 
-[ ] Veritabanına `exchange_rate_settings` tablosunun eklenmesi (SPEC §2.15):
-- Alanlar: id, user_id (unique), provider, provider_api_key (şifreli), auto_fetch_enabled, fetch_frequency (hourly/daily), last_fetched_at, updated_at
+Plan sadeleştirildi (SPEC §2.15) — kullanıcı bazlı `exchange_rate_settings` tablosu/provider seçimi/ayarlar ekranı kaldırıldı. Tek global kaynak: TCMB, USDTRY, DB üzerinden throttle (10 dk). Yeni tablo veya endpoint yok, mevcut `exchange_rates` tablosu ve `/exchange-rates*` endpoint'leri yeterli.
 
-[ ] Döviz kuru ayarları API endpoint'lerinin yazılması (SPEC §3.7):
-- `GET/PUT /api/v1/settings/exchange-rate`
-- `POST /api/v1/settings/exchange-rate/fetch-now`
+[x] `infrastructure/externalapi/exchange_rate_client.go`: TCMB `today.xml`'den USD `ForexSelling` değerini çeken `FetchUSDTRY` istemcisi yazıldı (10s timeout, encoding/xml parse)
 
-[ ] `fetch_exchange_rate` cron job'ının yazılması (worker, SPEC §3.4):
-- `auto_fetch_enabled=true` olan kullanıcılar için `fetch_frequency`'e göre harici sağlayıcıdan (`infrastructure/externalapi/exchange_rate_client.go`) kur çekip `exchange_rates` tablosuna yazar
+[x] `internal/jobs/fetch_exchange_rate.go`: `exchange_rates` tablosunda en son `currency_pair='USDTRY', source='auto'` satırın `entered_at`'i 10 dk'dan taze değilse TCMB'den çekip yeni `auto` satır ekler, taze ise no-op (dış istek atılmaz); TCMB hatasında sadece loglanır, DB'deki son değer korunur (hardcoded fallback kur yok)
 
-[ ] Frontend: `/ayarlar` sayfasına döviz kuru ayarları bölümünün eklenmesi:
-- Sağlayıcı seçimi, API key girişi, otomatik çekme aç/kapa, sıklık seçimi, "şimdi çek" butonu
+[x] `cmd/worker/main.go`: `@every 10m` cron ile `FetchExchangeRate` çağrılıyor
+
+[x] `cmd/api/main.go`: açılışta bir kez boot goroutine içinde `FetchExchangeRate` tetikleniyor (mevcut `generate_recurring` boot-backfill deseniyle aynı)
 
 ### 16. API Anahtarları ve Audit Logs
 
