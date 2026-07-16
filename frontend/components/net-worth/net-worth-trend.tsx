@@ -81,7 +81,9 @@ export function NetWorthTrend() {
                   tickLine={false}
                   axisLine={false}
                   tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-                  tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+                  tickFormatter={(v) =>
+                    Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`
+                  }
                 />
                 <Tooltip
                   cursor={{ stroke: "hsl(var(--border))" }}
