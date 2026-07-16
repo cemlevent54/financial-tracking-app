@@ -4,6 +4,8 @@ import (
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/analytics"
+	"finans-app-backend/internal/modules/apikeys"
+	"finans-app-backend/internal/modules/auditlogs"
 	"finans-app-backend/internal/modules/auth"
 	"finans-app-backend/internal/modules/calendar"
 	"finans-app-backend/internal/modules/categories"
@@ -12,6 +14,7 @@ import (
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
+	"finans-app-backend/internal/modules/notifications"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"net/http"
@@ -19,6 +22,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/jackc/pgx/v5/pgxpool"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
@@ -29,6 +33,7 @@ const APIV1BasePath = "/api/v1"
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
 func NewRouter(
+	pool *pgxpool.Pool,
 	authHandler *auth.Handler,
 	categoriesHandler *categories.Handler,
 	accountsHandler *accounts.Handler,
@@ -41,7 +46,13 @@ func NewRouter(
 	dashboardHandler *dashboard.Handler,
 	calendarHandler *calendar.Handler,
 	analyticsHandler *analytics.Handler,
+	apiKeysHandler *apikeys.Handler,
+	auditLogsHandler *auditlogs.Handler,
+	notificationsHandler *notifications.Handler,
 ) http.Handler {
+	authMW := middleware.NewAuth(pool)
+	auditMW := middleware.NewAudit(pool)
+
 	r := chi.NewRouter()
 
 	r.Use(chimiddleware.Logger)
@@ -72,13 +83,14 @@ func NewRouter(
 
 			// Protected auth endpoints
 			r.Group(func(r chi.Router) {
-				r.Use(middleware.Auth)
+				r.Use(authMW)
 				r.Get("/me", authHandler.Me)
 			})
 		})
 
 		r.Route("/categories", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", categoriesHandler.List)
 			r.Post("/", categoriesHandler.Create)
 			r.Get("/{id}", categoriesHandler.Get)
@@ -87,7 +99,8 @@ func NewRouter(
 		})
 
 		r.Route("/accounts", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", accountsHandler.List)
 			r.Post("/", accountsHandler.Create)
 			r.Get("/{id}", accountsHandler.Get)
@@ -98,7 +111,8 @@ func NewRouter(
 		})
 
 		r.Route("/transactions", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", transactionsHandler.List)
 			r.Post("/", transactionsHandler.Create)
 			r.Get("/{id}", transactionsHandler.Get)
@@ -108,7 +122,8 @@ func NewRouter(
 		})
 
 		r.Route("/recurring-rules", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", recurringRulesHandler.List)
 			r.Post("/", recurringRulesHandler.Create)
 			r.Get("/{id}", recurringRulesHandler.Get)
@@ -117,7 +132,8 @@ func NewRouter(
 		})
 
 		r.Route("/credit-cards", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", creditCardsHandler.List)
 			r.Post("/", creditCardsHandler.Create)
 			r.Get("/{id}", creditCardsHandler.Get)
@@ -129,14 +145,16 @@ func NewRouter(
 		})
 
 		r.Route("/investment-types", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", investmentsHandler.ListTypes)
 			r.Post("/", investmentsHandler.CreateType)
 			r.Put("/{id}", investmentsHandler.UpdateType)
 		})
 
 		r.Route("/investments", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", investmentsHandler.List)
 			r.Post("/", investmentsHandler.Create)
 			r.Get("/{id}", investmentsHandler.Get)
@@ -149,35 +167,66 @@ func NewRouter(
 		})
 
 		r.Route("/exchange-rates", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", exchangeRatesHandler.List)
 			r.Get("/latest", exchangeRatesHandler.Latest)
 			r.Post("/", exchangeRatesHandler.Create)
 		})
 
 		r.Route("/net-worth-snapshots", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
+			r.Use(auditMW)
 			r.Get("/", netWorthHandler.List)
 			r.Get("/latest", netWorthHandler.Latest)
 			r.Post("/", netWorthHandler.Create)
 		})
 
 		r.Route("/dashboard", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
 			r.Get("/summary", dashboardHandler.Summary)
 		})
 
 		r.Route("/calendar", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
 			r.Get("/", calendarHandler.Get)
 		})
 
 		r.Route("/analytics", func(r chi.Router) {
-			r.Use(middleware.Auth)
+			r.Use(authMW)
 			r.Get("/expenses-by-category", analyticsHandler.ExpensesByCategory)
 			r.Get("/monthly-overview", analyticsHandler.MonthlyOverview)
 			r.Get("/income-sources", analyticsHandler.IncomeSources)
 			r.Get("/net-worth-history", analyticsHandler.NetWorthHistory)
+		})
+
+		r.Route("/api-keys", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", apiKeysHandler.List)
+			r.Post("/", apiKeysHandler.Create)
+			r.Put("/{id}", apiKeysHandler.Update)
+			r.Post("/{id}/regenerate", apiKeysHandler.Regenerate)
+			r.Delete("/{id}", apiKeysHandler.Delete)
+		})
+
+		r.Route("/audit-logs", func(r chi.Router) {
+			r.Use(authMW)
+			r.Get("/", auditLogsHandler.List)
+		})
+
+		r.Route("/notifications", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", notificationsHandler.List)
+			r.Patch("/{id}/read", notificationsHandler.MarkRead)
+		})
+
+		r.Route("/settings/notifications", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", notificationsHandler.GetSettings)
+			r.Put("/", notificationsHandler.UpdateSettings)
 		})
 	})
 

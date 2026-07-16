@@ -357,55 +357,64 @@ Plan sadeleştirildi (SPEC §2.15) — kullanıcı bazlı `exchange_rate_setting
 
 ### 16. API Anahtarları ve Audit Logs
 
-[ ] Veritabanına `api_keys` tablosunun eklenmesi (SPEC §2.17):
+[x] Veritabanına `api_keys` tablosunun eklenmesi (SPEC §2.17):
 - Alanlar: id, user_id, name, key_prefix, key_hash (SHA-256), expires_at, is_active, last_used_at, revoked_at, created_at
-- Format: `ft_app_{32+ karakter}`, ham anahtar sadece oluşturma anında bir kez gösterilir
+- Format: `ft_app_{32+ karakter}` (24 rastgele byte, hex), ham anahtar sadece oluşturma/regenerate anında bir kez döner
+- Migration: 000016
 
-[ ] Auth middleware'ine API key doğrulamasının tamamlanması:
-- `ft_app_` prefix'li Bearer token `api_keys` tablosuna karşı hash ile doğrulanacak, `last_used_at` güncellenecek
+[x] Auth middleware'ine API key doğrulamasının tamamlanması:
+- `internal/http/middleware/auth.go`: `ft_app_` prefix'li Bearer token artık `api_keys` tablosuna karşı hash ile doğrulanıyor, `last_used_at` güncelleniyor, is_active/revoked_at/expires_at kontrol ediliyor
+- Middleware artık `NewAuth(pool)` constructor'ı — `server.go`/`main.go` DB pool'unu geçiyor
 
-[ ] API anahtarları endpoint'lerinin yazılması (SPEC §3.7):
+[x] API anahtarları endpoint'lerinin yazılması (SPEC §3.7):
 - `GET/POST /api/v1/api-keys`
 - `PUT /api/v1/api-keys/{id}`
 - `POST /api/v1/api-keys/{id}/regenerate` — eskisini geçersiz kılar, yenisini üretir
-- `DELETE /api/v1/api-keys/{id}`
+- `DELETE /api/v1/api-keys/{id}` — soft revoke (`revoked_at`, `is_active=false`)
 
-[ ] Veritabanına `audit_logs` tablosunun eklenmesi (SPEC §2.18):
+[x] Veritabanına `audit_logs` tablosunun eklenmesi (SPEC §2.18):
 - Alanlar: id, user_id, api_key_id, actor_type (user/api_key/system), http_method, endpoint, status_code, ip_address, entity_type, entity_id, action (create/read/update/delete), created_at
 - İndeksler: (user_id, created_at), (api_key_id, created_at), (endpoint)
+- Migration: 000017
 
-[ ] Audit middleware'inin yazılması (`internal/http/middleware/audit.go`):
-- Her mutasyon isteğinde `audit_logs` tablosuna satır yazılması
+[x] Audit middleware'inin yazılması (`internal/http/middleware/audit.go`):
+- Her mutasyon isteğinde (POST/PUT/PATCH/DELETE) `audit_logs` tablosuna satır yazılıyor; entity_type/entity_id chi route pattern + `{id}` param'dan türetiliyor, action HTTP metodundan çıkarılıyor
 
-[ ] `GET /api/v1/audit-logs?actor_type=&api_key_id=&from=&to=&endpoint=` endpoint'inin yazılması (SPEC §3.7)
+[x] `GET /api/v1/audit-logs?actor_type=&api_key_id=&from=&to=&endpoint=` endpoint'inin yazılması (SPEC §3.7) — her zaman istek atan kullanıcının kendi loglarıyla sınırlı
 
-[ ] Frontend: `/ayarlar` sayfasına API Anahtarları yönetimi bölümünün eklenmesi:
-- Anahtar listesi (isim, oluşturulma/son kullanım/geçerlilik tarihi), yeni anahtar oluşturma (tam değer bir kez gösterilir), yenile/sil aksiyonları
+[x] Frontend: `/ayarlar` sayfasına API Anahtarları yönetimi bölümünün eklenmesi (`components/settings/api-key-manager.tsx`):
+- Anahtar listesi (isim, oluşturulma/son kullanım/geçerlilik tarihi), yeni anahtar oluşturma (tam değer bir dialog'da bir kez gösterilir), aktif/pasif toggle, yenile/iptal aksiyonları
 
-[ ] Frontend: `/audit-loglar` sayfasının oluşturulması:
-- Filtrelenebilir log tablosu (actor_type, api_key, tarih aralığı, endpoint)
+[x] Frontend: `/audit-loglar` sayfasının oluşturulması (`app/(app)/audit-loglar/page.tsx`):
+- Filtrelenebilir log tablosu (actor_type, tarih aralığı, endpoint), nav-items.tsx'e eklendi
+
+Not: Swagger dokümanları (`backend/docs/swagger.json` / `.yaml`) bu değişiklik için yeniden üretilmedi — `swag init` çalıştırılmadı (bu oturumda komut çalıştırma kısıtlıydı). Yeni endpoint'ler kodda ve router'da mevcut, sadece swagger UI güncel değil; ileride `make swag` (veya proje script'i) ile yeniden üretilmeli.
 
 ### 17. Bildirim Altyapısı (in-app)
 
-[ ] Veritabanına `notifications` tablosunun eklenmesi (SPEC §2.19):
+[x] Veritabanına `notifications` tablosunun eklenmesi (SPEC §2.19):
 - Alanlar: id, user_id, type (credit_card_due/recurring_upcoming/custom), title, message, related_entity_type, related_entity_id, channel (in_app/email/push), is_read, scheduled_for, sent_at, created_at
+- Migration: 000018
 
-[ ] Veritabanına `notification_settings` tablosunun eklenmesi (SPEC §2.20):
+[x] Veritabanına `notification_settings` tablosunun eklenmesi (SPEC §2.20):
 - Alanlar: id, user_id (unique), notify_days_before_due, email_enabled, push_enabled, updated_at
+- Migration: 000019
 
-[ ] `check_due_dates` cron job'ının yazılması (worker, SPEC §3.4):
-- Her gün 08:00'de çalışır, yaklaşan kredi kartı son ödeme günleri için `notifications` (in-app) satırı oluşturur
+[x] `check_due_dates` cron job'ının yazılması (worker, SPEC §3.4, `internal/jobs/check_due_dates.go`):
+- Her gün 08:00'de çalışır; `credit_card_balances.status='pending'` ve `due_date`, kullanıcının `notify_days_before_due` (varsayılan 3) penceresi içindeyse `notifications` (in-app, type=credit_card_due) satırı oluşturur; aynı bakiye için günde en fazla 1 kez
 
-[ ] Bildirim API endpoint'lerinin yazılması (SPEC §3.7):
-- `GET /api/v1/notifications`
+[x] Bildirim API endpoint'lerinin yazılması (SPEC §3.7):
+- `GET /api/v1/notifications` (`?unread_only=`)
 - `PATCH /api/v1/notifications/{id}/read`
 - `GET/PUT /api/v1/settings/notifications`
 
-[ ] Frontend: `/bildirimler` sayfasının oluşturulması:
-- Bildirim listesi (okunmuş/okunmamış), okundu işaretleme
+[x] Frontend: `/bildirimler` sayfasının oluşturulması (`app/(app)/bildirimler/page.tsx`):
+- Bildirim listesi (tümü/sadece okunmamış filtresi), okundu işaretleme; nav-items.tsx'teki "yakında" durumu kaldırıldı
 
-[ ] Frontend: `/ayarlar` sayfasına bildirim ayarları bölümünün eklenmesi:
-- Kaç gün önceden hatırlatılacağı, e-posta/push aç-kapa seçenekleri
+[x] Frontend: `/ayarlar` sayfasına bildirim ayarları bölümünün eklenmesi (`components/settings/notification-settings.tsx`):
+- Kaç gün önceden hatırlatılacağı, e-posta/push aç-kapa seçenekleri (gönderim Faz 3'te — şimdilik sadece tercih kaydediliyor, UI'da bu açıkça belirtiliyor)
+
+Not: e-posta/push gerçek gönderimi Faz 3 kapsamında (bkz. aşağıdaki Faz 3 bölümü) — bu maddede sadece in-app bildirim + tercih saklama tamamlandı.
 
 ---
 

@@ -61,6 +61,17 @@ func main() {
 		log.Fatalf("cron: fetch_exchange_rate kaydı başarısız: %v", err)
 	}
 
+	// Her gün 08:00 — yaklaşan kredi kartı son ödeme günleri için in-app bildirim oluşturur.
+	if _, err := c.AddFunc("0 8 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer jobCancel()
+		if err := jobs.CheckDueDates(jobCtx, pool, time.Now()); err != nil {
+			log.Printf("check_due_dates failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: check_due_dates kaydı başarısız: %v", err)
+	}
+
 	log.Println("worker: cron started")
 	c.Run()
 }

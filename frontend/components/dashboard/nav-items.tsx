@@ -14,6 +14,7 @@ import {
   BarChart3,
   Bell,
   Settings,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,8 @@ export const navItems: NavItem[] = [
   { href: "/portfoy", label: "Portföy", icon: TrendingUp },
   { href: "/borclar", label: "Borçlar", icon: CreditCard },
   { href: "/net-varlik", label: "Net Varlık", icon: Landmark },
-  { href: "/bildirimler", label: "Bildirimler", icon: Bell, soon: true },
+  { href: "/bildirimler", label: "Bildirimler", icon: Bell },
+  { href: "/audit-loglar", label: "Audit Loglar", icon: ScrollText },
   { href: "/ayarlar", label: "Ayarlar", icon: Settings },
 ];
 
