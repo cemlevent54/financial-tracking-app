@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Landmark, ArrowUpRight, ArrowDownRight, Wallet, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
+import { DashboardRangePicker } from "@/components/dashboard/range-picker";
 import {
   Card,
   CardContent,
@@ -14,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { dashboardApi, type DashboardSummary } from "@/lib/api/dashboard";
+import { computeRange, rangeLabel, type RangePreset } from "@/lib/date-range";
 import { useAuth } from "@/lib/auth-context";
 
 function formatMoney(value: number, currency: "TRY" | "USD" = "TRY") {
@@ -25,8 +28,23 @@ function formatMoney(value: number, currency: "TRY" | "USD" = "TRY") {
   }).format(value);
 }
 
-export default function DashboardPage() {
+const DEFAULT_PRESET: RangePreset = "month";
+
+function DashboardPageInner() {
   const { accessToken } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const urlPreset = (searchParams.get("range") as RangePreset | null) ?? DEFAULT_PRESET;
+  const urlFrom = searchParams.get("from") ?? "";
+  const urlTo = searchParams.get("to") ?? "";
+
+  const { from, to } =
+    urlPreset === "custom" && urlFrom && urlTo
+      ? { from: urlFrom, to: urlTo }
+      : computeRange(urlPreset);
+
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -35,7 +53,7 @@ export default function DashboardPage() {
     (async () => {
       setLoading(true);
       try {
-        const res = await dashboardApi.summary(accessToken);
+        const res = await dashboardApi.summary(accessToken, { from, to });
         setSummary(res?.data ?? null);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Özet yüklenemedi");
@@ -43,16 +61,30 @@ export default function DashboardPage() {
         setLoading(false);
       }
     })();
-  }, [accessToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken, from, to]);
+
+  function onRangeChange(preset: RangePreset, customFrom: string, customTo: string) {
+    const params = new URLSearchParams();
+    params.set("range", preset);
+    if (preset === "custom") {
+      params.set("from", customFrom);
+      params.set("to", customTo);
+    }
+    router.replace(`${pathname}?${params.toString()}`);
+  }
+
+  const label = useMemo(() => rangeLabel(urlPreset, from, to), [urlPreset, from, to]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Başlık */}
-      <div>
-        <h2 className="font-display text-2xl font-semibold tracking-tight">Merhaba 👋</h2>
-        <p className="text-sm text-muted-foreground">
-          {summary ? `${summary.month} özeti` : "Bu ay özeti"}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight">Merhaba 👋</h2>
+          <p className="text-sm text-muted-foreground">{label} özeti</p>
+        </div>
+        <DashboardRangePicker preset={urlPreset} from={from} to={to} onChange={onRangeChange} />
       </div>
 
       {/* İstatistik kartları */}
@@ -64,16 +96,28 @@ export default function DashboardPage() {
           accent="text-primary"
         />
         <StatCard
-          label="Bu Ay Gelir"
+          label="Gelir"
           value={summary?.total_income_try ?? 0}
           icon={<ArrowUpRight className="h-4 w-4" />}
           accent="text-finance-income"
+          delta={
+            summary && summary.pending_income_try > 0
+              ? `+${formatMoney(summary.pending_income_try)} bekliyor`
+              : undefined
+          }
+          deltaTone="muted"
         />
         <StatCard
-          label="Bu Ay Gider"
+          label="Gider"
           value={summary?.total_expense_try ?? 0}
           icon={<ArrowDownRight className="h-4 w-4" />}
           accent="text-finance-expense"
+          delta={
+            summary && summary.pending_expense_try > 0
+              ? `+${formatMoney(summary.pending_expense_try)} bekliyor`
+              : undefined
+          }
+          deltaTone="muted"
         />
         <StatCard
           label="Net Nakit Akışı"
@@ -100,7 +144,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Gider Kırılımı</CardTitle>
-            <CardDescription>Bu ay · kategoriye göre</CardDescription>
+            <CardDescription>{label} · kategoriye göre</CardDescription>
           </CardHeader>
           <CardContent>
             <CategoryDonut data={summary?.expense_by_category ?? []} />
@@ -142,5 +186,13 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+      <DashboardPageInner />
+    </Suspense>
   );
 }

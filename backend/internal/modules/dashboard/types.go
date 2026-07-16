@@ -22,11 +22,14 @@ type CategoryBreakdown struct {
 }
 
 type Summary struct {
-	Month              string              `json:"month"`
-	TotalIncomeTRY     float64             `json:"total_income_try"`
-	TotalExpenseTRY    float64             `json:"total_expense_try"`
-	NetCashFlowTRY     float64             `json:"net_cash_flow_try"`
-	CurrentNetWorthTRY float64             `json:"current_net_worth_try"`
-	UpcomingPayments   []UpcomingPayment   `json:"upcoming_payments"`
-	ExpenseByCategory  []CategoryBreakdown `json:"expense_by_category"`
+	From                string              `json:"from"`
+	To                  string              `json:"to"`
+	TotalIncomeTRY      float64             `json:"total_income_try"`
+	TotalExpenseTRY     float64             `json:"total_expense_try"`
+	PendingIncomeTRY    float64             `json:"pending_income_try"`
+	PendingExpenseTRY   float64             `json:"pending_expense_try"`
+	NetCashFlowTRY      float64             `json:"net_cash_flow_try"`
+	CurrentNetWorthTRY  float64             `json:"current_net_worth_try"`
+	UpcomingPayments    []UpcomingPayment   `json:"upcoming_payments"`
+	ExpenseByCategory   []CategoryBreakdown `json:"expense_by_category"`
 }

@@ -1,11 +1,31 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import { useAuth } from "@/lib/auth-context";
 
 export default function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { accessToken, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading && !accessToken) {
+      router.replace("/login");
+    }
+  }, [isLoading, accessToken, router]);
+
+  // Auth durumu netleşene ya da kullanıcı login'e yönlendirilene kadar
+  // korumalı sayfa içeriğini render etme.
+  if (isLoading || !accessToken) {
+    return null;
+  }
+
   return (
     <div className="min-h-dvh">
       <Sidebar />

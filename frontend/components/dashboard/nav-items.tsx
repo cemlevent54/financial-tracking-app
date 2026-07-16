@@ -5,13 +5,16 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   ArrowLeftRight,
+  Repeat,
   CalendarDays,
   PieChart,
   TrendingUp,
   CreditCard,
   Landmark,
+  BarChart3,
   Bell,
   Settings,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,13 +23,16 @@ type NavItem = { href: string; label: string; icon: LucideIcon; soon?: boolean }
 
 export const navItems: NavItem[] = [
   { href: "/dashboard", label: "Panel", icon: LayoutDashboard },
-  { href: "/gelir-gider", label: "Gelir & Gider", icon: ArrowLeftRight },
+  { href: "/islemler", label: "İşlemler", icon: ArrowLeftRight },
+  { href: "/islemler/tekrarlayan", label: "Tekrarlayan Kurallar", icon: Repeat },
   { href: "/takvim", label: "Takvim", icon: CalendarDays },
-  { href: "/harcamalar", label: "Harcamalar", icon: PieChart, soon: true },
+  { href: "/harcamalar", label: "Harcamalar", icon: PieChart },
+  { href: "/aylik-genel-bakis", label: "Aylık Genel Bakış", icon: BarChart3 },
   { href: "/portfoy", label: "Portföy", icon: TrendingUp },
   { href: "/borclar", label: "Borçlar", icon: CreditCard },
   { href: "/net-varlik", label: "Net Varlık", icon: Landmark },
-  { href: "/bildirimler", label: "Bildirimler", icon: Bell, soon: true },
+  { href: "/bildirimler", label: "Bildirimler", icon: Bell },
+  { href: "/audit-loglar", label: "Audit Loglar", icon: ScrollText },
   { href: "/ayarlar", label: "Ayarlar", icon: Settings },
 ];
 

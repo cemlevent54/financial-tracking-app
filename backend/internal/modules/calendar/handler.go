@@ -64,7 +64,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 

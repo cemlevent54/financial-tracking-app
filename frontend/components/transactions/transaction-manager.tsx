@@ -1,12 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import {
+  Loader2,
+  Plus,
+  Trash2,
+  Repeat,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -48,6 +63,8 @@ const emptyForm: TransactionInput = {
   note: "",
 };
 
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
 export function TransactionManager() {
   const { accessToken } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -61,6 +78,10 @@ export function TransactionManager() {
   const [amountInput, setAmountInput] = useState("");
   const [form, setForm] = useState<TransactionInput>(emptyForm);
   const [filter, setFilter] = useState<TransactionFilter>({});
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -73,6 +94,10 @@ export function TransactionManager() {
     loadTransactions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, filter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filter, pageSize]);
 
   async function loadLookups() {
     if (!accessToken) return;
@@ -124,6 +149,7 @@ export function TransactionManager() {
       toast.success("İşlem eklendi");
       setForm(emptyForm);
       setAmountInput("");
+      setDialogOpen(false);
       await loadTransactions();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "İşlem eklenemedi");
@@ -167,180 +193,196 @@ export function TransactionManager() {
 
   const formCategories = categories.filter((c) => c.type === form.type);
 
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Yeni İşlem</CardTitle>
-          <CardDescription>Gelir veya gider kaydı ekle.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={onCreate}
-            className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:items-end"
-          >
-            <div className="space-y-2">
-              <Label htmlFor="tx-type">Tip</Label>
-              <select
-                id="tx-type"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                value={form.type}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    type: e.target.value as Transaction["type"],
-                    category_id: "",
-                  }))
-                }
-              >
-                <option value="expense">Gider</option>
-                <option value="income">Gelir</option>
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tx-category">Kategori</Label>
-              <select
-                id="tx-category"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                value={form.category_id}
-                onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}
-                required
-              >
-                <option value="" disabled>
-                  Seç
-                </option>
-                {formCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tx-account">Hesap (opsiyonel)</Label>
-              <select
-                id="tx-account"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                value={form.account_id ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, account_id: e.target.value }))}
-              >
-                <option value="">Yok</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tx-amount">Tutar</Label>
-              <Input
-                id="tx-amount"
-                type="number"
-                step="0.01"
-                placeholder="0.00"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tx-currency">Para Birimi</Label>
-              <select
-                id="tx-currency"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                value={form.currency}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, currency: e.target.value as Transaction["currency"] }))
-                }
-              >
-                <option value="TRY">TRY</option>
-                <option value="USD">USD</option>
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tx-date">Tarih</Label>
-              <Input
-                id="tx-date"
-                type="date"
-                value={form.transaction_date}
-                onChange={(e) => setForm((f) => ({ ...f, transaction_date: e.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-2 sm:col-span-2 lg:col-span-4">
-              <Label htmlFor="tx-note">Not (opsiyonel)</Label>
-              <Input
-                id="tx-note"
-                value={form.note ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-              />
-            </div>
-            <Button type="submit" disabled={creating}>
-              {creating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              Ekle
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+  const totalPages = Math.max(1, Math.ceil(transactions.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * pageSize;
+  const pageItems = transactions.slice(pageStart, pageStart + pageSize);
 
-      <Card>
-        <CardHeader>
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div>
           <CardTitle>İşlemler</CardTitle>
           <CardDescription>Gelir ve gider kayıtları.</CardDescription>
-          <div className="mt-2 grid gap-3 sm:grid-cols-4">
-            <select
-              className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-              value={filter.type ?? ""}
-              onChange={(e) =>
-                setFilter((f) => ({
-                  ...f,
-                  type: (e.target.value || undefined) as Transaction["type"] | undefined,
-                }))
-              }
-            >
-              <option value="">Tüm tipler</option>
-              <option value="income">Gelir</option>
-              <option value="expense">Gider</option>
-            </select>
-            <select
-              className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-              value={filter.category_id ?? ""}
-              onChange={(e) =>
-                setFilter((f) => ({ ...f, category_id: e.target.value || undefined }))
-              }
-            >
-              <option value="">Tüm kategoriler</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <Input
-              type="date"
-              value={filter.from ?? ""}
-              onChange={(e) => setFilter((f) => ({ ...f, from: e.target.value || undefined }))}
-            />
-            <Input
-              type="date"
-              value={filter.to ?? ""}
-              onChange={(e) => setFilter((f) => ({ ...f, to: e.target.value || undefined }))}
-            />
-          </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/islemler/tekrarlayan">
+              <Repeat className="h-4 w-4" />
+              Tekrarlayan Kurallar
+            </Link>
+          </Button>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Yeni İşlem Ekle
+            </Button>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Yeni İşlem</DialogTitle>
+                <DialogDescription>Gelir veya gider kaydı ekle.</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="tx-type">Tip</Label>
+                  <select
+                    id="tx-type"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    value={form.type}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        type: e.target.value as Transaction["type"],
+                        category_id: "",
+                      }))
+                    }
+                  >
+                    <option value="expense">Gider</option>
+                    <option value="income">Gelir</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tx-category">Kategori</Label>
+                  <select
+                    id="tx-category"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    value={form.category_id}
+                    onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}
+                    required
+                  >
+                    <option value="" disabled>
+                      Seç
+                    </option>
+                    {formCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tx-account">Hesap (opsiyonel)</Label>
+                  <select
+                    id="tx-account"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    value={form.account_id ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, account_id: e.target.value }))}
+                  >
+                    <option value="">Yok</option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tx-amount">Tutar</Label>
+                  <Input
+                    id="tx-amount"
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={amountInput}
+                    onChange={(e) => setAmountInput(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tx-currency">Para Birimi</Label>
+                  <select
+                    id="tx-currency"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    value={form.currency}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, currency: e.target.value as Transaction["currency"] }))
+                    }
+                  >
+                    <option value="TRY">TRY</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tx-date">Tarih</Label>
+                  <Input
+                    id="tx-date"
+                    type="date"
+                    value={form.transaction_date}
+                    onChange={(e) => setForm((f) => ({ ...f, transaction_date: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="tx-note">Not (opsiyonel)</Label>
+                  <Input
+                    id="tx-note"
+                    value={form.note ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+                  />
+                </div>
+                <Button type="submit" disabled={creating} className="sm:col-span-2">
+                  {creating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
+                  Kaydet
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <select
+            className="h-10 rounded-md border border-input bg-background px-2 text-sm"
+            value={filter.type ?? ""}
+            onChange={(e) =>
+              setFilter((f) => ({
+                ...f,
+                type: (e.target.value || undefined) as Transaction["type"] | undefined,
+              }))
+            }
+          >
+            <option value="">Tüm tipler</option>
+            <option value="income">Gelir</option>
+            <option value="expense">Gider</option>
+          </select>
+          <select
+            className="h-10 rounded-md border border-input bg-background px-2 text-sm"
+            value={filter.category_id ?? ""}
+            onChange={(e) =>
+              setFilter((f) => ({ ...f, category_id: e.target.value || undefined }))
+            }
+          >
+            <option value="">Tüm kategoriler</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <Input
+            type="date"
+            value={filter.from ?? ""}
+            onChange={(e) => setFilter((f) => ({ ...f, from: e.target.value || undefined }))}
+          />
+          <Input
+            type="date"
+            value={filter.to ?? ""}
+            onChange={(e) => setFilter((f) => ({ ...f, to: e.target.value || undefined }))}
+          />
+        </div>
+
+        <div className="overflow-x-auto">
           {loading ? (
             <p className="text-sm text-muted-foreground">Yükleniyor…</p>
           ) : transactions.length === 0 ? (
             <p className="text-sm text-muted-foreground">Kayıt bulunamadı.</p>
           ) : (
-            <ul className="divide-y">
-              {transactions.map((t) => {
+            <ul className="min-w-[560px] divide-y">
+              {pageItems.map((t) => {
                 const colorClass = t.is_recurring
                   ? "text-finance-subscription"
                   : t.type === "income"
@@ -397,8 +439,48 @@ export function TransactionManager() {
               })}
             </ul>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+
+        {transactions.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Sayfa başına:</span>
+              <select
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+              >
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">
+                Sayfa {currentPage} / {totalPages} · {transactions.length} kayıt
+              </span>
+              <Button
+                size="icon"
+                variant="outline"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

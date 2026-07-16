@@ -91,6 +91,14 @@ func SnapshotNetWorth(ctx context.Context, db *pgxpool.Pool, snapshotDate time.T
 			INSERT INTO net_worth_snapshots
 				(id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'cron')
+			ON CONFLICT (user_id, snapshot_date) DO UPDATE SET
+				total_cash_try = EXCLUDED.total_cash_try,
+				total_investment_try = EXCLUDED.total_investment_try,
+				total_debt_try = EXCLUDED.total_debt_try,
+				net_worth_try = EXCLUDED.net_worth_try,
+				exchange_rate_used = EXCLUDED.exchange_rate_used,
+				source = EXCLUDED.source,
+				created_at = now()
 		`, uuid.New(), userID, snapshotDate, cash, investment, debt, netWorth, rate)
 		if err != nil {
 			return err

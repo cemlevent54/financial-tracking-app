@@ -29,7 +29,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	currencyPair := r.URL.Query().Get("currency_pair")
 	list, err := h.svc.List(r.Context(), currencyPair)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, list, "Exchange rates fetched")
@@ -52,7 +52,7 @@ func (h *Handler) Latest(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Exchange rate not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, e, "Latest exchange rate fetched")
@@ -97,7 +97,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		case ErrInvalidRate, ErrEffectiveDateRequired:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}

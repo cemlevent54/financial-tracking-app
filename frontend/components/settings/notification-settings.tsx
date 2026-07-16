@@ -1,0 +1,142 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2, Save } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { notificationsApi, type NotificationSettingsInput } from "@/lib/api/notifications";
+import { useAuth } from "@/lib/auth-context";
+
+const emptyForm: NotificationSettingsInput = {
+  notify_days_before_due: 3,
+  email_enabled: false,
+  push_enabled: false,
+};
+
+export function NotificationSettings() {
+  const { accessToken } = useAuth();
+  const [form, setForm] = useState<NotificationSettingsInput>(emptyForm);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken]);
+
+  async function load() {
+    if (!accessToken) return;
+    setLoading(true);
+    try {
+      const res = await notificationsApi.getSettings(accessToken);
+      if (res?.data) {
+        setForm({
+          notify_days_before_due: res.data.notify_days_before_due,
+          email_enabled: res.data.email_enabled,
+          push_enabled: res.data.push_enabled,
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Bildirim ayarları yüklenemedi");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!accessToken) return;
+    setSaving(true);
+    try {
+      await notificationsApi.updateSettings(accessToken, form);
+      toast.success("Bildirim ayarları kaydedildi");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Kaydedilemedi");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Bildirim Ayarları</CardTitle>
+        <CardDescription>
+          Kredi kartı son ödeme günü yaklaştığında ne zaman ve nasıl haberdar olmak istediğini belirle.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+        ) : (
+          <form onSubmit={onSave} className="space-y-4">
+            <div className="space-y-2 sm:max-w-xs">
+              <Label htmlFor="notify-days">Kaç gün önceden hatırlat</Label>
+              <Input
+                id="notify-days"
+                type="number"
+                min={0}
+                max={30}
+                value={form.notify_days_before_due}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    notify_days_before_due: Number(e.target.value),
+                  }))
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-input"
+                  checked={form.email_enabled}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, email_enabled: e.target.checked }))
+                  }
+                />
+                E-posta ile bildir
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-input"
+                  checked={form.push_enabled}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, push_enabled: e.target.checked }))
+                  }
+                />
+                Push bildirim ile bildir
+              </label>
+              <p className="text-xs text-muted-foreground">
+                E-posta/push gönderimi henüz aktif değil (yakında) — şimdilik yalnızca uygulama içi
+                bildirimler (/bildirimler) çalışır.
+              </p>
+            </div>
+
+            <Button type="submit" disabled={saving}>
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              Kaydet
+            </Button>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

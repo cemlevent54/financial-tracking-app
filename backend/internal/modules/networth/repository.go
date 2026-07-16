@@ -17,7 +17,7 @@ type Repository interface {
 	SumInvestmentTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error)
 	SumDebtTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error)
 
-	CreateSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error
+	UpsertSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error
 	ListByUser(ctx context.Context, userID uuid.UUID) ([]models.NetWorthSnapshot, error)
 	LatestByUser(ctx context.Context, userID uuid.UUID) (*models.NetWorthSnapshot, error)
 }
@@ -78,13 +78,25 @@ func (r *netWorthRepository) SumDebtTRY(ctx context.Context, userID uuid.UUID, u
 	return total, err
 }
 
-func (r *netWorthRepository) CreateSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error {
+// UpsertSnapshot inserts a new snapshot, or — if one already exists for this
+// user+day — overwrites it in place instead of appending a duplicate row
+// (SPEC §2.16: "Şimdi Hesapla" aynı gün için tek kayıt tutar).
+func (r *netWorthRepository) UpsertSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error {
 	q := `INSERT INTO net_worth_snapshots
 		(id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source, note)
 	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-	      RETURNING created_at`
+	      ON CONFLICT (user_id, snapshot_date) DO UPDATE SET
+	          total_cash_try = EXCLUDED.total_cash_try,
+	          total_investment_try = EXCLUDED.total_investment_try,
+	          total_debt_try = EXCLUDED.total_debt_try,
+	          net_worth_try = EXCLUDED.net_worth_try,
+	          exchange_rate_used = EXCLUDED.exchange_rate_used,
+	          source = EXCLUDED.source,
+	          note = EXCLUDED.note,
+	          created_at = now()
+	      RETURNING id, created_at`
 	return r.db.QueryRow(ctx, q, s.ID, s.UserID, s.SnapshotDate, s.TotalCashTRY, s.TotalInvestmentTRY,
-		s.TotalDebtTRY, s.NetWorthTRY, s.ExchangeRateUsed, s.Source, s.Note).Scan(&s.CreatedAt)
+		s.TotalDebtTRY, s.NetWorthTRY, s.ExchangeRateUsed, s.Source, s.Note).Scan(&s.ID, &s.CreatedAt)
 }
 
 func (r *netWorthRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]models.NetWorthSnapshot, error) {

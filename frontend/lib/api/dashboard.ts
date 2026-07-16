@@ -16,9 +16,12 @@ export interface CategoryBreakdown {
 }
 
 export interface DashboardSummary {
-  month: string;
+  from: string;
+  to: string;
   total_income_try: number;
   total_expense_try: number;
+  pending_income_try: number;
+  pending_expense_try: number;
   net_cash_flow_try: number;
   current_net_worth_try: number;
   upcoming_payments: UpcomingPayment[];
@@ -30,7 +33,11 @@ function authHeaders(token: string) {
 }
 
 export const dashboardApi = {
-  summary: async (token: string) => {
-    return fetchClient("/dashboard/summary", { headers: authHeaders(token) });
+  summary: async (token: string, params?: { from?: string; to?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set("from", params.from);
+    if (params?.to) qs.set("to", params.to);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return fetchClient(`/dashboard/summary${suffix}`, { headers: authHeaders(token) });
   },
 };

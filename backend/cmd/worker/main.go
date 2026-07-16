@@ -27,8 +27,8 @@ func main() {
 
 	c := cron.New()
 
-	// Her ayın 1'i 00:05 — aktif kurallardan o ay için transactions üretir.
-	if _, err := c.AddFunc("5 0 1 * *", func() {
+	// Her gün 00:05 — günü gelmiş (bugün veya geçmiş tarihli) aktif kurallardan transactions üretir.
+	if _, err := c.AddFunc("5 0 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer jobCancel()
 		if err := jobs.GenerateRecurring(jobCtx, pool, time.Now()); err != nil {
@@ -47,6 +47,29 @@ func main() {
 		}
 	}); err != nil {
 		log.Fatalf("cron: snapshot_net_worth kaydı başarısız: %v", err)
+	}
+
+	// Her 10 dakikada bir — global USDTRY kurunu TCMB'den tazeler (son auto kayıt
+	// 10 dk'dan taze ise no-op, gerçek istek atılmaz).
+	if _, err := c.AddFunc("@every 10m", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer jobCancel()
+		if err := jobs.FetchExchangeRate(jobCtx, pool); err != nil {
+			log.Printf("fetch_exchange_rate failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_exchange_rate kaydı başarısız: %v", err)
+	}
+
+	// Her gün 08:00 — yaklaşan kredi kartı son ödeme günleri için in-app bildirim oluşturur.
+	if _, err := c.AddFunc("0 8 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer jobCancel()
+		if err := jobs.CheckDueDates(jobCtx, pool, time.Now()); err != nil {
+			log.Printf("check_due_dates failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: check_due_dates kaydı başarısız: %v", err)
 	}
 
 	log.Println("worker: cron started")

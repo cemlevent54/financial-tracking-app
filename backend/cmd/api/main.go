@@ -6,7 +6,11 @@ import (
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	internalhttp "finans-app-backend/internal/http"
+	"finans-app-backend/internal/jobs"
 	"finans-app-backend/internal/modules/accounts"
+	"finans-app-backend/internal/modules/analytics"
+	"finans-app-backend/internal/modules/apikeys"
+	"finans-app-backend/internal/modules/auditlogs"
 	"finans-app-backend/internal/modules/auth"
 	"finans-app-backend/internal/modules/calendar"
 	"finans-app-backend/internal/modules/categories"
@@ -15,6 +19,7 @@ import (
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
+	"finans-app-backend/internal/modules/notifications"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"log"
@@ -33,6 +38,10 @@ import (
 // @description JWT access token veya API key. Format: "Bearer <token>".
 func main() {
 	config.LoadDotEnv(".env")
+
+	if os.Getenv("JWT_SECRET") == "" {
+		log.Fatal("JWT_SECRET ortam değişkeni ayarlanmalı (fallback secret kaldırıldı)")
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -88,7 +97,41 @@ func main() {
 	calendarSvc := calendar.NewService(calendarRepo)
 	calendarHandler := calendar.NewHandler(calendarSvc)
 
-	r := internalhttp.NewRouter(authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler)
+	analyticsRepo := analytics.NewRepository(pool)
+	analyticsSvc := analytics.NewService(analyticsRepo, exchangeRatesSvc, netWorthSvc)
+	analyticsHandler := analytics.NewHandler(analyticsSvc)
+
+	apiKeysRepo := apikeys.NewRepository(pool)
+	apiKeysSvc := apikeys.NewService(apiKeysRepo)
+	apiKeysHandler := apikeys.NewHandler(apiKeysSvc)
+
+	auditLogsRepo := auditlogs.NewRepository(pool)
+	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
+	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
+
+	notificationsRepo := notifications.NewRepository(pool)
+	notificationsSvc := notifications.NewService(notificationsRepo)
+	notificationsHandler := notifications.NewHandler(notificationsSvc)
+
+	r := internalhttp.NewRouter(pool, authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler, apiKeysHandler, auditLogsHandler, notificationsHandler)
+
+	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
+	go func() {
+		bootCtx, bootCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer bootCancel()
+		if err := jobs.GenerateRecurring(bootCtx, pool, time.Now()); err != nil {
+			log.Printf("boot generate_recurring failed: %v", err)
+		}
+	}()
+
+	// Açılışta bir kez USDTRY kurunu tazeler (son auto kayıt 10 dk'dan taze ise no-op).
+	go func() {
+		bootCtx, bootCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer bootCancel()
+		if err := jobs.FetchExchangeRate(bootCtx, pool); err != nil {
+			log.Printf("boot fetch_exchange_rate failed: %v", err)
+		}
+	}()
 
 	port := os.Getenv("PORT")
 	if port == "" {

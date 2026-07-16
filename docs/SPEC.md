@@ -65,8 +65,7 @@ recurring_rules        (1) ── (N) transactions
 credit_cards           (1) ── (N) credit_card_balances
 investment_types       (1) ── (N) investments
 investments            (1) ── (N) investment_values
-exchange_rates         (global, kullanıcıya bağlı değil — paylaşılan piyasa verisi)
-exchange_rate_settings (1) ── (1) users
+exchange_rates         (global, kullanıcıya bağlı değil — paylaşılan piyasa verisi, otomatik TCMB çekimi §2.15)
 net_worth_snapshots    (bağımsız, kullanıcı bazlı hesaplanmış zaman serisi)
 notifications          (N) ── (1) users
 notification_settings  (1) ── (1) users
@@ -248,7 +247,7 @@ Her güncelleme yeni satır.
 İndeks: `(investment_id, value_date, entered_at)`.
 
 ### 2.14 `exchange_rates`
-Kullanıcıya bağlı değil — paylaşılan/global veri.
+Kullanıcıya bağlı değil — paylaşılan/global veri. `source='auto'` satırları TCMB'den otomatik çekilen USDTRY kurunu tutar (bkz. §3.4); `source='manual'` kullanıcının elle girdiği kurdur.
 
 | Alan | Tip | Açıklama |
 |---|---|---|
@@ -259,18 +258,14 @@ Kullanıcıya bağlı değil — paylaşılan/global veri.
 | source | TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','auto')) | |
 | entered_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
 
-### 2.15 `exchange_rate_settings`
+### 2.15 Otomatik Döviz Kuru Çekme (ayrı tablo yok)
 
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK DEFAULT gen_random_uuid() | |
-| user_id | UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE | |
-| provider | TEXT NOT NULL DEFAULT 'manual' | `manual`, `exchangerate-host`, `tcmb` vb. |
-| provider_api_key | TEXT NULL | Uygulama seviyesinde şifrelenmiş saklanır |
-| auto_fetch_enabled | BOOLEAN NOT NULL DEFAULT FALSE | |
-| fetch_frequency | TEXT NOT NULL DEFAULT 'daily' CHECK (fetch_frequency IN ('hourly','daily')) | |
-| last_fetched_at | TIMESTAMPTZ NULL | |
-| updated_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+~~`exchange_rate_settings` tablosu (kullanıcı bazlı provider/API key/frequency)~~ — kaldırıldı. Sistemde tek bir global otomatik kur kaynağı var (TCMB, USDTRY), kullanıcıya bağlı değil, ayar/provider seçimi yok. Mekanizma:
+
+- `internal/jobs/fetch_exchange_rate.go`, `exchange_rates` tablosundaki en son `source='auto'` satırın `entered_at`'ine bakar; 10 dakikadan taze ise hiçbir şey yapmaz (dış istek atılmaz), aksi halde TCMB'den (`infrastructure/externalapi/exchange_rate_client.go`) yeni kur çeker ve `source='auto'` yeni satır ekler.
+- Bu fonksiyon iki yerden çağrılır: `cmd/worker`'da `@every 10m` cron (bkz. §3.4) ve `cmd/api` açılışında bir kerelik boot goroutine.
+- TCMB'ye erişilemezse hata sadece loglanır, DB'deki son bilinen değer korunur (hardcoded fallback kur yok) — bir sonraki 10 dk cycle'da tekrar denenir.
+- Kullanıcı ayarları / manuel "şimdi çek" endpoint'i yok; kullanıcılar `POST /api/v1/exchange-rates` ile hâlâ elle `source='manual'` kur girebilir.
 
 ### 2.16 `net_worth_snapshots`
 
@@ -288,7 +283,7 @@ Kullanıcıya bağlı değil — paylaşılan/global veri.
 | note | TEXT NULL | |
 | created_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
 
-İndeks: `(user_id, snapshot_date)`.
+İndeks: `(user_id, snapshot_date)`. **UNIQUE constraint**: `(user_id, snapshot_date)` — "Şimdi Hesapla" (manuel) ve `snapshot_net_worth` (cron) aynı gün için tekrar çalışırsa yeni satır eklemez, mevcut satırı `ON CONFLICT ... DO UPDATE` ile üzerine yazar (migration 000020).
 
 ### 2.17 `api_keys`
 
@@ -482,7 +477,7 @@ migrate-create:
 |---|---|---|
 | `generate_recurring` | Her ayın 1'i, 00:05 | Aktif `recurring_rules`'dan o ay için `transactions` oluşturur |
 | `snapshot_net_worth` | Her ayın 1'i, 00:15 | Her kullanıcı için nakit+yatırım−borç hesaplayıp `net_worth_snapshots`'a ekler |
-| `fetch_exchange_rate` | `fetch_frequency`'e göre | `auto_fetch_enabled=true` kullanıcılar için harici sağlayıcıdan kur çeker |
+| `fetch_exchange_rate` | Her 10 dakikada bir (global) | TCMB'den USDTRY kurunu çekip `exchange_rates`'e `source='auto'` satır ekler (son auto kayıt 10 dk'dan taze ise no-op); ayrıca `cmd/api` açılışında bir kez de çalışır |
 | `check_due_dates` (Faz 2) | Her gün 08:00 | Yaklaşan son ödeme günleri için `notifications` satırı oluşturur (in-app) |
 
 ### 3.5 API Response Formatı
@@ -534,8 +529,6 @@ migrate-create:
 | GET | `/api/v1/exchange-rates` |
 | GET | `/api/v1/exchange-rates/latest` |
 | POST | `/api/v1/exchange-rates` |
-| GET/PUT | `/api/v1/settings/exchange-rate` |
-| POST | `/api/v1/settings/exchange-rate/fetch-now` |
 | GET | `/api/v1/net-worth-snapshots` |
 | GET | `/api/v1/net-worth-snapshots/latest` |
 | POST | `/api/v1/net-worth-snapshots` |
