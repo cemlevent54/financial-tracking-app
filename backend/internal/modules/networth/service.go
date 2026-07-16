@@ -67,7 +67,7 @@ func (s *netWorthService) Compute(ctx context.Context, userID uuid.UUID, snapsho
 		Source:             source,
 		Note:               note,
 	}
-	if err := s.repo.CreateSnapshot(ctx, snap); err != nil {
+	if err := s.repo.UpsertSnapshot(ctx, snap); err != nil {
 		return nil, err
 	}
 	return snap, nil

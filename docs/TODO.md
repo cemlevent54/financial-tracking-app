@@ -300,6 +300,14 @@
 - `Summary.Month` alanı kaldırıldı, yerine `From`/`To` (uygulanan aralığın ISO tarihleri) eklendi
 - Gelir/Gider/Net Nakit Akışı ve kategori kırılımı seçili aralığa göre hesaplanıyor; Net Varlık (güncel), Net Varlık Trendi (son 6 snapshot) ve Yaklaşan Ödemeler aralıktan bağımsız kaldı (kavramsal olarak "an" / "gelecek" bazlı, aralık filtresi anlamlı değil)
 
+### R12. Net Varlık — "Şimdi Hesapla" aynı gün için üzerine yazmalı
+
+[x] Kök neden: `net_worth_snapshots`'ta `(user_id, snapshot_date)` üzerinde UNIQUE constraint yoktu, her "Şimdi Hesapla" tıklaması yeni satır ekliyordu — aynı gün 2+ kez basılırsa `/net-varlik` trend listesinde aynı tarih için birden fazla satır (ve React'te duplicate key uyarısı) görünüyordu
+[x] Migration 000020: mevcut aynı-gün kopyaları (en güncel `created_at` hariç) temizlenip `UNIQUE (user_id, snapshot_date)` eklendi
+[x] `networth` repository: `CreateSnapshot` → `UpsertSnapshot`, `ON CONFLICT (user_id, snapshot_date) DO UPDATE` — aynı gün için var olan kayıt güncellenir, yoksa yeni satır açılır
+[x] `internal/jobs/snapshot_net_worth.go` (aylık cron) da aynı `ON CONFLICT` deseniyle güncellendi — manuel hesaplamayla aynı güne denk gelirse çakışma yerine üzerine yazma olur
+[x] `components/net-worth/net-worth-trend.tsx`: liste key'i `snapshot_date` yerine `` `${snapshot_date}-${index}` `` — eski kopyalar temizlense de ileride aynı tarih tekrar görülürse render güvenliği için
+
 ---
 
 ## Faz 2 — Analiz Derinleştirme + Otomasyon Altyapısı

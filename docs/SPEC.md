@@ -283,7 +283,7 @@ Kullanıcıya bağlı değil — paylaşılan/global veri. `source='auto'` satı
 | note | TEXT NULL | |
 | created_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
 
-İndeks: `(user_id, snapshot_date)`.
+İndeks: `(user_id, snapshot_date)`. **UNIQUE constraint**: `(user_id, snapshot_date)` — "Şimdi Hesapla" (manuel) ve `snapshot_net_worth` (cron) aynı gün için tekrar çalışırsa yeni satır eklemez, mevcut satırı `ON CONFLICT ... DO UPDATE` ile üzerine yazar (migration 000020).
 
 ### 2.17 `api_keys`
 
