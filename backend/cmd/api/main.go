@@ -36,6 +36,10 @@ import (
 func main() {
 	config.LoadDotEnv(".env")
 
+	if os.Getenv("JWT_SECRET") == "" {
+		log.Fatal("JWT_SECRET ortam değişkeni ayarlanmalı (fallback secret kaldırıldı)")
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

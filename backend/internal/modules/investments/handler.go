@@ -54,7 +54,7 @@ func (h *Handler) ListTypes(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.svc.ListTypes(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, list, "Investment types fetched")
@@ -89,7 +89,7 @@ func (h *Handler) CreateType(w http.ResponseWriter, r *http.Request) {
 		case ErrNameRequired, ErrColorHexRequired:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -136,7 +136,7 @@ func (h *Handler) UpdateType(w http.ResponseWriter, r *http.Request) {
 		case ErrInvestmentTypeNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -168,7 +168,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, list, "Investments fetched")
@@ -209,7 +209,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -245,7 +245,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Investment not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -297,7 +297,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		case ErrInvestmentNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -332,7 +332,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -373,7 +373,7 @@ func (h *Handler) ListValues(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Investment not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -430,7 +430,7 @@ func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
 		case ErrInvestmentNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -492,7 +492,7 @@ func (h *Handler) UpdateValue(w http.ResponseWriter, r *http.Request) {
 		case ErrInvestmentNotFound, ErrInvestmentValueNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -533,7 +533,7 @@ func (h *Handler) DeleteValue(w http.ResponseWriter, r *http.Request) {
 		case ErrInvestmentNotFound, ErrInvestmentValueNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}

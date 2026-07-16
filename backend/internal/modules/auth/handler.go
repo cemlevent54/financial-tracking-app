@@ -5,6 +5,7 @@ import (
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,13 @@ type Handler struct {
 
 func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
+}
+
+// cookieSecure reports whether refresh-token cookies should carry the Secure
+// attribute. Controlled via COOKIE_SECURE so it can be off for local http
+// development and on in production (https).
+func cookieSecure() bool {
+	return os.Getenv("COOKIE_SECURE") == "true"
 }
 
 type registerReq struct {
@@ -42,7 +50,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.svc.Register(r.Context(), req.Email, req.Password, req.Name)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -78,7 +86,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		if err == ErrInvalidCredentials {
 			response.Error(w, http.StatusUnauthorized, "Invalid credentials")
 		} else {
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -88,7 +96,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		Value:    refreshToken,
 		Path:     "/api/v1/auth", // restrict to auth endpoints
 		HttpOnly: true,
-		Secure:   false, // set true in prod
+		Secure:   cookieSecure(),
 		SameSite: http.SameSiteLaxMode,
 		Expires:  time.Now().Add(7 * 24 * time.Hour),
 	})
@@ -124,7 +132,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		Value:    newRefreshToken,
 		Path:     "/api/v1/auth",
 		HttpOnly: true,
-		Secure:   false,
+		Secure:   cookieSecure(),
 		SameSite: http.SameSiteLaxMode,
 		Expires:  time.Now().Add(7 * 24 * time.Hour),
 	})
@@ -149,6 +157,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		Value:    "",
 		Path:     "/api/v1/auth",
 		HttpOnly: true,
+		Secure:   cookieSecure(),
 		MaxAge:   -1,
 	})
 
@@ -178,7 +187,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.svc.Me(r.Context(), uid)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 

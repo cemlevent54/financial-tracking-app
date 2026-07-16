@@ -90,7 +90,7 @@ func (h *Handler) ExpensesByCategory(w http.ResponseWriter, r *http.Request) {
 		case ErrInvalidGroupBy, ErrInvalidRange:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -133,7 +133,7 @@ func (h *Handler) MonthlyOverview(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -169,7 +169,7 @@ func (h *Handler) IncomeSources(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -205,7 +205,7 @@ func (h *Handler) NetWorthHistory(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 

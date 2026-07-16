@@ -123,7 +123,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -174,7 +174,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -210,7 +210,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Transaction not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -271,7 +271,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		case ErrTransactionNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -322,7 +322,7 @@ func (h *Handler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		case ErrTransactionNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -357,7 +357,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 

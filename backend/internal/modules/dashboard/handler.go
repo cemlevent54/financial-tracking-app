@@ -84,7 +84,7 @@ func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 
 	s, err := h.svc.Summary(r.Context(), userID, from, to)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 

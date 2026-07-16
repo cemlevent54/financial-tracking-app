@@ -2,6 +2,7 @@ package response
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 )
 
@@ -31,4 +32,12 @@ func Created(w http.ResponseWriter, data interface{}, message string) {
 
 func Error(w http.ResponseWriter, statusCode int, message string) {
 	JSON(w, statusCode, nil, message)
+}
+
+// InternalError logs the real error server-side and returns a generic 500
+// message to the client, so internal details (DB errors, stack info, etc.)
+// never leak into the API response.
+func InternalError(w http.ResponseWriter, err error) {
+	log.Printf("internal server error: %v", err)
+	JSON(w, http.StatusInternalServerError, nil, "Internal server error")
 }

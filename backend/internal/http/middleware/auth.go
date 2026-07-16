@@ -34,9 +34,6 @@ func Auth(next http.Handler) http.Handler {
 
 		// JWT Logic
 		secret := os.Getenv("JWT_SECRET")
-		if secret == "" {
-			secret = "fallback_secret_change_me_in_production"
-		}
 
 		token, err := jwt.Parse(tokenString, func(t *jwt.Token) (interface{}, error) {
 			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {

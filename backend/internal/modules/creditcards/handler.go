@@ -56,7 +56,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, list, "Credit cards fetched")
@@ -91,7 +91,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		case ErrNameRequired, ErrInvalidDay:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -127,7 +127,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Credit card not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -173,7 +173,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		case ErrCreditCardNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -208,7 +208,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -252,7 +252,7 @@ func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Credit card not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
@@ -319,7 +319,7 @@ func (h *Handler) CreateBalance(w http.ResponseWriter, r *http.Request) {
 		case ErrCreditCardNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}
@@ -376,7 +376,7 @@ func (h *Handler) UpdateBalanceStatus(w http.ResponseWriter, r *http.Request) {
 		case ErrCreditCardNotFound, ErrCreditCardBalanceNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
-			response.Error(w, http.StatusInternalServerError, err.Error())
+			response.InternalError(w, err)
 		}
 		return
 	}

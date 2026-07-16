@@ -101,9 +101,6 @@ func (s *authService) Me(ctx context.Context, userID uuid.UUID) (*models.User, e
 
 func (s *authService) generateTokens(ctx context.Context, userID uuid.UUID, userAgent, ip string) (string, string, error) {
 	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "fallback_secret_change_me_in_production"
-	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"sub": userID.String(),

@@ -50,7 +50,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, list, "Net worth snapshots fetched")
@@ -77,7 +77,7 @@ func (h *Handler) Latest(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "No net worth snapshot found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 	response.OK(w, s, "Latest net worth snapshot fetched")
@@ -129,7 +129,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.InternalError(w, err)
 		return
 	}
 
