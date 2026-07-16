@@ -105,8 +105,8 @@ export function NetWorthTrend() {
             </ResponsiveContainer>
 
             <ul className="divide-y text-sm">
-              {[...points].reverse().map((p) => (
-                <li key={p.snapshot_date} className="flex items-center gap-3 py-2">
+              {[...points].reverse().map((p, i) => (
+                <li key={`${p.snapshot_date}-${i}`} className="flex items-center gap-3 py-2">
                   <span className="text-muted-foreground">
                     {new Date(p.snapshot_date).toLocaleDateString("tr-TR")}
                   </span>
