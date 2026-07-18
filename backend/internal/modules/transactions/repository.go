@@ -29,6 +29,13 @@ type Repository interface {
 	Update(ctx context.Context, t *models.Transaction) error
 	UpdateStatus(ctx context.Context, id, userID uuid.UUID, status string) (*models.Transaction, error)
 	Delete(ctx context.Context, id, userID uuid.UUID) error
+
+	// AdjustAccountBalance appends a new cash_balances row for accountID equal
+	// to the latest known balance plus deltaSigned (positive for income,
+	// negative for expense). No-op if there is no existing balance snapshot
+	// for the account yet, or if its currency doesn't match — auto-adjusting
+	// without a baseline or across currencies would be a guess, not a fact.
+	AdjustAccountBalance(ctx context.Context, accountID uuid.UUID, deltaSigned float64, currency, note string) error
 }
 
 type transactionRepository struct {
@@ -150,4 +157,30 @@ func (r *transactionRepository) Delete(ctx context.Context, id, userID uuid.UUID
 		return ErrTransactionNotFound
 	}
 	return nil
+}
+
+func (r *transactionRepository) AdjustAccountBalance(ctx context.Context, accountID uuid.UUID, deltaSigned float64, currency, note string) error {
+	var latestBalance float64
+	var latestCurrency string
+	err := r.db.QueryRow(ctx, `
+		SELECT balance, currency FROM cash_balances
+		WHERE account_id = $1
+		ORDER BY balance_date DESC, entered_at DESC LIMIT 1
+	`, accountID).Scan(&latestBalance, &latestCurrency)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+
+	if latestCurrency != currency {
+		return nil
+	}
+
+	_, err = r.db.Exec(ctx, `
+		INSERT INTO cash_balances (id, account_id, balance, currency, balance_date, note)
+		VALUES ($1, $2, $3, $4, CURRENT_DATE, $5)
+	`, uuid.New(), accountID, latestBalance+deltaSigned, currency, note)
+	return err
 }
