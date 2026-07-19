@@ -22,15 +22,15 @@ type ExchangeRate struct {
 	Price float64 // 1 birim Code'un TRY karşılığı
 }
 
+// collectAPIExchangeResponse mirrors the real /economy/exchange shape:
+// "result" is a flat array (one entry per requested "to" currency), not the
+// {base, data:[...]} wrapper shown in some docs/examples.
 type collectAPIExchangeResponse struct {
 	Success bool `json:"success"`
-	Result  struct {
-		Base string `json:"base"`
-		Data []struct {
-			Code       string  `json:"code"`
-			Name       string  `json:"name"`
-			Calculated float64 `json:"calculated"`
-		} `json:"data"`
+	Result  []struct {
+		Code       string  `json:"code"`
+		Name       string  `json:"name"`
+		Calculated float64 `json:"calculated"`
 	} `json:"result"`
 }
 
@@ -79,11 +79,11 @@ func FetchExchangeRate(ctx context.Context, code string) (*ExchangeRate, error) 
 	if !parsed.Success {
 		return nil, fmt.Errorf("collectapi exchange reported success=false")
 	}
-	if len(parsed.Result.Data) == 0 {
+	if len(parsed.Result) == 0 {
 		return nil, fmt.Errorf("collectapi exchange returned no data for %s", code)
 	}
 
-	d := parsed.Result.Data[0]
+	d := parsed.Result[0]
 	if d.Calculated <= 0 {
 		return nil, fmt.Errorf("collectapi exchange reported non-positive rate for %s", code)
 	}
