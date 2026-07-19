@@ -38,6 +38,7 @@ import type { Account } from "@/lib/api/accounts";
 import { exchangeRatesApi } from "@/lib/api/exchange-rates";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { InvestmentTypeDonut } from "./investment-type-donut";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -136,24 +137,38 @@ export function InvestmentManager() {
     }
   }
 
-  // Her yatırımın en son girilen değeri (latest_value) üzerinden toplam
-  // portföy değeri — USD yatırımlar güncel USDTRY kuruyla TRY'ye çevrilir.
-  // Kur yoksa USD yatırımlar toplama dahil edilmez (yanlış sayı göstermemek için).
-  const totalValueTRY = investmentsList.reduce((sum, inv) => {
-    if (inv.latest_value == null) return sum;
-    // symbol_code'lu (otomatik fiyatlanan) yatırımların değeri fiyat
-    // kaynağından (CollectAPI/Fonoloji) zaten TRY olarak hesaplanıp
-    // kaydediliyor — inv.currency sadece kullanıcının o yatırımı hangi
-    // birimde tuttuğunu gösterir (ör. Döviz için "USD"), tekrar kur
-    // çarpmaya gerek yok.
+  // Bir yatırımın en son girilen değerini (latest_value) TRY'ye çevirir.
+  // symbol_code'lu (otomatik fiyatlanan Hisse/Fon/Döviz/Altın) yatırımların
+  // değeri fiyat kaynağından (CollectAPI/Fonoloji) zaten TRY olarak
+  // hesaplanıp kaydediliyor — inv.currency sadece kullanıcının o yatırımı
+  // hangi birimde tuttuğunu gösterir (ör. Döviz için "USD"), tekrar kur
+  // çarpmaya gerek yok. Manuel USD girişlerde ise kur çevrimi gerekir; kur
+  // yoksa null dönüp o yatırım toplamdan hariç tutulur (yanlış sayı
+  // göstermemek için).
+  function valueInTRY(inv: Investment): number | null {
+    if (inv.latest_value == null) return null;
     if (inv.currency === "USD" && !inv.symbol_code) {
-      return usdRate ? sum + inv.latest_value * usdRate : sum;
+      return usdRate ? inv.latest_value * usdRate : null;
     }
-    return sum + inv.latest_value;
-  }, 0);
+    return inv.latest_value;
+  }
+
+  const totalValueTRY = investmentsList.reduce((sum, inv) => sum + (valueInTRY(inv) ?? 0), 0);
   const missingUsdRateForTotal =
     usdRate == null &&
     investmentsList.some((inv) => inv.currency === "USD" && !inv.symbol_code && inv.latest_value != null);
+
+  // Yatırım türüne göre TRY dağılımı — pasta grafik için.
+  const typeBreakdown = types
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      color_hex: t.color_hex,
+      value: investmentsList
+        .filter((inv) => inv.investment_type_id === t.id)
+        .reduce((sum, inv) => sum + (valueInTRY(inv) ?? 0), 0),
+    }))
+    .filter((d) => d.value > 0);
 
   async function loadTypes() {
     if (!accessToken) return;
@@ -475,30 +490,46 @@ export function InvestmentManager() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Toplam Portföy Değeri</CardTitle>
-          <CardDescription>
-            Her yatırımın en son girilen değerinin toplamı (TRY).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {invLoading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
-          ) : (
-            <div className="space-y-1">
-              <p className="font-display text-3xl font-semibold tabular-nums">
-                {formatMoney(totalValueTRY, "TRY")}
-              </p>
-              {missingUsdRateForTotal && (
-                <p className="text-xs text-muted-foreground">
-                  USDTRY kuru girilmediği için USD yatırımlar toplama dahil edilmedi.
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Toplam Portföy Değeri</CardTitle>
+            <CardDescription>
+              Her yatırımın en son girilen değerinin toplamı (TRY).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {invLoading ? (
+              <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            ) : (
+              <div className="space-y-1">
+                <p className="font-display text-3xl font-semibold tabular-nums">
+                  {formatMoney(totalValueTRY, "TRY")}
                 </p>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {missingUsdRateForTotal && (
+                  <p className="text-xs text-muted-foreground">
+                    USDTRY kuru girilmediği için USD yatırımlar toplama dahil edilmedi.
+                  </p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Yatırım Türleri Dağılımı</CardTitle>
+            <CardDescription>Portföyünün türlere göre TRY dağılımı.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {invLoading ? (
+              <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            ) : (
+              <InvestmentTypeDonut data={typeBreakdown} />
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Card>
         <CardHeader>
