@@ -702,7 +702,10 @@ export function InvestmentManager() {
               {investmentsList.map((inv) => {
                 const type = typeById(inv.investment_type_id);
                 const values = valuesByInvestment[inv.id];
-                const latest = values?.[0];
+                // "Değerler" paneli açılıp taze veri çekildiyse onu, yoksa
+                // liste endpoint'inin döndürdüğü latest_value'yu kullan —
+                // panel hiç açılmasa bile satırda güncel değer görünsün.
+                const latestValue = values?.[0]?.value ?? inv.latest_value ?? null;
                 const expanded = expandedId === inv.id;
 
                 return (
@@ -797,12 +800,12 @@ export function InvestmentManager() {
                               {inv.symbol_code}
                             </span>
                           )}
-                          {latest && (
+                          {latestValue != null && (
                             <span
                               className="text-sm font-medium tabular-nums"
                               style={{ color: type?.color_hex ?? undefined }}
                             >
-                              {formatMoney(latest.value, inv.currency)}
+                              {formatMoney(latestValue, inv.currency)}
                             </span>
                           )}
                           <div className="ml-auto flex gap-1">
