@@ -59,3 +59,44 @@ type expenseBucketRow struct {
 	ColorHex   string
 	AmountTRY  float64
 }
+
+// InvestmentSeriesPoint is one investment's TRY value on a given day of a
+// PortfolioHistoryPoint. Pointer fields are nil when the investment didn't
+// exist yet on that day (no investment_values row <= that date) or when its
+// TRY conversion couldn't be computed (manual USD investment, no USDTRY rate
+// available yet as of that date) — the frontend renders these as a gap in
+// the line rather than a false dip to zero.
+type InvestmentSeriesPoint struct {
+	InvestmentID *uuid.UUID `json:"investment_id"`
+	Name         *string    `json:"name"`
+	ColorHex     *string    `json:"color_hex"`
+	ValueTRY     *float64   `json:"value_try"`
+}
+
+type PortfolioHistoryPoint struct {
+	Date              string                  `json:"date"`
+	Investments       []InvestmentSeriesPoint `json:"investments"`
+	TotalPortfolioTRY float64                 `json:"total_portfolio_try"`
+	CashTRY           float64                 `json:"cash_try"`
+	DebtTRY           float64                 `json:"debt_try"`
+	NetWorthTRY       float64                 `json:"net_worth_try"`
+	MissingUsdRate    bool                    `json:"missing_usd_rate"`
+}
+
+type PortfolioHistoryResult struct {
+	Points []PortfolioHistoryPoint `json:"points"`
+}
+
+// portfolioHistoryRow is one flat (day, investment) row as scanned straight
+// off the PortfolioHistory SQL query — grouped into PortfolioHistoryPoint
+// per day by the service layer.
+type portfolioHistoryRow struct {
+	Day            string
+	InvestmentID   *uuid.UUID
+	Name           *string
+	ColorHex       *string
+	ValueTRY       *float64
+	CashTRY        float64
+	DebtTRY        float64
+	MissingUsdRate bool
+}

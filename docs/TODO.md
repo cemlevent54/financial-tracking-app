@@ -526,6 +526,19 @@ Net varlık hesabı (`cash + portfolio - debt`, snapshot bazlı) doğru ama kull
 [x] Frontend: kategori/işlem/tekrarlayan kural formlarına "Transfer" seçeneği, `finance-transfer` rengi (`--transfer` CSS değişkeni), takvim görünümü güncellendi
 [x] Kullanım: yatırıma ayrılan tutarı "Transfer" tipinde bir işlem olarak gir (ör. kategori: "Yatırım") — kasa düşer, portföye ayrıca değeri ekle, net varlık sabit kalır
 
+### 21.7. Portföy Geçmişi (yatırım bazlı + toplam + net varlık, tarihsel) (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+Kullanıcı geriye dönük "xx.yy.zzzz tarihinde hangi yatırımım ne kadardı, toplam portföyüm ve net varlığım neydi" sorusuna cevap isteyebilmek istiyor. `net_worth_snapshots` sadece aylık cron + manuel tetiklemeyle dolduğu için (günlük değil, geriye dönük de değil) yeni tablo/cron eklemek yerine mevcut append-only ledger'lardan (`investment_values`, `cash_balances`, `credit_card_balances`, `exchange_rates`) anlık forward-fill sorgusu ile hesaplandı.
+
+[x] `GET /api/v1/analytics/portfolio-history?from=&to=` endpoint'i eklendi (`analytics` modülüne, `net-worth-history` ile aynı dosya/routing kalıbı)
+- Tek CTE sorgusu: `generate_series` ile gün listesi × aktif yatırım/hesap/kart, her biri için `LEFT JOIN LATERAL` ile "o güne kadarki en son satır"
+- symbol_code'lu yatırımların değeri zaten TRY (bkz. `networth/repository.go`'daki aynı düzeltme), manuel USD yatırım/kasa/borç o günkü USDTRY kuruyla (`exchange_rates` tarihsel) çevriliyor
+- Yatırım o gün henüz yoksa veya o tarihten önce kur kaydı yoksa `null`/`missing_usd_rate` ile işaretleniyor (hataya düşmüyor)
+
+[x] Frontend: `frontend/components/investments/portfolio-history-chart.tsx` eklendi, `/portfoy` sayfasında "Toplam Portföy Değeri" + "Yatırım Türleri Dağılımı" kartlarının altına mount edildi
+- Tarih aralığı seçimi için mevcut `DashboardRangePicker`/`lib/date-range.ts` (Bugün/Bu Ay/Bu Yıl/Yılbaşından İtibaren/Özel) aynen yeniden kullanıldı
+- recharts `LineChart`: yatırım başına bir çizgi (tip rengiyle, `connectNulls={false}` — yatırım yokken kopukluk, sıfıra düşüş değil) + kalın "Toplam Portföy" + kesikli "Net Varlık" çizgisi
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

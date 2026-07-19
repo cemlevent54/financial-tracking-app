@@ -39,6 +39,7 @@ import { exchangeRatesApi } from "@/lib/api/exchange-rates";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { InvestmentTypeDonut } from "./investment-type-donut";
+import { PortfolioHistoryChart } from "./portfolio-history-chart";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -530,6 +531,8 @@ export function InvestmentManager() {
           </CardContent>
         </Card>
       </div>
+
+      <PortfolioHistoryChart />
 
       <Card>
         <CardHeader>

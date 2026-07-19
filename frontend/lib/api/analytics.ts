@@ -48,6 +48,27 @@ export interface NetWorthHistoryResult {
   points: NetWorthPoint[];
 }
 
+export interface InvestmentSeriesPoint {
+  investment_id: string | null;
+  name: string | null;
+  color_hex: string | null;
+  value_try: number | null;
+}
+
+export interface PortfolioHistoryPoint {
+  date: string;
+  investments: InvestmentSeriesPoint[];
+  total_portfolio_try: number;
+  cash_try: number;
+  debt_try: number;
+  net_worth_try: number;
+  missing_usd_rate: boolean;
+}
+
+export interface PortfolioHistoryResult {
+  points: PortfolioHistoryPoint[];
+}
+
 function authHeaders(token: string) {
   return { Authorization: `Bearer ${token}` };
 }
@@ -86,6 +107,15 @@ export const analyticsApi = {
     if (params.from) qs.set("from", params.from);
     if (params.to) qs.set("to", params.to);
     return fetchClient(`/analytics/net-worth-history?${qs.toString()}`, {
+      headers: authHeaders(token),
+    });
+  },
+
+  portfolioHistory: async (token: string, params: { from?: string; to?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.from) qs.set("from", params.from);
+    if (params.to) qs.set("to", params.to);
+    return fetchClient(`/analytics/portfolio-history?${qs.toString()}`, {
       headers: authHeaders(token),
     });
   },

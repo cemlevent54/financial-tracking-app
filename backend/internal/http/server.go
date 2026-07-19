@@ -208,6 +208,7 @@ func NewRouter(
 			r.Get("/monthly-overview", analyticsHandler.MonthlyOverview)
 			r.Get("/income-sources", analyticsHandler.IncomeSources)
 			r.Get("/net-worth-history", analyticsHandler.NetWorthHistory)
+			r.Get("/portfolio-history", analyticsHandler.PortfolioHistory)
 		})
 
 		r.Route("/api-keys", func(r chi.Router) {
