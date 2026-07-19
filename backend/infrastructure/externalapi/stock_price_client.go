@@ -11,8 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -27,9 +25,9 @@ type StockPrice struct {
 type collectAPIStockResponse struct {
 	Success bool `json:"success"`
 	Result  []struct {
-		Code      string `json:"code"`
-		Text      string `json:"text"`
-		LastPrice string `json:"lastprice"`
+		Code      string  `json:"code"`
+		Text      string  `json:"text"`
+		LastPrice float64 `json:"lastprice"`
 	} `json:"result"`
 }
 
@@ -74,15 +72,13 @@ func FetchBISTStocks(ctx context.Context) ([]StockPrice, error) {
 
 	stocks := make([]StockPrice, 0, len(parsed.Result))
 	for _, item := range parsed.Result {
-		raw := strings.ReplaceAll(strings.TrimSpace(item.LastPrice), ",", ".")
-		price, err := strconv.ParseFloat(raw, 64)
-		if err != nil || price <= 0 {
+		if item.LastPrice <= 0 {
 			continue
 		}
 		stocks = append(stocks, StockPrice{
 			Code:      item.Code,
 			Name:      item.Text,
-			LastPrice: price,
+			LastPrice: item.LastPrice,
 		})
 	}
 

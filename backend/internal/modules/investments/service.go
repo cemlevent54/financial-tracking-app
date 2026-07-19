@@ -3,6 +3,7 @@ package investments
 import (
 	"context"
 	"errors"
+	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"time"
@@ -25,7 +26,7 @@ var (
 	ErrInvalidQuantityDelta       = errors.New("quantity_delta must not be zero")
 	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse' or 'Fon' for automatic pricing")
 	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
-	ErrPriceNotAvailable          = errors.New("no price available yet for this instrument; try again after the daily price fetch runs")
+	ErrPriceNotAvailable          = errors.New("symbol_code was not found in the live CollectAPI price list")
 )
 
 const defaultCurrency = "TRY"
@@ -312,6 +313,11 @@ func (s *investmentService) ListUnitTransactions(ctx context.Context, investment
 	return s.repo.ListUnitTransactions(ctx, investmentID)
 }
 
+// ComputeValue fetches the instrument's price live (CollectAPI for hisse,
+// Fonoloji for fon) right now rather than reading from the instrument_prices
+// cache — so "Şimdi Hesapla" works even if the daily cron hasn't run yet.
+// The fetched price is also written into instrument_prices so the cache and
+// the /instrument-prices endpoint stay consistent.
 func (s *investmentService) ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error) {
 	inv, err := s.repo.GetByID(ctx, investmentID, userID)
 	if err != nil {
@@ -337,14 +343,59 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		return nil, ErrNoQuantity
 	}
 
-	price, err := s.priceSvc.Get(ctx, instrumentType, *inv.SymbolCode, nil)
+	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, *inv.SymbolCode)
 	if err != nil {
-		if errors.Is(err, instrumentprices.ErrInstrumentPriceNotFound) {
-			return nil, ErrPriceNotAvailable
-		}
+		return nil, err
+	}
+
+	source := "collectapi"
+	if instrumentType == "fon" {
+		source = "fonoloji"
+	}
+	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
+		InstrumentCode: *inv.SymbolCode,
+		InstrumentType: instrumentType,
+		Market:         "TR",
+		Price:          price,
+		Currency:       "TRY",
+		PriceDate:      priceDate,
+		Source:         source,
+	}); err != nil {
 		return nil, err
 	}
 
 	today := time.Now().Truncate(24 * time.Hour)
-	return s.repo.UpsertAutoValue(ctx, investmentID, quantity*price.Price, today)
+	return s.repo.UpsertAutoValue(ctx, investmentID, quantity*price, today)
+}
+
+// fetchLivePrice calls CollectAPI (hisse) or Fonoloji (fon) directly and
+// returns the price plus the date it's quoted for.
+func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, symbolCode string) (float64, time.Time, error) {
+	today := time.Now().Truncate(24 * time.Hour)
+
+	if instrumentType == "hisse" {
+		stocks, err := externalapi.FetchBISTStocks(ctx)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		for _, stock := range stocks {
+			if stock.Code == symbolCode {
+				return stock.LastPrice, today, nil
+			}
+		}
+		return 0, time.Time{}, ErrPriceNotAvailable
+	}
+
+	fund, err := externalapi.FetchFundPrice(ctx, symbolCode)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+
+	priceDate := today
+	if fund.CurrentDate != "" {
+		if parsed, err := time.Parse("2006-01-02", fund.CurrentDate); err == nil {
+			priceDate = parsed
+		}
+	}
+	return fund.CurrentPrice, priceDate, nil
 }

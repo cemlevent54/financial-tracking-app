@@ -796,8 +796,9 @@ export function InvestmentManager() {
                                 <span className="font-medium tabular-nums text-foreground">
                                   {currentQuantity(inv.id) ?? "…"}
                                 </span>{" "}
-                                — değer her gün 18:20'de otomatik hesaplanır, ya da hemen görmek için
-                                &quot;Şimdi Hesapla&quot;ya bas.
+                                — değer her gün 18:20'de otomatik hesaplanır, veya
+                                &quot;Şimdi Hesapla&quot;ya basarak anında CollectAPI/Fonoloji'den
+                                güncel fiyatı çekip hesaplayabilirsin.
                               </p>
                               <Button
                                 type="button"

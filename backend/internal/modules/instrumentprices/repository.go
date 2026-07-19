@@ -6,6 +6,7 @@ import (
 	"finans-app-backend/internal/models"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -15,6 +16,9 @@ var ErrInstrumentPriceNotFound = errors.New("instrument price not found")
 type Repository interface {
 	Latest(ctx context.Context, instrumentType, code string) (*models.InstrumentPrice, error)
 	ByDate(ctx context.Context, instrumentType, code string, date time.Time) (*models.InstrumentPrice, error)
+	// Upsert writes a live-fetched price, updating the row for
+	// (instrument_code, instrument_type, price_date) if it already exists.
+	Upsert(ctx context.Context, p *models.InstrumentPrice) error
 }
 
 type instrumentPriceRepository struct {
@@ -52,4 +56,18 @@ func (r *instrumentPriceRepository) ByDate(ctx context.Context, instrumentType, 
 	q := `SELECT ` + selectColumns + ` FROM instrument_prices
 	      WHERE instrument_type = $1 AND instrument_code = $2 AND price_date = $3`
 	return scan(r.db.QueryRow(ctx, q, instrumentType, code, date))
+}
+
+func (r *instrumentPriceRepository) Upsert(ctx context.Context, p *models.InstrumentPrice) error {
+	if p.ID == uuid.Nil {
+		p.ID = uuid.New()
+	}
+	q := `INSERT INTO instrument_prices (id, instrument_code, instrument_type, market, price, currency, price_date, source)
+	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+	      ON CONFLICT (instrument_code, instrument_type, price_date) DO UPDATE SET
+	          price = EXCLUDED.price,
+	          fetched_at = now()
+	      RETURNING fetched_at`
+	return r.db.QueryRow(ctx, q, p.ID, p.InstrumentCode, p.InstrumentType, p.Market, p.Price, p.Currency, p.PriceDate, p.Source).
+		Scan(&p.FetchedAt)
 }
