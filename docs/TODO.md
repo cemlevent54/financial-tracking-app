@@ -432,68 +432,72 @@ Not: e-posta/push gerçek gönderimi Faz 3 kapsamında (bkz. aşağıdaki Faz 3 
 
 ### 18. Veritabanı Şeması
 
-[ ] `investments` tablosuna `symbol_code TEXT NULL` alanının eklenmesi (SPEC §2.12) — Hisse **veya** Fon tipi yatırımlarda doldurulur (ör. Hisse: `ATATP`, `ESCOM`; Fon: `PHE`, `TP2`)
+[x] `investments` tablosuna `symbol_code TEXT NULL` alanının eklenmesi (SPEC §2.12) — Hisse **veya** Fon tipi yatırımlarda doldurulur (ör. Hisse: `ATATP`, `ESCOM`; Fon: `PHE`, `TP2`)
 - Migration: 000021
 
-[ ] `investments` tablosuna `instrument_market TEXT NULL CHECK (instrument_market IN ('TR','US'))` alanının eklenmesi (SPEC §2.12) — `symbol_code` dolu olduğunda hangi piyasaya ait olduğunu belirtir
+[x] `investments` tablosuna `instrument_market TEXT NULL CHECK (instrument_market IN ('TR','US'))` alanının eklenmesi (SPEC §2.12) — `symbol_code` dolu olduğunda hangi piyasaya ait olduğunu belirtir
 - Migration: 000022
 - Bu fazda sadece `TR` üretiliyor; `US` şemaya hazırlık amaçlı ekleniyor, fiyat kaynağı bağlanmıyor
+- Servis katmanında validasyon: `symbol_code` doluysa `instrument_market` zorunlu (TR/US), boşsa `instrument_market` de boş olmalı
 
-[ ] `investment_values` tablosuna `source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','auto'))` alanının eklenmesi (SPEC §2.13)
+[x] `investment_values` tablosuna `source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','auto'))` alanının eklenmesi (SPEC §2.13)
 - Migration: 000023
 
-[ ] Yeni `investment_unit_transactions` tablosunun eklenmesi (SPEC §2.21):
-- Alanlar: id, investment_id, quantity_delta (NUMERIC, +/- olabilir), transaction_date, entered_at, note, created_at
+[x] Yeni `investment_unit_transactions` tablosunun eklenmesi (SPEC §2.21):
+- Alanlar: id, investment_id, quantity_delta (NUMERIC, +/- olabilir), transaction_date, entered_at, note — (SPEC §2.21 tablosunda `created_at` yok, sadece `entered_at`; migration buna göre yazıldı)
 - Append-only ledger — güncel adet, bu tablodaki delta'ların toplamı olarak hesaplanır; Hisse ve Fon tipi yatırımlar için ortak/tek tablo
 - Migration: 000024
 
-[ ] Yeni `instrument_prices` tablosunun eklenmesi (SPEC §2.22) — `stock_prices` yerine geçen, hisse+fon ortak birleşik fiyat önbelleği:
+[x] Yeni `instrument_prices` tablosunun eklenmesi (SPEC §2.22) — hisse+fon ortak birleşik fiyat önbelleği:
 - Alanlar: id, instrument_code, instrument_type (CHECK hisse/fon), market (CHECK TR/US, default TR), price (NUMERIC), currency (CHECK TRY/USD, default TRY), price_date, source (CHECK collectapi/fonoloji/manual), fetched_at
 - Global/kullanıcıdan bağımsız tablo — `(instrument_code, instrument_type, price_date)` üzerinde unique constraint
 - Migration: 000025
 
 ### 19. CollectAPI + Fonoloji Entegrasyonu ve Cron İşleri
 
-[ ] `infrastructure/externalapi/stock_price_client.go` yazılması:
-- CollectAPI `/hisseSenedi` endpoint'ini `Authorization: apikey {COLLECTAPI_KEY}` header'ı ile çağırır, tüm BIST hisselerini döner (`code`, `lastprice`, `text` alanları)
-- Ortam değişkeni: `COLLECTAPI_KEY` (`.env.example`'a eklenecek)
+[x] `infrastructure/externalapi/stock_price_client.go` yazıldı:
+- CollectAPI `/hisseSenedi` endpoint'ini `Authorization: apikey {COLLECTAPI_KEY}` header'ı ile tek seferde çağırır, tüm BIST hisselerini döner (`code`, `lastprice`, `text` alanları parse ediliyor)
+- Ortam değişkeni: `COLLECTAPI_KEY` `.env.example`'a eklendi
 
-[ ] `infrastructure/externalapi/fund_price_client.go` yazılması:
-- Fonoloji `GET /v1/funds/{code}` endpoint'ini `X-API-Key: {FONOLOJI_API_KEY}` header'ı ile, aktif Fon tipi yatırımların her `symbol_code`'u için tek tek çağırır; yanıttan `current_price`/`current_date` alanlarını okur
-- Rate limit header'larını (`x-ratelimit-remaining`, `retry-after`) gözeten basit backoff eklenir (429/503 durumunda)
-- Ortam değişkeni: `FONOLOJI_API_KEY` (`.env.example`'a eklenecek)
+[x] `infrastructure/externalapi/fund_price_client.go` yazıldı:
+- Fonoloji `GET /v1/funds/{code}`'u `X-API-Key: {FONOLOJI_API_KEY}` header'ı ile kod başına çağırır; `current_price`/`current_date` okunur
+- 429/503'te `Retry-After` header'ına göre bir kez bekleyip tekrar dener
+- Ortam değişkeni: `FONOLOJI_API_KEY` `.env.example`'a eklendi
 
-[ ] `internal/jobs/fetch_stock_prices.go` yazılması:
-- Aktif Hisse tipi + `symbol_code` dolu yatırımların kodlarını toplar, CollectAPI yanıtından eşleşenleri filtreler, `instrument_prices`'a `(instrument_code, instrument_type='hisse', price_date=today)` üzerinden upsert eder
+[x] `internal/jobs/fetch_stock_prices.go` yazıldı:
+- `investment_types.name = 'hisse'` (case-insensitive) olan, aktif, `symbol_code` + `instrument_market='TR'` dolu yatırımların kodlarını toplar, CollectAPI'nin tek seferlik tam listesinden eşleşenleri filtreleyip `instrument_prices`'a upsert eder
 
-[ ] `internal/jobs/fetch_fund_prices.go` yazılması:
-- Aktif Fon tipi + `symbol_code` dolu yatırımların TEFAS kodlarını toplar, her biri için Fonoloji'den fiyat çeker, `instrument_prices`'a `(instrument_code, instrument_type='fon', price_date=today)` üzerinden upsert eder
+[x] `internal/jobs/fetch_fund_prices.go` yazıldı:
+- Aynı mantık `investment_types.name = 'fon'` için — her kod için Fonoloji'ye ayrı istek atar, upsert eder
 
-[ ] `internal/jobs/compute_instrument_investment_values.go` yazılması (önceki `compute_stock_investment_values` planı yerine, genelleştirilmiş):
-- `symbol_code` dolu her yatırım (Hisse veya Fon) için güncel adedi (`investment_unit_transactions` toplamı) hesaplar, o günkü `instrument_prices` fiyatıyla (aynı `instrument_type`/kod eşleşmesiyle) çarpar, `investment_values`'a `source='auto'` satırı ekler
+[x] `internal/jobs/compute_instrument_investment_values.go` yazıldı:
+- `symbol_code` dolu her yatırım için güncel adet (`investment_unit_transactions` toplamı) × o günkü `instrument_prices` fiyatı, `investment_values`'a `source='auto'` satırı olarak ekleniyor; adet 0 veya fiyat yoksa atlanır (tahmin yazılmıyor)
 
-[ ] `cmd/worker/main.go`: `fetch_stock_prices` için `15 18 * * *`, `fetch_fund_prices` için `17 18 * * *`, `compute_instrument_investment_values` için `20 18 * * *` cron kayıtlarının eklenmesi (iki fetch job'ı, değer hesaplamadan önce tamamlanmalı)
+[x] `cmd/worker/main.go`: `fetch_stock_prices` (`15 18 * * *`), `fetch_fund_prices` (`17 18 * * *`), `compute_instrument_investment_values` (`20 18 * * *`) cron kayıtları eklendi
+
+**Önemli varsayım**: Hisse/Fon ayrımı için ayrı bir alan yok — `investment_types` kullanıcı tanımlı serbest metin olduğundan, job'lar `investment_types.name`'in tam olarak (büyük/küçük harf duyarsız) `"Hisse"` veya `"Fon"` olmasını bekliyor. Kullanıcı bu türleri farklı isimlendirirse (`"Hisse Senedi"` gibi) otomatik fiyatlama eşleşmez — gerekirse eşleştirme LIKE/esnek hale getirilebilir.
+
+**Doğrulanmadı**: CollectAPI/Fonoloji response şemaları SPEC'te belgelenen alan adlarına göre yazıldı ama gerçek API anahtarlarıyla test edilmedi (bu oturumda internet/komut erişimi yoktu) — gerçek anahtarlarla ilk çalıştırmada response şeklinin uyup uymadığı doğrulanmalı.
 
 ### 20. API Endpoint'leri
 
-[ ] `GET/POST /api/v1/investments/{id}/unit-transactions` endpoint'inin yazılması (SPEC §3.7):
-- POST: yeni bir adet deltası (+40/-30) kaydeder; sadece `symbol_code` dolu (Hisse veya Fon tipi) yatırımlar için izinli
+[x] `GET/POST /api/v1/investments/{id}/unit-transactions` endpoint'i yazıldı (SPEC §3.7):
+- POST: yeni bir adet deltası (+40/-30) kaydeder; sadece `symbol_code` dolu yatırımlar için izinli (`ErrSymbolCodeRequired`)
 - GET: yatırımın adet transaction geçmişini listeler
 
-[ ] `GET /api/v1/instrument-prices/{instrument_type}/{code}` endpoint'inin yazılması (SPEC §3.7):
-- `instrument_type=hisse|fon` path parametresi ile, belirli bir hisse/fon kodunun kayıtlı günlük fiyat geçmişini döner
+[x] `GET /api/v1/instrument-prices/{instrument_type}/{code}` endpoint'i yazıldı (SPEC §3.7):
+- `instrument_type=hisse|fon` path parametresi + opsiyonel `?date=`, verilmezse en güncel kayıt
 
 ### 21. Frontend — `/portfoy` Değişikliği (SPEC §4.3)
 
-[ ] Hisse tipi yatırım oluşturma formuna "Hisse Kodu" (`symbol_code`) + Piyasa seçici (`instrument_market`: TR seçilebilir/varsayılan, US "yakında" olarak devre dışı) alanlarının eklenmesi — TL tutar alanı bu tipte gizlenir
+[x] Yatırım oluşturma formuna "Hisse/Fon Kodu" (`symbol_code`) + Piyasa seçici (`instrument_market`: TR seçilebilir/varsayılan, US "yakında" disabled) alanları eklendi (`components/investments/investment-manager.tsx`) — kod girilince piyasa seçici görünür
+- Not: Bu formda zaten TL tutar alanı yoktu (değer girişi ayrı "Değerler" panelinden yapılıyor), o yüzden "TL tutar alanı gizlenir" ifadesi yerine değer paneli aşağıdaki gibi değişti
 
-[ ] Fon tipi yatırım oluşturma formuna opsiyonel "Fon Kodu" (`symbol_code`, TEFAS kodu) alanının eklenmesi — doldurulursa TL tutar alanı gizlenir, boş bırakılırsa mevcut manuel-TL-girişi akışı aynen çalışmaya devam eder
+[x] Var olan Hisse/Fon tipi yatırım kartlarına (`symbol_code` doluysa) ortak "Adet Güncelle" formu eklendi:
+- "Değerler" paneli açılınca, symbol_code'lu yatırımlarda manuel TL girişi yerine adet deltası formu (+40/-30) gösteriliyor → `POST /investments/{id}/unit-transactions`
+- Güncel adet ve "değer cron ile otomatik hesaplanır" notu gösteriliyor; değer geçmişi listesinde `source='auto'` satırlar "(otomatik)" etiketiyle işaretleniyor
 
-[ ] Var olan Hisse veya Fon tipi yatırım kartlarına (`symbol_code` doluysa) ortak "Adet Güncelle" formunun eklenmesi:
-- Kullanıcı sadece adet deltası girer (+40/-30 gibi) → `POST /investments/{id}/unit-transactions`
-- Güncel TL değer, salt-okunur şekilde otomatik hesaplanan (adet × son fiyat) alan olarak gösterilir
-
-[ ] `symbol_code` boş bırakılan yatırımların davranışının değişmediğinin doğrulanması — mevcut manuel TL tutar girişi aynen korunur
+[x] `symbol_code` boş bırakılan yatırımların davranışı değişmedi — panel açılınca eskisi gibi manuel TL değer formu gösteriliyor
 
 ---
 

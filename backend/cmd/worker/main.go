@@ -72,6 +72,40 @@ func main() {
 		log.Fatalf("cron: check_due_dates kaydı başarısız: %v", err)
 	}
 
+	// Her gün 18:15 — CollectAPI'den BIST hisse fiyatlarını çeker (Faz 2.5).
+	if _, err := c.AddFunc("15 18 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer jobCancel()
+		if err := jobs.FetchStockPrices(jobCtx, pool); err != nil {
+			log.Printf("fetch_stock_prices failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_stock_prices kaydı başarısız: %v", err)
+	}
+
+	// Her gün 18:17 — Fonoloji'den TEFAS fon fiyatlarını kod başına çeker (Faz 2.5).
+	if _, err := c.AddFunc("17 18 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer jobCancel()
+		if err := jobs.FetchFundPrices(jobCtx, pool); err != nil {
+			log.Printf("fetch_fund_prices failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_fund_prices kaydı başarısız: %v", err)
+	}
+
+	// Her gün 18:20 — iki fetch job'ından hemen sonra, adet × güncel fiyat ile
+	// investment_values'a source='auto' satır ekler (Faz 2.5).
+	if _, err := c.AddFunc("20 18 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer jobCancel()
+		if err := jobs.ComputeInstrumentInvestmentValues(jobCtx, pool, time.Now()); err != nil {
+			log.Printf("compute_instrument_investment_values failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: compute_instrument_investment_values kaydı başarısız: %v", err)
+	}
+
 	log.Println("worker: cron started")
 	c.Run()
 }

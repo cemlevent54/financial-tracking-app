@@ -30,6 +30,8 @@ import {
   type Investment,
   type InvestmentInput,
   type InvestmentValue,
+  type InvestmentUnitTransaction,
+  type InstrumentMarket,
 } from "@/lib/api/investments";
 import type { Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
@@ -54,6 +56,8 @@ const emptyInvForm: InvestmentInput = {
   name: "",
   custody_name: "",
   currency: "TRY",
+  symbol_code: "",
+  instrument_market: "TR",
   note: "",
 };
 
@@ -86,6 +90,17 @@ export function InvestmentManager() {
   const [editValueForm, setEditValueForm] = useState({ value: "", value_date: todayISO(), note: "" });
   const [savingValueId, setSavingValueId] = useState<string | null>(null);
   const [deletingValueId, setDeletingValueId] = useState<string | null>(null);
+
+  // Faz 2.5 — Hisse/Fon adet hareketleri (symbol_code dolu yatırımlar için).
+  const [unitTxByInvestment, setUnitTxByInvestment] = useState<
+    Record<string, InvestmentUnitTransaction[]>
+  >({});
+  const [unitTxForm, setUnitTxForm] = useState({
+    quantity_delta: "",
+    transaction_date: todayISO(),
+    note: "",
+  });
+  const [addingUnitTx, setAddingUnitTx] = useState(false);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -170,9 +185,12 @@ export function InvestmentManager() {
     }
     setCreatingInv(true);
     try {
+      const hasSymbol = !!invForm.symbol_code && invForm.symbol_code.trim() !== "";
       await investmentsApi.create(accessToken, {
         ...invForm,
         custody_name: invForm.custody_name && invForm.custody_name.trim() !== "" ? invForm.custody_name : null,
+        symbol_code: hasSymbol ? invForm.symbol_code : null,
+        instrument_market: hasSymbol ? invForm.instrument_market : null,
         note: invForm.note && invForm.note.trim() !== "" ? invForm.note : null,
       });
       toast.success("Yatırım eklendi");
@@ -192,6 +210,8 @@ export function InvestmentManager() {
       name: inv.name,
       custody_name: inv.custody_name ?? "",
       currency: inv.currency,
+      symbol_code: inv.symbol_code ?? "",
+      instrument_market: inv.instrument_market ?? "TR",
       note: inv.note ?? "",
     });
   }
@@ -205,12 +225,15 @@ export function InvestmentManager() {
     if (!accessToken) return;
     setSavingInvId(id);
     try {
+      const hasSymbol = !!editInvForm.symbol_code && editInvForm.symbol_code.trim() !== "";
       await investmentsApi.update(accessToken, id, {
         ...editInvForm,
         custody_name:
           editInvForm.custody_name && editInvForm.custody_name.trim() !== ""
             ? editInvForm.custody_name
             : null,
+        symbol_code: hasSymbol ? editInvForm.symbol_code : null,
+        instrument_market: hasSymbol ? editInvForm.instrument_market : null,
         note: editInvForm.note && editInvForm.note.trim() !== "" ? editInvForm.note : null,
       });
       toast.success("Yatırım güncellendi");
@@ -246,15 +269,59 @@ export function InvestmentManager() {
     }
     setExpandedId(inv.id);
     setValueForm({ value: "", value_date: todayISO(), note: "" });
-    if (!accessToken || valuesByInvestment[inv.id]) return;
-    setValuesLoading(true);
+    setUnitTxForm({ quantity_delta: "", transaction_date: todayISO(), note: "" });
+    if (!accessToken) return;
+
+    if (!valuesByInvestment[inv.id]) {
+      setValuesLoading(true);
+      try {
+        const res = await investmentsApi.listValues(accessToken, inv.id);
+        setValuesByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Değer geçmişi yüklenemedi");
+      } finally {
+        setValuesLoading(false);
+      }
+    }
+
+    if (inv.symbol_code && !unitTxByInvestment[inv.id]) {
+      try {
+        const res = await investmentsApi.listUnitTransactions(accessToken, inv.id);
+        setUnitTxByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Adet hareketleri yüklenemedi");
+      }
+    }
+  }
+
+  function currentQuantity(investmentId: string): number | null {
+    const txs = unitTxByInvestment[investmentId];
+    if (!txs) return null;
+    return txs.reduce((sum, t) => sum + t.quantity_delta, 0);
+  }
+
+  async function onAddUnitTransaction(inv: Investment) {
+    if (!accessToken) return;
+    const qty = parseFloat(unitTxForm.quantity_delta);
+    if (Number.isNaN(qty) || qty === 0) {
+      toast.error("Geçerli bir adet gir (0 olamaz, alım için +, satım için -)");
+      return;
+    }
+    setAddingUnitTx(true);
     try {
-      const res = await investmentsApi.listValues(accessToken, inv.id);
-      setValuesByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
+      await investmentsApi.addUnitTransaction(accessToken, inv.id, {
+        quantity_delta: qty,
+        transaction_date: unitTxForm.transaction_date,
+        note: unitTxForm.note.trim() === "" ? null : unitTxForm.note,
+      });
+      toast.success("Adet hareketi kaydedildi");
+      setUnitTxForm({ quantity_delta: "", transaction_date: todayISO(), note: "" });
+      const res = await investmentsApi.listUnitTransactions(accessToken, inv.id);
+      setUnitTxByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Değer geçmişi yüklenemedi");
+      toast.error(err instanceof Error ? err.message : "Adet hareketi kaydedilemedi");
     } finally {
-      setValuesLoading(false);
+      setAddingUnitTx(false);
     }
   }
 
@@ -516,6 +583,36 @@ export function InvestmentManager() {
                 <option value="USD">USD</option>
               </select>
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-inv-symbol">Hisse/Fon Kodu (opsiyonel)</Label>
+              <Input
+                id="new-inv-symbol"
+                placeholder="ör. ATATP, PHE"
+                value={invForm.symbol_code ?? ""}
+                onChange={(e) => setInvForm((f) => ({ ...f, symbol_code: e.target.value }))}
+              />
+            </div>
+            {invForm.symbol_code && invForm.symbol_code.trim() !== "" && (
+              <div className="space-y-2">
+                <Label htmlFor="new-inv-market">Piyasa</Label>
+                <select
+                  id="new-inv-market"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  value={invForm.instrument_market ?? "TR"}
+                  onChange={(e) =>
+                    setInvForm((f) => ({
+                      ...f,
+                      instrument_market: e.target.value as InstrumentMarket,
+                    }))
+                  }
+                >
+                  <option value="TR">TR (BIST/TEFAS)</option>
+                  <option value="US" disabled>
+                    US (yakında)
+                  </option>
+                </select>
+              </div>
+            )}
             <Button type="submit" disabled={creatingInv}>
               {creatingInv ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -571,6 +668,14 @@ export function InvestmentManager() {
                               setEditInvForm((f) => ({ ...f, custody_name: e.target.value }))
                             }
                           />
+                          <Input
+                            className="w-28"
+                            placeholder="Hisse/Fon Kodu"
+                            value={editInvForm.symbol_code ?? ""}
+                            onChange={(e) =>
+                              setEditInvForm((f) => ({ ...f, symbol_code: e.target.value }))
+                            }
+                          />
                           <select
                             className="h-10 rounded-md border border-input bg-background px-2 text-sm"
                             value={editInvForm.currency}
@@ -617,6 +722,11 @@ export function InvestmentManager() {
                               {inv.custody_name}
                             </span>
                           )}
+                          {inv.symbol_code && (
+                            <span className="rounded-full border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                              {inv.symbol_code}
+                            </span>
+                          )}
                           {latest && (
                             <span
                               className="text-sm font-medium tabular-nums"
@@ -660,58 +770,122 @@ export function InvestmentManager() {
 
                     {expanded && (
                       <div className="mt-3 space-y-3 rounded-md border bg-muted/30 p-3">
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            onAddValue(inv);
-                          }}
-                          className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
-                        >
-                          <div className="space-y-1">
-                            <Label htmlFor={`val-amount-${inv.id}`}>Değer</Label>
-                            <Input
-                              id={`val-amount-${inv.id}`}
-                              type="number"
-                              step="0.01"
-                              placeholder="0.00"
-                              value={valueForm.value}
-                              onChange={(e) =>
-                                setValueForm((f) => ({ ...f, value: e.target.value }))
-                              }
-                              required
-                            />
+                        {inv.symbol_code ? (
+                          <div className="space-y-3">
+                            <p className="text-xs text-muted-foreground">
+                              {inv.symbol_code} · Güncel adet:{" "}
+                              <span className="font-medium tabular-nums text-foreground">
+                                {currentQuantity(inv.id) ?? "…"}
+                              </span>{" "}
+                              — değer, günlük cron ile adet × güncel fiyat olarak otomatik hesaplanır.
+                            </p>
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                onAddUnitTransaction(inv);
+                              }}
+                              className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+                            >
+                              <div className="space-y-1">
+                                <Label htmlFor={`qty-${inv.id}`}>Adet (+alım/-satım)</Label>
+                                <Input
+                                  id={`qty-${inv.id}`}
+                                  type="number"
+                                  step="0.0001"
+                                  placeholder="ör. 40 veya -30"
+                                  value={unitTxForm.quantity_delta}
+                                  onChange={(e) =>
+                                    setUnitTxForm((f) => ({ ...f, quantity_delta: e.target.value }))
+                                  }
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`qty-date-${inv.id}`}>Tarih</Label>
+                                <Input
+                                  id={`qty-date-${inv.id}`}
+                                  type="date"
+                                  value={unitTxForm.transaction_date}
+                                  onChange={(e) =>
+                                    setUnitTxForm((f) => ({ ...f, transaction_date: e.target.value }))
+                                  }
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`qty-note-${inv.id}`}>Not (opsiyonel)</Label>
+                                <Input
+                                  id={`qty-note-${inv.id}`}
+                                  value={unitTxForm.note}
+                                  onChange={(e) =>
+                                    setUnitTxForm((f) => ({ ...f, note: e.target.value }))
+                                  }
+                                />
+                              </div>
+                              <Button type="submit" size="sm" disabled={addingUnitTx}>
+                                {addingUnitTx ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Plus className="h-4 w-4" />
+                                )}
+                                Kaydet
+                              </Button>
+                            </form>
                           </div>
-                          <div className="space-y-1">
-                            <Label htmlFor={`val-date-${inv.id}`}>Tarih</Label>
-                            <Input
-                              id={`val-date-${inv.id}`}
-                              type="date"
-                              value={valueForm.value_date}
-                              onChange={(e) =>
-                                setValueForm((f) => ({ ...f, value_date: e.target.value }))
-                              }
-                              required
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor={`val-note-${inv.id}`}>Not (opsiyonel)</Label>
-                            <Input
-                              id={`val-note-${inv.id}`}
-                              value={valueForm.note}
-                              onChange={(e) =>
-                                setValueForm((f) => ({ ...f, note: e.target.value }))
-                              }
-                            />
-                          </div>
-                          <Button type="submit" size="sm" disabled={addingValue}>
-                            {addingValue ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Plus className="h-4 w-4" />
-                            )}
-                            Kaydet
-                          </Button>
-                        </form>
+                        ) : (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              onAddValue(inv);
+                            }}
+                            className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+                          >
+                            <div className="space-y-1">
+                              <Label htmlFor={`val-amount-${inv.id}`}>Değer</Label>
+                              <Input
+                                id={`val-amount-${inv.id}`}
+                                type="number"
+                                step="0.01"
+                                placeholder="0.00"
+                                value={valueForm.value}
+                                onChange={(e) =>
+                                  setValueForm((f) => ({ ...f, value: e.target.value }))
+                                }
+                                required
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`val-date-${inv.id}`}>Tarih</Label>
+                              <Input
+                                id={`val-date-${inv.id}`}
+                                type="date"
+                                value={valueForm.value_date}
+                                onChange={(e) =>
+                                  setValueForm((f) => ({ ...f, value_date: e.target.value }))
+                                }
+                                required
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`val-note-${inv.id}`}>Not (opsiyonel)</Label>
+                              <Input
+                                id={`val-note-${inv.id}`}
+                                value={valueForm.note}
+                                onChange={(e) =>
+                                  setValueForm((f) => ({ ...f, note: e.target.value }))
+                                }
+                              />
+                            </div>
+                            <Button type="submit" size="sm" disabled={addingValue}>
+                              {addingValue ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Plus className="h-4 w-4" />
+                              )}
+                              Kaydet
+                            </Button>
+                          </form>
+                        )}
 
                         {valuesLoading ? (
                           <p className="text-sm text-muted-foreground">Yükleniyor…</p>
@@ -773,6 +947,9 @@ export function InvestmentManager() {
                                   <span className="text-muted-foreground">
                                     {new Date(v.value_date).toLocaleDateString("tr-TR")}
                                   </span>
+                                  {v.source === "auto" && (
+                                    <span className="text-xs text-muted-foreground">(otomatik)</span>
+                                  )}
                                   {v.note && (
                                     <span className="truncate text-muted-foreground">{v.note}</span>
                                   )}

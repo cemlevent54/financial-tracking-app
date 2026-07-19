@@ -149,7 +149,16 @@ type investmentReq struct {
 	Name             string  `json:"name"`
 	CustodyName      *string `json:"custody_name"`
 	Currency         string  `json:"currency"`
+	SymbolCode       *string `json:"symbol_code"`
+	InstrumentMarket *string `json:"instrument_market"`
 	Note             *string `json:"note"`
+}
+
+func normalizeOptional(s *string) *string {
+	if s == nil || *s == "" {
+		return nil
+	}
+	return s
 }
 
 // List godoc
@@ -203,10 +212,12 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inv, err := h.svc.Create(r.Context(), userID, typeID, req.Name, req.CustodyName, req.Currency, req.Note)
+	inv, err := h.svc.Create(r.Context(), userID, typeID, req.Name, req.CustodyName, req.Currency,
+		normalizeOptional(req.SymbolCode), normalizeOptional(req.InstrumentMarket), req.Note)
 	if err != nil {
 		switch err {
-		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency:
+		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency,
+			ErrInstrumentMarketRequired, ErrInstrumentMarketNotAllowed, ErrInvalidInstrumentMarket:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
 			response.InternalError(w, err)
@@ -289,10 +300,12 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inv, err := h.svc.Update(r.Context(), id, userID, typeID, req.Name, req.CustodyName, req.Currency, req.Note)
+	inv, err := h.svc.Update(r.Context(), id, userID, typeID, req.Name, req.CustodyName, req.Currency,
+		normalizeOptional(req.SymbolCode), normalizeOptional(req.InstrumentMarket), req.Note)
 	if err != nil {
 		switch err {
-		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency:
+		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency,
+			ErrInstrumentMarketRequired, ErrInstrumentMarketNotAllowed, ErrInvalidInstrumentMarket:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		case ErrInvestmentNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
@@ -539,4 +552,103 @@ func (h *Handler) DeleteValue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.OK(w, nil, "Investment value deleted")
+}
+
+type unitTransactionReq struct {
+	QuantityDelta   float64 `json:"quantity_delta"`
+	TransactionDate string  `json:"transaction_date"`
+	Note            *string `json:"note"`
+}
+
+// ListUnitTransactions godoc
+// @Summary      Hisse/Fon adet hareketi geçmişi (Faz 2.5)
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/unit-transactions [get]
+func (h *Handler) ListUnitTransactions(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	list, err := h.svc.ListUnitTransactions(r.Context(), investmentID, userID)
+	if err != nil {
+		if err == ErrInvestmentNotFound {
+			response.Error(w, http.StatusNotFound, "Investment not found")
+			return
+		}
+		response.InternalError(w, err)
+		return
+	}
+
+	response.OK(w, list, "Unit transactions fetched")
+}
+
+// CreateUnitTransaction godoc
+// @Summary      Hisse/Fon adet hareketi ekle (Faz 2.5)
+// @Tags         investments
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Param        body body unitTransactionReq true "Adet hareketi (pozitif=alım, negatif=satım)"
+// @Success      201 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/unit-transactions [post]
+func (h *Handler) CreateUnitTransaction(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	var req unitTransactionReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	var transactionDate time.Time
+	if req.TransactionDate != "" {
+		transactionDate, err = time.Parse(dateLayout, req.TransactionDate)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid transaction_date, expected YYYY-MM-DD")
+			return
+		}
+	} else {
+		transactionDate = time.Now()
+	}
+
+	t, err := h.svc.AddUnitTransaction(r.Context(), investmentID, userID, req.QuantityDelta, transactionDate, req.Note)
+	if err != nil {
+		switch err {
+		case ErrInvalidQuantityDelta, ErrSymbolCodeRequired:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrInvestmentNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.InternalError(w, err)
+		}
+		return
+	}
+
+	response.Created(w, t, "Unit transaction recorded")
 }
