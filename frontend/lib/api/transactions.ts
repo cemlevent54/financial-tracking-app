@@ -4,7 +4,7 @@ import type { Account } from "./accounts";
 export interface Transaction {
   id: string;
   user_id: string;
-  type: "income" | "expense";
+  type: "income" | "expense" | "transfer";
   category_id: string;
   account_id: string | null;
   amount: number;

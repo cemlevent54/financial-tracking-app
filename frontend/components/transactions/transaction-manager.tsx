@@ -242,6 +242,7 @@ export function TransactionManager() {
                   >
                     <option value="expense">Gider</option>
                     <option value="income">Gelir</option>
+                    <option value="transfer">Transfer</option>
                   </select>
                 </div>
                 <div className="space-y-2">
@@ -351,6 +352,7 @@ export function TransactionManager() {
             <option value="">Tüm tipler</option>
             <option value="income">Gelir</option>
             <option value="expense">Gider</option>
+            <option value="transfer">Transfer</option>
           </select>
           <select
             className="h-10 rounded-md border border-input bg-background px-2 text-sm"
@@ -390,12 +392,16 @@ export function TransactionManager() {
                   ? "text-finance-subscription"
                   : t.type === "income"
                     ? "text-finance-income"
-                    : "text-finance-expense";
+                    : t.type === "transfer"
+                      ? "text-finance-transfer"
+                      : "text-finance-expense";
                 const dotClass = t.is_recurring
                   ? "bg-finance-subscription"
                   : t.type === "income"
                     ? "bg-finance-income"
-                    : "bg-finance-expense";
+                    : t.type === "transfer"
+                      ? "bg-finance-transfer"
+                      : "bg-finance-expense";
                 return (
                   <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`} />

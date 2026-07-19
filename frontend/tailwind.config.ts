@@ -56,6 +56,7 @@ const config: Config = {
         finance: {
           income: "hsl(var(--income))",
           expense: "hsl(var(--expense))",
+          transfer: "hsl(var(--transfer))",
           subscription: "hsl(var(--subscription))",
           debt: "hsl(var(--debt))",
           bes: "hsl(var(--invest-bes))",

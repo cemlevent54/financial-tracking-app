@@ -1,7 +1,7 @@
 import { fetchClient } from "./client";
 
 export interface CalendarEntry {
-  type: "income" | "expense" | "credit_card_due";
+  type: "income" | "expense" | "transfer" | "credit_card_due";
   id: string;
   title: string;
   amount: number;

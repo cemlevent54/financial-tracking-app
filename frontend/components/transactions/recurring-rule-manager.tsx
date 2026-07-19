@@ -262,6 +262,7 @@ export function RecurringRuleManager() {
                   >
                     <option value="expense">Gider</option>
                     <option value="income">Gelir</option>
+                    <option value="transfer">Transfer</option>
                   </select>
                 </div>
                 <div className="space-y-2">
@@ -406,6 +407,7 @@ export function RecurringRuleManager() {
                         >
                           <option value="expense">Gider</option>
                           <option value="income">Gelir</option>
+                          <option value="transfer">Transfer</option>
                         </select>
                       </div>
                       <div className="space-y-1">

@@ -73,7 +73,7 @@ func parseTransactionReq(req transactionReq) (categoryID uuid.UUID, accountID *u
 // @Tags         transactions
 // @Produce      json
 // @Security     BearerAuth
-// @Param        type query string false "income veya expense"
+// @Param        type query string false "income, expense veya transfer"
 // @Param        category_id query string false "Kategori ID"
 // @Param        status query string false "pending veya paid"
 // @Param        from query string false "YYYY-MM-DD"

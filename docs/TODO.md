@@ -516,6 +516,16 @@ Not: e-posta/push gerçek gönderimi Faz 3 kapsamında (bkz. aşağıdaki Faz 3 
 
 Not: Bu 4 tip için de aynı "tür adı içinde geçmeli" kısıtı geçerli (bkz. §19'daki Önemli Varsayım notu) — döviz için tür adında "döviz"/"doviz", altın için "altın"/"altin" geçmeli.
 
+### 21.6. "Transfer" işlem tipi (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+Net varlık hesabı (`cash + portfolio - debt`, snapshot bazlı) doğru ama kullanıcı kasadan yatırıma aktardığı parayı gider olarak kaydetmezse aynı miktar hem kasada hem portföyde sayılıp net varlık şişiyordu (double count). Çözüm: gelir/gider'den ayrı, üçüncü bir işlem tipi.
+
+[x] Migration 000027 — `categories`, `transactions`, `recurring_rules` tablolarının `type` CHECK kısıtlarına `'transfer'` eklendi
+[x] `categories`/`transactions`/`recurringrules` service'lerinde `validateType` üçüncü değeri kabul ediyor
+[x] `transactions.signedAmount`: `transfer` de `expense` gibi kasadan düşüyor (işaret negatif) — ama analytics/dashboard sorguları `type='income'`/`type='expense'` filtreli olduğundan gelir/gider raporlarına hiç girmiyor
+[x] Frontend: kategori/işlem/tekrarlayan kural formlarına "Transfer" seçeneği, `finance-transfer` rengi (`--transfer` CSS değişkeni), takvim görünümü güncellendi
+[x] Kullanım: yatırıma ayrılan tutarı "Transfer" tipinde bir işlem olarak gir (ör. kategori: "Yatırım") — kasa düşer, portföye ayrıca değeri ekle, net varlık sabit kalır
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ErrInvalidType       = errors.New("type must be 'income' or 'expense'")
+	ErrInvalidType       = errors.New("type must be 'income', 'expense' or 'transfer'")
 	ErrInvalidCurrency   = errors.New("currency must be 'TRY' or 'USD'")
 	ErrInvalidFrequency  = errors.New("frequency must be 'monthly' or 'yearly'")
 	ErrInvalidDayOfMonth = errors.New("day_of_month must be between 1 and 31")
@@ -67,7 +67,7 @@ func NewService(repo Repository) Service {
 }
 
 func validateType(t string) error {
-	if t != "income" && t != "expense" {
+	if t != "income" && t != "expense" && t != "transfer" {
 		return ErrInvalidType
 	}
 	return nil

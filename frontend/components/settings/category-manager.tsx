@@ -21,6 +21,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 const typeLabels: Record<Category["type"], string> = {
   income: "Gelir",
   expense: "Gider",
+  transfer: "Transfer",
 };
 
 const emptyForm: CategoryInput = {
@@ -152,6 +153,7 @@ export function CategoryManager() {
             >
               <option value="expense">Gider</option>
               <option value="income">Gelir</option>
+              <option value="transfer">Transfer</option>
             </select>
           </div>
           <div className="space-y-2">
@@ -215,6 +217,7 @@ export function CategoryManager() {
                     >
                       <option value="expense">Gider</option>
                       <option value="income">Gelir</option>
+                      <option value="transfer">Transfer</option>
                     </select>
                     <Input
                       className="w-24"
@@ -250,7 +253,15 @@ export function CategoryManager() {
                       {c.icon ? `${c.icon} ` : ""}
                       {c.name}
                     </span>
-                    <Badge variant={c.type === "income" ? "default" : "secondary"}>
+                    <Badge
+                      variant={
+                        c.type === "income"
+                          ? "default"
+                          : c.type === "transfer"
+                            ? "outline"
+                            : "secondary"
+                      }
+                    >
                       {typeLabels[c.type]}
                     </Badge>
                     <div className="ml-auto flex gap-1">

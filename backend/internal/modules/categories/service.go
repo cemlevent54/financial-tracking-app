@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	ErrInvalidType  = errors.New("type must be 'income' or 'expense'")
+	ErrInvalidType  = errors.New("type must be 'income', 'expense' or 'transfer'")
 	ErrNameRequired = errors.New("name is required")
 )
 
@@ -32,7 +32,7 @@ func NewService(repo Repository) Service {
 }
 
 func validateType(t string) error {
-	if t != "income" && t != "expense" {
+	if t != "income" && t != "expense" && t != "transfer" {
 		return ErrInvalidType
 	}
 	return nil

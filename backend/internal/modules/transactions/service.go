@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ErrInvalidType      = errors.New("type must be 'income' or 'expense'")
+	ErrInvalidType      = errors.New("type must be 'income', 'expense' or 'transfer'")
 	ErrInvalidStatus    = errors.New("status must be 'pending' or 'paid'")
 	ErrInvalidCurrency  = errors.New("currency must be 'TRY' or 'USD'")
 	ErrInvalidAmount    = errors.New("amount must be greater than zero")
@@ -25,7 +25,10 @@ const (
 )
 
 // signedAmount returns the amount's effect on a cash balance: positive for
-// income, negative for expense.
+// income, negative for expense and transfer (a transfer moves money out of
+// cash into another bucket, e.g. an investment — same sign as an expense,
+// but kept as a distinct type so income/expense reports don't count it as
+// real spending).
 func signedAmount(txType string, amount float64) float64 {
 	if txType == "income" {
 		return amount
@@ -73,7 +76,7 @@ func NewService(repo Repository) Service {
 }
 
 func validateType(t string) error {
-	if t != "income" && t != "expense" {
+	if t != "income" && t != "expense" && t != "transfer" {
 		return ErrInvalidType
 	}
 	return nil
