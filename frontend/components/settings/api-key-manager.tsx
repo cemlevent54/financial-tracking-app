@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { apiKeysApi, type ApiKey } from "@/lib/api/api-keys";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 function formatDate(value: string | null) {
   if (!value) return "—";
@@ -32,6 +33,7 @@ function formatDate(value: string | null) {
 
 export function ApiKeyManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -102,9 +104,9 @@ export function ApiKeyManager() {
   async function onRegenerate(key: ApiKey) {
     if (!accessToken) return;
     if (
-      !confirm(
+      !(await confirm(
         `"${key.name}" anahtarını yenilemek istediğine emin misin? Eski anahtar hemen geçersiz olur.`,
-      )
+      ))
     )
       return;
     setBusyId(key.id);
@@ -122,7 +124,7 @@ export function ApiKeyManager() {
 
   async function onDelete(key: ApiKey) {
     if (!accessToken) return;
-    if (!confirm(`"${key.name}" anahtarını iptal etmek istediğine emin misin?`)) return;
+    if (!(await confirm(`"${key.name}" anahtarını iptal etmek istediğine emin misin?`))) return;
     setBusyId(key.id);
     try {
       await apiKeysApi.remove(accessToken, key.id);
@@ -275,6 +277,7 @@ export function ApiKeyManager() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

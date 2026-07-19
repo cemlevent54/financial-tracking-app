@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { categoriesApi, type Category, type CategoryInput } from "@/lib/api/categories";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const typeLabels: Record<Category["type"], string> = {
   income: "Gelir",
@@ -31,6 +32,7 @@ const emptyForm: CategoryInput = {
 
 export function CategoryManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -103,7 +105,7 @@ export function CategoryManager() {
 
   async function onDelete(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu kategoriyi silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu kategoriyi silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await categoriesApi.remove(accessToken, id);
@@ -117,6 +119,7 @@ export function CategoryManager() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Kategoriler</CardTitle>
@@ -275,5 +278,7 @@ export function CategoryManager() {
         )}
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }

@@ -31,6 +31,7 @@ import {
 } from "@/lib/api/credit-cards";
 import type { Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -54,6 +55,7 @@ const emptyCardForm: CreditCardInput = {
 
 export function CreditCardManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -162,7 +164,7 @@ export function CreditCardManager() {
 
   async function onDeleteCard(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu kartı silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu kartı silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await creditCardsApi.remove(accessToken, id);
@@ -243,6 +245,7 @@ export function CreditCardManager() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Kredi Kartları</CardTitle>
@@ -607,5 +610,7 @@ export function CreditCardManager() {
         )}
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }

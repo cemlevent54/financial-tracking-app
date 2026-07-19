@@ -38,6 +38,7 @@ import {
 import { categoriesApi, type Category } from "@/lib/api/categories";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -67,6 +68,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 export function TransactionManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -174,7 +176,7 @@ export function TransactionManager() {
 
   async function onDelete(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu işlemi silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu işlemi silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await transactionsApi.remove(accessToken, id);
@@ -199,6 +201,7 @@ export function TransactionManager() {
   const pageItems = transactions.slice(pageStart, pageStart + pageSize);
 
   return (
+    <>
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
         <div>
@@ -482,5 +485,7 @@ export function TransactionManager() {
         )}
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }

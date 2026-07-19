@@ -21,6 +21,7 @@ import {
   type CashBalance,
 } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const typeLabels: Record<Account["account_type"], string> = {
   cash: "Nakit",
@@ -48,6 +49,7 @@ function todayISO() {
 
 export function AccountManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -126,7 +128,7 @@ export function AccountManager() {
 
   async function onDelete(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu hesabı silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu hesabı silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await accountsApi.remove(accessToken, id);
@@ -186,6 +188,7 @@ export function AccountManager() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Hesaplar</CardTitle>
@@ -435,5 +438,7 @@ export function AccountManager() {
         )}
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }

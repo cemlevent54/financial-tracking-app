@@ -35,6 +35,7 @@ import {
 } from "@/lib/api/investments";
 import type { Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -63,6 +64,7 @@ const emptyInvForm: InvestmentInput = {
 
 export function InvestmentManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [types, setTypes] = useState<InvestmentType[]>([]);
   const [typesLoading, setTypesLoading] = useState(true);
@@ -248,7 +250,7 @@ export function InvestmentManager() {
 
   async function onDeleteInvestment(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu yatırımı silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu yatırımı silmek istediğine emin misin?"))) return;
     setDeletingInvId(id);
     try {
       await investmentsApi.remove(accessToken, id);
@@ -396,7 +398,7 @@ export function InvestmentManager() {
 
   async function onDeleteValue(inv: Investment, valueId: string) {
     if (!accessToken) return;
-    if (!confirm("Bu değer kaydını silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu değer kaydını silmek istediğine emin misin?"))) return;
     setDeletingValueId(valueId);
     try {
       await investmentsApi.removeValue(accessToken, inv.id, valueId);
@@ -988,6 +990,7 @@ export function InvestmentManager() {
           )}
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

@@ -28,6 +28,7 @@ import {
   type RecurringRuleInput,
 } from "@/lib/api/recurring-rules";
 import { categoriesApi, type Category } from "@/lib/api/categories";
+import { useConfirm } from "@/hooks/use-confirm";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 
@@ -64,6 +65,7 @@ const emptyForm: RecurringRuleInput = {
 
 export function RecurringRuleManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -193,7 +195,7 @@ export function RecurringRuleManager() {
 
   async function onDelete(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu tekrarlayan kuralı silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu tekrarlayan kuralı silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await recurringRulesApi.remove(accessToken, id);
@@ -214,6 +216,7 @@ export function RecurringRuleManager() {
   const editFormCategories = categories.filter((c) => c.type === editForm.type);
 
   return (
+    <>
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
         <div>
@@ -558,5 +561,7 @@ export function RecurringRuleManager() {
         </div>
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }
