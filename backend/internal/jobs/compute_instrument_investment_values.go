@@ -16,13 +16,17 @@ import (
 // transactions yet or no price is available — no guess is written.
 func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
 	rows, err := db.Query(ctx, `
-		SELECT i.id, i.symbol_code, LOWER(it.name)
+		SELECT i.id, i.symbol_code,
+		       CASE
+		           WHEN LOWER(it.name) LIKE '%hisse%' THEN 'hisse'
+		           WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon'
+		       END
 		FROM investments i
 		JOIN investment_types it ON it.id = i.investment_type_id
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market = 'TR'
-		  AND LOWER(it.name) IN ('hisse','fon')
+		  AND (LOWER(it.name) LIKE '%hisse%' OR LOWER(it.name) LIKE '%fon%')
 	`)
 	if err != nil {
 		return err

@@ -475,7 +475,7 @@ Not: e-posta/push gerçek gönderimi Faz 3 kapsamında (bkz. aşağıdaki Faz 3 
 
 [x] `cmd/worker/main.go`: `fetch_stock_prices` (`15 18 * * *`), `fetch_fund_prices` (`17 18 * * *`), `compute_instrument_investment_values` (`20 18 * * *`) cron kayıtları eklendi
 
-**Önemli varsayım**: Hisse/Fon ayrımı için ayrı bir alan yok — `investment_types` kullanıcı tanımlı serbest metin olduğundan, job'lar `investment_types.name`'in tam olarak (büyük/küçük harf duyarsız) `"Hisse"` veya `"Fon"` olmasını bekliyor. Kullanıcı bu türleri farklı isimlendirirse (`"Hisse Senedi"` gibi) otomatik fiyatlama eşleşmez — gerekirse eşleştirme LIKE/esnek hale getirilebilir.
+**Önemli varsayım**: Hisse/Fon ayrımı için ayrı bir alan yok — `investment_types` kullanıcı tanımlı serbest metin olduğundan, job'lar ve `ComputeValue` `investment_types.name`'in içinde (büyük/küçük harf duyarsız, substring) `"hisse"` veya `"fon"` geçip geçmediğine bakıyor (`LIKE '%hisse%'` / `'%fon%'`) — yani "Hisse Senedi", "BIST Hisse", "Yatırım Fonu" gibi adlar da tanınır. Adında ne "hisse" ne "fon" geçen bir tür (ör. sadece "BIST") eşleşmez.
 
 **Doğrulanmadı**: CollectAPI/Fonoloji response şemaları SPEC'te belgelenen alan adlarına göre yazıldı ama gerçek API anahtarlarıyla test edilmedi (bu oturumda internet/komut erişimi yoktu) — gerçek anahtarlarla ilk çalıştırmada response şeklinin uyup uymadığı doğrulanmalı.
 

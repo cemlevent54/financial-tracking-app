@@ -11,9 +11,9 @@ import (
 )
 
 // FetchFundPrices calls Fonoloji once per active investment whose
-// investment_type is named "Fon" (case-insensitive) with a symbol_code +
-// instrument_market='TR', upserting instrument_prices for each (SPEC §3.4,
-// Faz 2.5).
+// investment_type name contains "fon" (case-insensitive — matches "Fon",
+// "Yatırım Fonu" etc.) with a symbol_code + instrument_market='TR',
+// upserting instrument_prices for each (SPEC §3.4, Faz 2.5).
 func FetchFundPrices(ctx context.Context, db *pgxpool.Pool) error {
 	rows, err := db.Query(ctx, `
 		SELECT DISTINCT i.symbol_code
@@ -22,7 +22,7 @@ func FetchFundPrices(ctx context.Context, db *pgxpool.Pool) error {
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market = 'TR'
-		  AND LOWER(it.name) = 'fon'
+		  AND LOWER(it.name) LIKE '%fon%'
 	`)
 	if err != nil {
 		return err
