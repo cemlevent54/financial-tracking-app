@@ -533,110 +533,6 @@ export function InvestmentManager() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Yatırım Türleri</CardTitle>
-          <CardDescription>
-            BES, Fon, Hisse, Döviz, Kıymetli Maden gibi türler ve renkleri.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <form
-            onSubmit={onCreateType}
-            className="grid gap-3 sm:grid-cols-[1fr_72px_auto] sm:items-end"
-          >
-            <div className="space-y-2">
-              <Label htmlFor="new-type-name">İsim</Label>
-              <Input
-                id="new-type-name"
-                placeholder="ör. BES"
-                value={typeForm.name}
-                onChange={(e) => setTypeForm((f) => ({ ...f, name: e.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-type-color">Renk</Label>
-              <input
-                id="new-type-color"
-                type="color"
-                className="h-10 w-full cursor-pointer rounded-md border border-input bg-background p-1"
-                value={typeForm.color_hex}
-                onChange={(e) => setTypeForm((f) => ({ ...f, color_hex: e.target.value }))}
-              />
-            </div>
-            <Button type="submit" disabled={creatingType}>
-              {creatingType ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              Ekle
-            </Button>
-          </form>
-
-          {typesLoading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
-          ) : types.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Henüz tür eklenmedi.</p>
-          ) : (
-            <ul className="divide-y">
-              {types.map((t) => (
-                <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
-                  {editingTypeId === t.id ? (
-                    <>
-                      <input
-                        type="color"
-                        className="h-8 w-8 cursor-pointer rounded-full border border-input"
-                        value={editTypeForm.color_hex}
-                        onChange={(e) =>
-                          setEditTypeForm((f) => ({ ...f, color_hex: e.target.value }))
-                        }
-                      />
-                      <Input
-                        className="w-40"
-                        value={editTypeForm.name}
-                        onChange={(e) => setEditTypeForm((f) => ({ ...f, name: e.target.value }))}
-                      />
-                      <div className="ml-auto flex gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => onSaveEditType(t.id)}
-                          disabled={savingTypeId === t.id}
-                        >
-                          {savingTypeId === t.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Check className="h-4 w-4" />
-                          )}
-                        </Button>
-                        <Button size="icon" variant="ghost" onClick={cancelEditType}>
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <span
-                        className="h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: t.color_hex }}
-                      />
-                      <span className="font-medium">{t.name}</span>
-                      <div className="ml-auto">
-                        <Button size="icon" variant="ghost" onClick={() => startEditType(t)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle>Yatırımlar</CardTitle>
           <CardDescription>Varlıklarını ve güncel değerlerini yönet.</CardDescription>
         </CardHeader>
@@ -1145,6 +1041,110 @@ export function InvestmentManager() {
                   </li>
                 );
               })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Yatırım Türleri</CardTitle>
+          <CardDescription>
+            BES, Fon, Hisse, Döviz, Kıymetli Maden gibi türler ve renkleri.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <form
+            onSubmit={onCreateType}
+            className="grid gap-3 sm:grid-cols-[1fr_72px_auto] sm:items-end"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="new-type-name">İsim</Label>
+              <Input
+                id="new-type-name"
+                placeholder="ör. BES"
+                value={typeForm.name}
+                onChange={(e) => setTypeForm((f) => ({ ...f, name: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-type-color">Renk</Label>
+              <input
+                id="new-type-color"
+                type="color"
+                className="h-10 w-full cursor-pointer rounded-md border border-input bg-background p-1"
+                value={typeForm.color_hex}
+                onChange={(e) => setTypeForm((f) => ({ ...f, color_hex: e.target.value }))}
+              />
+            </div>
+            <Button type="submit" disabled={creatingType}>
+              {creatingType ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
+              Ekle
+            </Button>
+          </form>
+
+          {typesLoading ? (
+            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          ) : types.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Henüz tür eklenmedi.</p>
+          ) : (
+            <ul className="divide-y">
+              {types.map((t) => (
+                <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
+                  {editingTypeId === t.id ? (
+                    <>
+                      <input
+                        type="color"
+                        className="h-8 w-8 cursor-pointer rounded-full border border-input"
+                        value={editTypeForm.color_hex}
+                        onChange={(e) =>
+                          setEditTypeForm((f) => ({ ...f, color_hex: e.target.value }))
+                        }
+                      />
+                      <Input
+                        className="w-40"
+                        value={editTypeForm.name}
+                        onChange={(e) => setEditTypeForm((f) => ({ ...f, name: e.target.value }))}
+                      />
+                      <div className="ml-auto flex gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => onSaveEditType(t.id)}
+                          disabled={savingTypeId === t.id}
+                        >
+                          {savingTypeId === t.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Check className="h-4 w-4" />
+                          )}
+                        </Button>
+                        <Button size="icon" variant="ghost" onClick={cancelEditType}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: t.color_hex }}
+                      />
+                      <span className="font-medium">{t.name}</span>
+                      <div className="ml-auto">
+                        <Button size="icon" variant="ghost" onClick={() => startEditType(t)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
         </CardContent>
