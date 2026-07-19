@@ -331,7 +331,10 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	if err != nil {
 		return nil, err
 	}
-	if instrumentType != "hisse" && instrumentType != "fon" {
+	switch instrumentType {
+	case "hisse", "fon", "doviz", "altin":
+		// desteklenen tipler
+	default:
 		return nil, ErrNotInstrumentBacked
 	}
 
