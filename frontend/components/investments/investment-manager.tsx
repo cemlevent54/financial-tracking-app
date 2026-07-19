@@ -132,13 +132,19 @@ export function InvestmentManager() {
   // Kur yoksa USD yatırımlar toplama dahil edilmez (yanlış sayı göstermemek için).
   const totalValueTRY = investmentsList.reduce((sum, inv) => {
     if (inv.latest_value == null) return sum;
-    if (inv.currency === "USD") {
+    // symbol_code'lu (otomatik fiyatlanan) yatırımların değeri fiyat
+    // kaynağından (CollectAPI/Fonoloji) zaten TRY olarak hesaplanıp
+    // kaydediliyor — inv.currency sadece kullanıcının o yatırımı hangi
+    // birimde tuttuğunu gösterir (ör. Döviz için "USD"), tekrar kur
+    // çarpmaya gerek yok.
+    if (inv.currency === "USD" && !inv.symbol_code) {
       return usdRate ? sum + inv.latest_value * usdRate : sum;
     }
     return sum + inv.latest_value;
   }, 0);
   const missingUsdRateForTotal =
-    usdRate == null && investmentsList.some((inv) => inv.currency === "USD" && inv.latest_value != null);
+    usdRate == null &&
+    investmentsList.some((inv) => inv.currency === "USD" && !inv.symbol_code && inv.latest_value != null);
 
   async function loadTypes() {
     if (!accessToken) return;
@@ -706,6 +712,11 @@ export function InvestmentManager() {
                 // liste endpoint'inin döndürdüğü latest_value'yu kullan —
                 // panel hiç açılmasa bile satırda güncel değer görünsün.
                 const latestValue = values?.[0]?.value ?? inv.latest_value ?? null;
+                // symbol_code'lu yatırımların (otomatik fiyatlanan Hisse/Fon/
+                // Döviz/Altın) değeri her zaman TRY olarak hesaplanır — bu
+                // yatırımın kendi para birimi (ör. Döviz için USD) sadece adet
+                // takibi içindir, hesaplanan değer için geçerli değildir.
+                const valueCurrency: Account["currency"] = inv.symbol_code ? "TRY" : inv.currency;
                 const expanded = expandedId === inv.id;
 
                 return (
@@ -805,7 +816,7 @@ export function InvestmentManager() {
                               className="text-sm font-medium tabular-nums"
                               style={{ color: type?.color_hex ?? undefined }}
                             >
-                              {formatMoney(latestValue, inv.currency)}
+                              {formatMoney(latestValue, valueCurrency)}
                             </span>
                           )}
                           <div className="ml-auto flex gap-1">
@@ -1034,7 +1045,7 @@ export function InvestmentManager() {
                               ) : (
                                 <li key={v.id} className="flex items-center gap-3 py-2">
                                   <span className="tabular-nums font-medium">
-                                    {formatMoney(v.value, inv.currency)}
+                                    {formatMoney(v.value, valueCurrency)}
                                   </span>
                                   <span className="text-muted-foreground">
                                     {new Date(v.value_date).toLocaleDateString("tr-TR")}
