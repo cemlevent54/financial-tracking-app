@@ -52,6 +52,15 @@ function formatMoney(value: number, currency: Account["currency"]) {
   }).format(value);
 }
 
+// Backend'deki substring classification'ıyla aynı mantık (LIKE '%hisse%' /
+// '%fon%') — sadece Hisse/Fon tipleri için piyasa (BIST/ABD) rozeti göster,
+// Döviz/Altın'da instrument_market'in bir anlamı yok.
+function isHisseOrFonType(typeName: string | undefined) {
+  if (!typeName) return false;
+  const lower = typeName.toLowerCase();
+  return lower.includes("hisse") || lower.includes("fon");
+}
+
 const emptyTypeForm: InvestmentTypeInput = { name: "", color_hex: "#3B82F6" };
 
 const emptyInvForm: InvestmentInput = {
@@ -683,9 +692,7 @@ export function InvestmentManager() {
                   }
                 >
                   <option value="TR">TR (BIST/TEFAS)</option>
-                  <option value="US" disabled>
-                    US (yakında)
-                  </option>
+                  <option value="US">ABD (NYSE/NASDAQ)</option>
                 </select>
               </div>
             )}
@@ -760,6 +767,21 @@ export function InvestmentManager() {
                               setEditInvForm((f) => ({ ...f, symbol_code: e.target.value }))
                             }
                           />
+                          {editInvForm.symbol_code && editInvForm.symbol_code.trim() !== "" && (
+                            <select
+                              className="h-10 rounded-md border border-input bg-background px-2 text-sm"
+                              value={editInvForm.instrument_market ?? "TR"}
+                              onChange={(e) =>
+                                setEditInvForm((f) => ({
+                                  ...f,
+                                  instrument_market: e.target.value as InstrumentMarket,
+                                }))
+                              }
+                            >
+                              <option value="TR">TR (BIST/TEFAS)</option>
+                              <option value="US">ABD (NYSE/NASDAQ)</option>
+                            </select>
+                          )}
                           <select
                             className="h-10 rounded-md border border-input bg-background px-2 text-sm"
                             value={editInvForm.currency}
@@ -809,6 +831,11 @@ export function InvestmentManager() {
                           {inv.symbol_code && (
                             <span className="rounded-full border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                               {inv.symbol_code}
+                            </span>
+                          )}
+                          {isHisseOrFonType(type?.name) && inv.instrument_market && (
+                            <span className="rounded-full border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              {inv.instrument_market === "US" ? "ABD" : "BIST"}
                             </span>
                           )}
                           {latestValue != null && (
