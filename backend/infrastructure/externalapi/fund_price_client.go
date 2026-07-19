@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const fonolojiBaseURL = "https://api.fonoloji.com/v1/funds/"
+const fonolojiBaseURL = "https://fonoloji.com/v1/funds/"
 
 type FundPrice struct {
 	Code         string
