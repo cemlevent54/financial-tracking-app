@@ -101,8 +101,22 @@ func (r *investmentRepository) Create(ctx context.Context, inv *models.Investmen
 }
 
 func (r *investmentRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]models.Investment, error) {
-	q := `SELECT id, user_id, investment_type_id, name, custody_name, currency, symbol_code, instrument_market, is_active, note, created_at
-	      FROM investments WHERE user_id = $1 AND is_active = TRUE ORDER BY name ASC`
+	// latest.value: this investment's most recent investment_values row
+	// (by entered_at) — a portfolio-total convenience so the frontend
+	// doesn't have to fetch each investment's full value history just to
+	// sum "what is everything worth right now".
+	q := `SELECT i.id, i.user_id, i.investment_type_id, i.name, i.custody_name, i.currency,
+	             i.symbol_code, i.instrument_market, i.is_active, i.note, i.created_at, latest.value
+	      FROM investments i
+	      LEFT JOIN LATERAL (
+	          SELECT iv.value
+	          FROM investment_values iv
+	          WHERE iv.investment_id = i.id
+	          ORDER BY iv.entered_at DESC
+	          LIMIT 1
+	      ) latest ON TRUE
+	      WHERE i.user_id = $1 AND i.is_active = TRUE
+	      ORDER BY i.name ASC`
 	rows, err := r.db.Query(ctx, q, userID)
 	if err != nil {
 		return nil, err
@@ -113,7 +127,8 @@ func (r *investmentRepository) ListByUser(ctx context.Context, userID uuid.UUID)
 	for rows.Next() {
 		var inv models.Investment
 		if err := rows.Scan(&inv.ID, &inv.UserID, &inv.InvestmentTypeID, &inv.Name, &inv.CustodyName,
-			&inv.Currency, &inv.SymbolCode, &inv.InstrumentMarket, &inv.IsActive, &inv.Note, &inv.CreatedAt); err != nil {
+			&inv.Currency, &inv.SymbolCode, &inv.InstrumentMarket, &inv.IsActive, &inv.Note, &inv.CreatedAt,
+			&inv.LatestValue); err != nil {
 			return nil, err
 		}
 		list = append(list, inv)

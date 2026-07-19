@@ -26,6 +26,12 @@ type Investment struct {
 	IsActive         bool      `json:"is_active"`
 	Note             *string   `json:"note"`
 	CreatedAt        time.Time `json:"created_at"`
+
+	// LatestValue is the most recently entered investment_values.value for
+	// this investment (nil if none entered yet). Only populated by
+	// ListByUser — a portfolio-total convenience so callers don't have to
+	// fetch each investment's value history separately.
+	LatestValue *float64 `json:"latest_value"`
 }
 
 type InvestmentValue struct {

@@ -35,6 +35,7 @@ import {
   type InstrumentMarket,
 } from "@/lib/api/investments";
 import type { Account } from "@/lib/api/accounts";
+import { exchangeRatesApi } from "@/lib/api/exchange-rates";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 
@@ -106,12 +107,38 @@ export function InvestmentManager() {
   const [addingUnitTx, setAddingUnitTx] = useState(false);
   const [computingValueId, setComputingValueId] = useState<string | null>(null);
 
+  const [usdRate, setUsdRate] = useState<number | null>(null);
+
   useEffect(() => {
     if (!accessToken) return;
     loadTypes();
     loadInvestments();
+    loadUsdRate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
+
+  async function loadUsdRate() {
+    if (!accessToken) return;
+    try {
+      const res = await exchangeRatesApi.latest(accessToken);
+      setUsdRate(res?.data?.rate ?? null);
+    } catch {
+      setUsdRate(null);
+    }
+  }
+
+  // Her yatırımın en son girilen değeri (latest_value) üzerinden toplam
+  // portföy değeri — USD yatırımlar güncel USDTRY kuruyla TRY'ye çevrilir.
+  // Kur yoksa USD yatırımlar toplama dahil edilmez (yanlış sayı göstermemek için).
+  const totalValueTRY = investmentsList.reduce((sum, inv) => {
+    if (inv.latest_value == null) return sum;
+    if (inv.currency === "USD") {
+      return usdRate ? sum + inv.latest_value * usdRate : sum;
+    }
+    return sum + inv.latest_value;
+  }, 0);
+  const missingUsdRateForTotal =
+    usdRate == null && investmentsList.some((inv) => inv.currency === "USD" && inv.latest_value != null);
 
   async function loadTypes() {
     if (!accessToken) return;
@@ -433,6 +460,31 @@ export function InvestmentManager() {
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Toplam Portföy Değeri</CardTitle>
+          <CardDescription>
+            Her yatırımın en son girilen değerinin toplamı (TRY).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {invLoading ? (
+            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          ) : (
+            <div className="space-y-1">
+              <p className="font-display text-3xl font-semibold tabular-nums">
+                {formatMoney(totalValueTRY, "TRY")}
+              </p>
+              {missingUsdRateForTotal && (
+                <p className="text-xs text-muted-foreground">
+                  USDTRY kuru girilmediği için USD yatırımlar toplama dahil edilmedi.
+                </p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Yatırım Türleri</CardTitle>

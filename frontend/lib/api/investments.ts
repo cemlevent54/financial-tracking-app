@@ -28,6 +28,8 @@ export interface Investment {
   is_active: boolean;
   note: string | null;
   created_at: string;
+  // En son girilen değer (yoksa null) — liste endpoint'i dolduruyor.
+  latest_value: number | null;
 }
 
 export interface InvestmentInput {
