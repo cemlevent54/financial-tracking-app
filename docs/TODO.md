@@ -499,6 +499,23 @@ Not: e-posta/push gerçek gönderimi Faz 3 kapsamında (bkz. aşağıdaki Faz 3 
 
 [x] `symbol_code` boş bırakılan yatırımların davranışı değişmedi — panel açılınca eskisi gibi manuel TL değer formu gösteriliyor
 
+### 21.5. Faz 2.5 genişletme — Döviz ve Altın (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+[x] "Şimdi Hesapla" artık `instrument_prices` cache'ine değil, her zaman canlı isteğe dayanıyor (worker cron'u beklemeye gerek yok):
+- Hisse: CollectAPI `/economy/hisseSenedi` (tek çağrı, tüm liste, kod eşleşmesi)
+- Fon: Fonoloji `/v1/funds/{code}` (kod başına istek; yanıt `fund.{current_price,current_date}` altında iç içe)
+- Döviz: CollectAPI `/economy/exchange?base={kod}&to=TRY&int=1` (`infrastructure/externalapi/exchange_client.go`) — `symbol_code` para birimi kodu (ör. `EUR`, `USD`)
+- Altın: CollectAPI `/economy/goldPrice` (tek çağrı, tüm tipler; `infrastructure/externalapi/gold_client.go`) — `symbol_code` gold tipinin adı (ör. `Gram Altın`, `Çeyrek Altın`), isim bazlı (case-insensitive) eşleşme, `buy` fiyatı kullanılıyor
+- Canlı çekilen fiyat aynı zamanda `instrument_prices`'a da upsert ediliyor (cache/`/instrument-prices` endpoint'i güncel kalsın diye)
+
+[x] Migration 000026 — `instrument_prices.instrument_type` CHECK'i `'doviz'` ve `'altin'` değerlerini de kapsayacak şekilde genişletildi
+
+[x] Tür eşleştirmesi (`investments.GetInstrumentType`, `compute_instrument_investment_values.go`) `%döviz%`/`%doviz%` ve `%altın%`/`%altin%` substring'lerini de tanıyor (Türkçe karakter varyantları dahil)
+
+[x] `cmd/worker/main.go`: `fetch_exchange_prices` (18:16) ve `fetch_gold_prices` (18:18) cron'ları eklendi — günlük otomatik hesaplama (18:20) öncesi
+
+Not: Bu 4 tip için de aynı "tür adı içinde geçmeli" kısıtı geçerli (bkz. §19'daki Önemli Varsayım notu) — döviz için tür adında "döviz"/"doviz", altın için "altın"/"altin" geçmeli.
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

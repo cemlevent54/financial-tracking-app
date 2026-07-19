@@ -247,16 +247,19 @@ func (r *investmentRepository) SumQuantity(ctx context.Context, investmentID uui
 	return total, err
 }
 
-// GetInstrumentType classifies the investment's type name as 'hisse' or
-// 'fon' by substring match (case-insensitive) — so "Hisse Senedi", "BIST
-// Hisse", "Yatırım Fonu" etc. are all recognized, not just an exact "Hisse"/
-// "Fon" name. Falls back to the raw lowercased name (which the caller then
-// rejects) if neither substring matches.
+// GetInstrumentType classifies the investment's type name as 'hisse', 'fon',
+// 'doviz' or 'altin' by substring match (case-insensitive, Turkish
+// diacritics optional) — so "Hisse Senedi", "BIST Hisse", "Yatırım Fonu",
+// "Döviz"/"Doviz", "Altın"/"Altin" etc. are all recognized, not just an
+// exact name. Falls back to the raw lowercased name (which the caller then
+// rejects) if nothing matches.
 func (r *investmentRepository) GetInstrumentType(ctx context.Context, investmentID uuid.UUID) (string, error) {
 	var name string
 	q := `SELECT CASE
 	          WHEN LOWER(it.name) LIKE '%hisse%' THEN 'hisse'
 	          WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon'
+	          WHEN LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%' THEN 'doviz'
+	          WHEN LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%' THEN 'altin'
 	          ELSE LOWER(it.name)
 	      END
 	      FROM investments i

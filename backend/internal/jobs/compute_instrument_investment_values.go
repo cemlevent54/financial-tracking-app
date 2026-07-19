@@ -20,13 +20,19 @@ func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, as
 		       CASE
 		           WHEN LOWER(it.name) LIKE '%hisse%' THEN 'hisse'
 		           WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon'
+		           WHEN LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%' THEN 'doviz'
+		           WHEN LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%' THEN 'altin'
 		       END
 		FROM investments i
 		JOIN investment_types it ON it.id = i.investment_type_id
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market = 'TR'
-		  AND (LOWER(it.name) LIKE '%hisse%' OR LOWER(it.name) LIKE '%fon%')
+		  AND (
+		      LOWER(it.name) LIKE '%hisse%' OR LOWER(it.name) LIKE '%fon%'
+		      OR LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%'
+		      OR LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%'
+		  )
 	`)
 	if err != nil {
 		return err

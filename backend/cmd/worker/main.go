@@ -83,6 +83,17 @@ func main() {
 		log.Fatalf("cron: fetch_stock_prices kaydı başarısız: %v", err)
 	}
 
+	// Her gün 18:16 — CollectAPI'den döviz kurlarını kod başına çeker (Faz 2.5).
+	if _, err := c.AddFunc("16 18 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer jobCancel()
+		if err := jobs.FetchExchangePrices(jobCtx, pool); err != nil {
+			log.Printf("fetch_exchange_prices failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_exchange_prices kaydı başarısız: %v", err)
+	}
+
 	// Her gün 18:17 — Fonoloji'den TEFAS fon fiyatlarını kod başına çeker (Faz 2.5).
 	if _, err := c.AddFunc("17 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -94,7 +105,18 @@ func main() {
 		log.Fatalf("cron: fetch_fund_prices kaydı başarısız: %v", err)
 	}
 
-	// Her gün 18:20 — iki fetch job'ından hemen sonra, adet × güncel fiyat ile
+	// Her gün 18:18 — CollectAPI'den altın fiyatlarını tek çağrıda çeker (Faz 2.5).
+	if _, err := c.AddFunc("18 18 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer jobCancel()
+		if err := jobs.FetchGoldPrices(jobCtx, pool); err != nil {
+			log.Printf("fetch_gold_prices failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_gold_prices kaydı başarısız: %v", err)
+	}
+
+	// Her gün 18:20 — dört fetch job'ından hemen sonra, adet × güncel fiyat ile
 	// investment_values'a source='auto' satır ekler (Faz 2.5).
 	if _, err := c.AddFunc("20 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)

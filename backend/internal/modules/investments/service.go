@@ -24,7 +24,7 @@ var (
 	ErrInvalidInstrumentMarket    = errors.New("instrument_market must be 'TR' or 'US'")
 	ErrSymbolCodeRequired         = errors.New("this investment has no symbol_code; unit transactions are only for stock/fund investments")
 	ErrInvalidQuantityDelta       = errors.New("quantity_delta must not be zero")
-	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse' or 'Fon' for automatic pricing")
+	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing")
 	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
 	ErrPriceNotAvailable          = errors.New("symbol_code was not found in the live CollectAPI price list")
 )
@@ -368,12 +368,15 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	return s.repo.UpsertAutoValue(ctx, investmentID, quantity*price, today)
 }
 
-// fetchLivePrice calls CollectAPI (hisse) or Fonoloji (fon) directly and
-// returns the price plus the date it's quoted for.
+// fetchLivePrice calls the right CollectAPI/Fonoloji endpoint for the given
+// instrument type and returns the price plus the date it's quoted for:
+// hisse (CollectAPI /hisseSenedi), fon (Fonoloji /v1/funds/{code}), doviz
+// (CollectAPI /economy/exchange), altin (CollectAPI /economy/goldPrice).
 func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, symbolCode string) (float64, time.Time, error) {
 	today := time.Now().Truncate(24 * time.Hour)
 
-	if instrumentType == "hisse" {
+	switch instrumentType {
+	case "hisse":
 		stocks, err := externalapi.FetchBISTStocks(ctx)
 		if err != nil {
 			return 0, time.Time{}, err
@@ -384,18 +387,39 @@ func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, 
 			}
 		}
 		return 0, time.Time{}, ErrPriceNotAvailable
-	}
 
-	fund, err := externalapi.FetchFundPrice(ctx, symbolCode)
-	if err != nil {
-		return 0, time.Time{}, err
-	}
-
-	priceDate := today
-	if fund.CurrentDate != "" {
-		if parsed, err := time.Parse("2006-01-02", fund.CurrentDate); err == nil {
-			priceDate = parsed
+	case "fon":
+		fund, err := externalapi.FetchFundPrice(ctx, symbolCode)
+		if err != nil {
+			return 0, time.Time{}, err
 		}
+		priceDate := today
+		if fund.CurrentDate != "" {
+			if parsed, err := time.Parse("2006-01-02", fund.CurrentDate); err == nil {
+				priceDate = parsed
+			}
+		}
+		return fund.CurrentPrice, priceDate, nil
+
+	case "doviz":
+		rate, err := externalapi.FetchExchangeRate(ctx, symbolCode)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		return rate.Price, today, nil
+
+	case "altin":
+		prices, err := externalapi.FetchGoldPrices(ctx)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		price, ok := externalapi.FindGoldPrice(prices, symbolCode)
+		if !ok {
+			return 0, time.Time{}, ErrPriceNotAvailable
+		}
+		return price, today, nil
+
+	default:
+		return 0, time.Time{}, ErrNotInstrumentBacked
 	}
-	return fund.CurrentPrice, priceDate, nil
 }
