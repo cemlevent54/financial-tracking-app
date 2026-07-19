@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 const config: Config = {
   darkMode: ["class"],
@@ -55,6 +56,7 @@ const config: Config = {
         finance: {
           income: "hsl(var(--income))",
           expense: "hsl(var(--expense))",
+          transfer: "hsl(var(--transfer))",
           subscription: "hsl(var(--subscription))",
           debt: "hsl(var(--debt))",
           bes: "hsl(var(--invest-bes))",
@@ -90,7 +92,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 };
 
 export default config;

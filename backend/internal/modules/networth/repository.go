@@ -47,10 +47,21 @@ func (r *netWorthRepository) SumCashTRY(ctx context.Context, userID uuid.UUID, u
 }
 
 func (r *netWorthRepository) SumInvestmentTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error) {
+	// symbol_code'lu (otomatik fiyatlanan Hisse/Fon/Döviz/Altın) yatırımların
+	// değeri CollectAPI/Fonoloji'den zaten TRY olarak hesaplanıp kaydediliyor
+	// — i.currency sadece kullanıcının o yatırımı hangi birimde tuttuğunu
+	// gösterir (ör. Döviz için "USD"), tekrar kur çarpmaya gerek yok (bkz.
+	// investment-manager.tsx'teki aynı mantık).
 	q := `
-		SELECT COALESCE(SUM(CASE WHEN latest.currency = 'TRY' THEN latest.value ELSE latest.value * $2 END), 0)
+		SELECT COALESCE(SUM(
+			CASE
+				WHEN latest.symbol_code IS NOT NULL THEN latest.value
+				WHEN latest.currency = 'TRY' THEN latest.value
+				ELSE latest.value * $2
+			END
+		), 0)
 		FROM (
-			SELECT DISTINCT ON (iv.investment_id) iv.value, i.currency
+			SELECT DISTINCT ON (iv.investment_id) iv.value, i.currency, i.symbol_code
 			FROM investment_values iv
 			JOIN investments i ON i.id = iv.investment_id
 			WHERE i.user_id = $1 AND i.is_active = TRUE

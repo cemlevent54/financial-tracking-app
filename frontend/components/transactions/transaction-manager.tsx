@@ -38,6 +38,7 @@ import {
 import { categoriesApi, type Category } from "@/lib/api/categories";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -67,6 +68,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 export function TransactionManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -174,7 +176,7 @@ export function TransactionManager() {
 
   async function onDelete(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu işlemi silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu işlemi silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await transactionsApi.remove(accessToken, id);
@@ -199,6 +201,7 @@ export function TransactionManager() {
   const pageItems = transactions.slice(pageStart, pageStart + pageSize);
 
   return (
+    <>
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
         <div>
@@ -239,6 +242,7 @@ export function TransactionManager() {
                   >
                     <option value="expense">Gider</option>
                     <option value="income">Gelir</option>
+                    <option value="transfer">Transfer</option>
                   </select>
                 </div>
                 <div className="space-y-2">
@@ -348,6 +352,7 @@ export function TransactionManager() {
             <option value="">Tüm tipler</option>
             <option value="income">Gelir</option>
             <option value="expense">Gider</option>
+            <option value="transfer">Transfer</option>
           </select>
           <select
             className="h-10 rounded-md border border-input bg-background px-2 text-sm"
@@ -387,12 +392,16 @@ export function TransactionManager() {
                   ? "text-finance-subscription"
                   : t.type === "income"
                     ? "text-finance-income"
-                    : "text-finance-expense";
+                    : t.type === "transfer"
+                      ? "text-finance-transfer"
+                      : "text-finance-expense";
                 const dotClass = t.is_recurring
                   ? "bg-finance-subscription"
                   : t.type === "income"
                     ? "bg-finance-income"
-                    : "bg-finance-expense";
+                    : t.type === "transfer"
+                      ? "bg-finance-transfer"
+                      : "bg-finance-expense";
                 return (
                   <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`} />
@@ -482,5 +491,7 @@ export function TransactionManager() {
         )}
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }

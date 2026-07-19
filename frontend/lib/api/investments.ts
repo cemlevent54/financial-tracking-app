@@ -14,6 +14,8 @@ export interface InvestmentTypeInput {
   color_hex: string;
 }
 
+export type InstrumentMarket = "TR" | "US";
+
 export interface Investment {
   id: string;
   user_id: string;
@@ -21,9 +23,13 @@ export interface Investment {
   name: string;
   custody_name: string | null;
   currency: Account["currency"];
+  symbol_code: string | null;
+  instrument_market: InstrumentMarket | null;
   is_active: boolean;
   note: string | null;
   created_at: string;
+  // En son girilen değer (yoksa null) — liste endpoint'i dolduruyor.
+  latest_value: number | null;
 }
 
 export interface InvestmentInput {
@@ -31,6 +37,8 @@ export interface InvestmentInput {
   name: string;
   custody_name?: string | null;
   currency: Account["currency"];
+  symbol_code?: string | null;
+  instrument_market?: InstrumentMarket | null;
   note?: string | null;
 }
 
@@ -40,12 +48,29 @@ export interface InvestmentValue {
   value: number;
   value_date: string;
   entered_at: string;
+  source: "manual" | "auto";
   note: string | null;
 }
 
 export interface InvestmentValueInput {
   value: number;
   value_date?: string;
+  note?: string | null;
+}
+
+// Faz 2.5 — Hisse/Fon adet hareketleri.
+export interface InvestmentUnitTransaction {
+  id: string;
+  investment_id: string;
+  quantity_delta: number;
+  transaction_date: string;
+  entered_at: string;
+  note: string | null;
+}
+
+export interface InvestmentUnitTransactionInput {
+  quantity_delta: number;
+  transaction_date?: string;
   note?: string | null;
 }
 
@@ -133,6 +158,31 @@ export const investmentsApi = {
   removeValue: async (token: string, investmentId: string, valueId: string) => {
     return fetchClient(`/investments/${investmentId}/values/${valueId}`, {
       method: "DELETE",
+      headers: authHeaders(token),
+    });
+  },
+
+  listUnitTransactions: async (token: string, investmentId: string) => {
+    return fetchClient(`/investments/${investmentId}/unit-transactions`, {
+      headers: authHeaders(token),
+    });
+  },
+
+  addUnitTransaction: async (
+    token: string,
+    investmentId: string,
+    data: InvestmentUnitTransactionInput,
+  ) => {
+    return fetchClient(`/investments/${investmentId}/unit-transactions`, {
+      method: "POST",
+      body: JSON.stringify(data),
+      headers: authHeaders(token),
+    });
+  },
+
+  computeValue: async (token: string, investmentId: string) => {
+    return fetchClient(`/investments/${investmentId}/compute-value`, {
+      method: "POST",
       headers: authHeaders(token),
     });
   },

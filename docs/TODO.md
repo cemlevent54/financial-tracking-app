@@ -426,6 +426,121 @@ Not: e-posta/push gerçek gönderimi Faz 3 kapsamında (bkz. aşağıdaki Faz 3 
 
 ---
 
+## Faz 2.5 — Hisse Senedi ve Yatırım Fonu Otomatik Fiyatlama (SPEC §Faz 2.5)
+
+> **Kapsam notu**: Bu faz **hisse senedi (BIST) ve yatırım fonu (TEFAS)** yatırımlarını kapsar — TR hisse için CollectAPI, TR fon için Fonoloji REST API üzerinden. İkisi de aynı adet-bazlı ledger (`investment_unit_transactions`) ve aynı birleşik fiyat önbelleği (`instrument_prices`) üzerinden çalışır. `instrument_market` alanı ile TR/US ayrımı şemaya eklendi, ancak **ABD hissesi fiyat kaynağı bu fazda bağlanmıyor** — sadece şema hazırlığı yapılıyor, ileride ayrı bir faz olarak ele alınacak.
+
+### 18. Veritabanı Şeması
+
+[x] `investments` tablosuna `symbol_code TEXT NULL` alanının eklenmesi (SPEC §2.12) — Hisse **veya** Fon tipi yatırımlarda doldurulur (ör. Hisse: `ATATP`, `ESCOM`; Fon: `PHE`, `TP2`)
+- Migration: 000021
+
+[x] `investments` tablosuna `instrument_market TEXT NULL CHECK (instrument_market IN ('TR','US'))` alanının eklenmesi (SPEC §2.12) — `symbol_code` dolu olduğunda hangi piyasaya ait olduğunu belirtir
+- Migration: 000022
+- Bu fazda sadece `TR` üretiliyor; `US` şemaya hazırlık amaçlı ekleniyor, fiyat kaynağı bağlanmıyor
+- Servis katmanında validasyon: `symbol_code` doluysa `instrument_market` zorunlu (TR/US), boşsa `instrument_market` de boş olmalı
+
+[x] `investment_values` tablosuna `source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','auto'))` alanının eklenmesi (SPEC §2.13)
+- Migration: 000023
+
+[x] Yeni `investment_unit_transactions` tablosunun eklenmesi (SPEC §2.21):
+- Alanlar: id, investment_id, quantity_delta (NUMERIC, +/- olabilir), transaction_date, entered_at, note — (SPEC §2.21 tablosunda `created_at` yok, sadece `entered_at`; migration buna göre yazıldı)
+- Append-only ledger — güncel adet, bu tablodaki delta'ların toplamı olarak hesaplanır; Hisse ve Fon tipi yatırımlar için ortak/tek tablo
+- Migration: 000024
+
+[x] Yeni `instrument_prices` tablosunun eklenmesi (SPEC §2.22) — hisse+fon ortak birleşik fiyat önbelleği:
+- Alanlar: id, instrument_code, instrument_type (CHECK hisse/fon), market (CHECK TR/US, default TR), price (NUMERIC), currency (CHECK TRY/USD, default TRY), price_date, source (CHECK collectapi/fonoloji/manual), fetched_at
+- Global/kullanıcıdan bağımsız tablo — `(instrument_code, instrument_type, price_date)` üzerinde unique constraint
+- Migration: 000025
+
+### 19. CollectAPI + Fonoloji Entegrasyonu ve Cron İşleri
+
+[x] `infrastructure/externalapi/stock_price_client.go` yazıldı:
+- CollectAPI `/hisseSenedi` endpoint'ini `Authorization: apikey {COLLECTAPI_KEY}` header'ı ile tek seferde çağırır, tüm BIST hisselerini döner (`code`, `lastprice`, `text` alanları parse ediliyor)
+- Ortam değişkeni: `COLLECTAPI_KEY` `.env.example`'a eklendi
+
+[x] `infrastructure/externalapi/fund_price_client.go` yazıldı:
+- Fonoloji `GET /v1/funds/{code}`'u `X-API-Key: {FONOLOJI_API_KEY}` header'ı ile kod başına çağırır; `current_price`/`current_date` okunur
+- 429/503'te `Retry-After` header'ına göre bir kez bekleyip tekrar dener
+- Ortam değişkeni: `FONOLOJI_API_KEY` `.env.example`'a eklendi
+
+[x] `internal/jobs/fetch_stock_prices.go` yazıldı:
+- `investment_types.name = 'hisse'` (case-insensitive) olan, aktif, `symbol_code` + `instrument_market='TR'` dolu yatırımların kodlarını toplar, CollectAPI'nin tek seferlik tam listesinden eşleşenleri filtreleyip `instrument_prices`'a upsert eder
+
+[x] `internal/jobs/fetch_fund_prices.go` yazıldı:
+- Aynı mantık `investment_types.name = 'fon'` için — her kod için Fonoloji'ye ayrı istek atar, upsert eder
+
+[x] `internal/jobs/compute_instrument_investment_values.go` yazıldı:
+- `symbol_code` dolu her yatırım için güncel adet (`investment_unit_transactions` toplamı) × o günkü `instrument_prices` fiyatı, `investment_values`'a `source='auto'` satırı olarak ekleniyor; adet 0 veya fiyat yoksa atlanır (tahmin yazılmıyor)
+
+[x] `cmd/worker/main.go`: `fetch_stock_prices` (`15 18 * * *`), `fetch_fund_prices` (`17 18 * * *`), `compute_instrument_investment_values` (`20 18 * * *`) cron kayıtları eklendi
+
+**Önemli varsayım**: Hisse/Fon ayrımı için ayrı bir alan yok — `investment_types` kullanıcı tanımlı serbest metin olduğundan, job'lar ve `ComputeValue` `investment_types.name`'in içinde (büyük/küçük harf duyarsız, substring) `"hisse"` veya `"fon"` geçip geçmediğine bakıyor (`LIKE '%hisse%'` / `'%fon%'`) — yani "Hisse Senedi", "BIST Hisse", "Yatırım Fonu" gibi adlar da tanınır. Adında ne "hisse" ne "fon" geçen bir tür (ör. sadece "BIST") eşleşmez.
+
+**Doğrulanmadı**: CollectAPI/Fonoloji response şemaları SPEC'te belgelenen alan adlarına göre yazıldı ama gerçek API anahtarlarıyla test edilmedi (bu oturumda internet/komut erişimi yoktu) — gerçek anahtarlarla ilk çalıştırmada response şeklinin uyup uymadığı doğrulanmalı.
+
+### 20. API Endpoint'leri
+
+[x] `GET/POST /api/v1/investments/{id}/unit-transactions` endpoint'i yazıldı (SPEC §3.7):
+- POST: yeni bir adet deltası (+40/-30) kaydeder; sadece `symbol_code` dolu yatırımlar için izinli (`ErrSymbolCodeRequired`)
+- GET: yatırımın adet transaction geçmişini listeler
+
+[x] `GET /api/v1/instrument-prices/{instrument_type}/{code}` endpoint'i yazıldı (SPEC §3.7):
+- `instrument_type=hisse|fon` path parametresi + opsiyonel `?date=`, verilmezse en güncel kayıt
+
+### 21. Frontend — `/portfoy` Değişikliği (SPEC §4.3)
+
+[x] Yatırım oluşturma formuna "Hisse/Fon Kodu" (`symbol_code`) + Piyasa seçici (`instrument_market`: TR seçilebilir/varsayılan, US "yakında" disabled) alanları eklendi (`components/investments/investment-manager.tsx`) — kod girilince piyasa seçici görünür
+- Not: Bu formda zaten TL tutar alanı yoktu (değer girişi ayrı "Değerler" panelinden yapılıyor), o yüzden "TL tutar alanı gizlenir" ifadesi yerine değer paneli aşağıdaki gibi değişti
+
+[x] Var olan Hisse/Fon tipi yatırım kartlarına (`symbol_code` doluysa) ortak "Adet Güncelle" formu eklendi:
+- "Değerler" paneli açılınca, symbol_code'lu yatırımlarda manuel TL girişi yerine adet deltası formu (+40/-30) gösteriliyor → `POST /investments/{id}/unit-transactions`
+- Güncel adet ve "değer cron ile otomatik hesaplanır" notu gösteriliyor; değer geçmişi listesinde `source='auto'` satırlar "(otomatik)" etiketiyle işaretleniyor
+
+[x] `symbol_code` boş bırakılan yatırımların davranışı değişmedi — panel açılınca eskisi gibi manuel TL değer formu gösteriliyor
+
+### 21.5. Faz 2.5 genişletme — Döviz ve Altın (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+[x] "Şimdi Hesapla" artık `instrument_prices` cache'ine değil, her zaman canlı isteğe dayanıyor (worker cron'u beklemeye gerek yok):
+- Hisse: CollectAPI `/economy/hisseSenedi` (tek çağrı, tüm liste, kod eşleşmesi)
+- Fon: Fonoloji `/v1/funds/{code}` (kod başına istek; yanıt `fund.{current_price,current_date}` altında iç içe)
+- Döviz: CollectAPI `/economy/exchange?base={kod}&to=TRY&int=1` (`infrastructure/externalapi/exchange_client.go`) — `symbol_code` para birimi kodu (ör. `EUR`, `USD`)
+- Altın: CollectAPI `/economy/goldPrice` (tek çağrı, tüm tipler; `infrastructure/externalapi/gold_client.go`) — `symbol_code` gold tipinin adı (ör. `Gram Altın`, `Çeyrek Altın`), isim bazlı (case-insensitive) eşleşme, `buy` fiyatı kullanılıyor
+- Canlı çekilen fiyat aynı zamanda `instrument_prices`'a da upsert ediliyor (cache/`/instrument-prices` endpoint'i güncel kalsın diye)
+
+[x] Migration 000026 — `instrument_prices.instrument_type` CHECK'i `'doviz'` ve `'altin'` değerlerini de kapsayacak şekilde genişletildi
+
+[x] Tür eşleştirmesi (`investments.GetInstrumentType`, `compute_instrument_investment_values.go`) `%döviz%`/`%doviz%` ve `%altın%`/`%altin%` substring'lerini de tanıyor (Türkçe karakter varyantları dahil)
+
+[x] `cmd/worker/main.go`: `fetch_exchange_prices` (18:16) ve `fetch_gold_prices` (18:18) cron'ları eklendi — günlük otomatik hesaplama (18:20) öncesi
+
+Not: Bu 4 tip için de aynı "tür adı içinde geçmeli" kısıtı geçerli (bkz. §19'daki Önemli Varsayım notu) — döviz için tür adında "döviz"/"doviz", altın için "altın"/"altin" geçmeli.
+
+### 21.6. "Transfer" işlem tipi (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+Net varlık hesabı (`cash + portfolio - debt`, snapshot bazlı) doğru ama kullanıcı kasadan yatırıma aktardığı parayı gider olarak kaydetmezse aynı miktar hem kasada hem portföyde sayılıp net varlık şişiyordu (double count). Çözüm: gelir/gider'den ayrı, üçüncü bir işlem tipi.
+
+[x] Migration 000027 — `categories`, `transactions`, `recurring_rules` tablolarının `type` CHECK kısıtlarına `'transfer'` eklendi
+[x] `categories`/`transactions`/`recurringrules` service'lerinde `validateType` üçüncü değeri kabul ediyor
+[x] `transactions.signedAmount`: `transfer` de `expense` gibi kasadan düşüyor (işaret negatif) — ama analytics/dashboard sorguları `type='income'`/`type='expense'` filtreli olduğundan gelir/gider raporlarına hiç girmiyor
+[x] Frontend: kategori/işlem/tekrarlayan kural formlarına "Transfer" seçeneği, `finance-transfer` rengi (`--transfer` CSS değişkeni), takvim görünümü güncellendi
+[x] Kullanım: yatırıma ayrılan tutarı "Transfer" tipinde bir işlem olarak gir (ör. kategori: "Yatırım") — kasa düşer, portföye ayrıca değeri ekle, net varlık sabit kalır
+
+### 21.7. Portföy Geçmişi (yatırım bazlı + toplam + net varlık, tarihsel) (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+Kullanıcı geriye dönük "xx.yy.zzzz tarihinde hangi yatırımım ne kadardı, toplam portföyüm ve net varlığım neydi" sorusuna cevap isteyebilmek istiyor. `net_worth_snapshots` sadece aylık cron + manuel tetiklemeyle dolduğu için (günlük değil, geriye dönük de değil) yeni tablo/cron eklemek yerine mevcut append-only ledger'lardan (`investment_values`, `cash_balances`, `credit_card_balances`, `exchange_rates`) anlık forward-fill sorgusu ile hesaplandı.
+
+[x] `GET /api/v1/analytics/portfolio-history?from=&to=` endpoint'i eklendi (`analytics` modülüne, `net-worth-history` ile aynı dosya/routing kalıbı)
+- Tek CTE sorgusu: `generate_series` ile gün listesi × aktif yatırım/hesap/kart, her biri için `LEFT JOIN LATERAL` ile "o güne kadarki en son satır"
+- symbol_code'lu yatırımların değeri zaten TRY (bkz. `networth/repository.go`'daki aynı düzeltme), manuel USD yatırım/kasa/borç o günkü USDTRY kuruyla (`exchange_rates` tarihsel) çevriliyor
+- Yatırım o gün henüz yoksa veya o tarihten önce kur kaydı yoksa `null`/`missing_usd_rate` ile işaretleniyor (hataya düşmüyor)
+
+[x] Frontend: `frontend/components/investments/portfolio-history-chart.tsx` eklendi, `/portfoy` sayfasında "Toplam Portföy Değeri" + "Yatırım Türleri Dağılımı" kartlarının altına mount edildi
+- Tarih aralığı seçimi için mevcut `DashboardRangePicker`/`lib/date-range.ts` (Bugün/Bu Ay/Bu Yıl/Yılbaşından İtibaren/Özel) aynen yeniden kullanıldı
+- recharts `LineChart`: yatırım başına bir çizgi (tip rengiyle, `connectNulls={false}` — yatırım yokken kopukluk, sıfıra düşüş değil) + kalın "Toplam Portföy" + kesikli "Net Varlık" çizgisi
+
+---
+
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim
 
 [ ] E-posta bildirim gönderiminin geliştirilmesi:

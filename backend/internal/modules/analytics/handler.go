@@ -211,3 +211,38 @@ func (h *Handler) NetWorthHistory(w http.ResponseWriter, r *http.Request) {
 
 	response.OK(w, result, "Net worth history fetched")
 }
+
+// @Summary      Portföy geçmişi (yatırım bazlı + toplam + net varlık)
+// @Tags         analytics
+// @Produce      json
+// @Security     BearerAuth
+// @Param        from query string false "YYYY-MM-DD (varsayılan: 6 ay önce)"
+// @Param        to query string false "YYYY-MM-DD (varsayılan: bugün)"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /analytics/portfolio-history [get]
+func (h *Handler) PortfolioHistory(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	from, to, err := parseRange(r)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid from/to, expected YYYY-MM-DD")
+		return
+	}
+
+	result, err := h.svc.PortfolioHistory(r.Context(), userID, from, to)
+	if err != nil {
+		if err == ErrInvalidRange {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.InternalError(w, err)
+		return
+	}
+
+	response.OK(w, result, "Portfolio history fetched")
+}

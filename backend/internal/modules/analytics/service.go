@@ -23,6 +23,7 @@ type Service interface {
 	MonthlyOverview(ctx context.Context, userID uuid.UUID, year, month int) (*MonthlyOverview, error)
 	IncomeSources(ctx context.Context, userID uuid.UUID, from, to time.Time) (*IncomeSourcesResult, error)
 	NetWorthHistory(ctx context.Context, userID uuid.UUID, from, to time.Time) (*NetWorthHistoryResult, error)
+	PortfolioHistory(ctx context.Context, userID uuid.UUID, from, to time.Time) (*PortfolioHistoryResult, error)
 }
 
 type analyticsService struct {
@@ -182,4 +183,60 @@ func (s *analyticsService) NetWorthHistory(ctx context.Context, userID uuid.UUID
 	}
 
 	return &NetWorthHistoryResult{Points: filtered}, nil
+}
+
+// PortfolioHistory forward-fills each active investment's TRY value plus
+// cash/debt/net-worth totals for every day in [from, to) — computed live from
+// the append-only ledgers (see Repository.PortfolioHistory) so it works for
+// any historical date, not just days a snapshot happened to be taken.
+func (s *analyticsService) PortfolioHistory(ctx context.Context, userID uuid.UUID, from, to time.Time) (*PortfolioHistoryResult, error) {
+	if !from.Before(to) {
+		return nil, ErrInvalidRange
+	}
+	toInclusive := to.AddDate(0, 0, -1)
+
+	rows, err := s.repo.PortfolioHistory(ctx, userID, from, toInclusive)
+	if err != nil {
+		return nil, err
+	}
+
+	order := []string{}
+	byDay := map[string]*PortfolioHistoryPoint{}
+	for _, row := range rows {
+		p, ok := byDay[row.Day]
+		if !ok {
+			p = &PortfolioHistoryPoint{
+				Date:        row.Day,
+				Investments: []InvestmentSeriesPoint{},
+				CashTRY:     row.CashTRY,
+				DebtTRY:     row.DebtTRY,
+			}
+			byDay[row.Day] = p
+			order = append(order, row.Day)
+		}
+		if row.MissingUsdRate {
+			p.MissingUsdRate = true
+		}
+		if row.InvestmentID == nil {
+			continue
+		}
+		p.Investments = append(p.Investments, InvestmentSeriesPoint{
+			InvestmentID: row.InvestmentID,
+			Name:         row.Name,
+			ColorHex:     row.ColorHex,
+			ValueTRY:     row.ValueTRY,
+		})
+		if row.ValueTRY != nil {
+			p.TotalPortfolioTRY += *row.ValueTRY
+		}
+	}
+
+	points := make([]PortfolioHistoryPoint, 0, len(order))
+	for _, day := range order {
+		p := byDay[day]
+		p.NetWorthTRY = p.TotalPortfolioTRY + p.CashTRY - p.DebtTRY
+		points = append(points, *p)
+	}
+
+	return &PortfolioHistoryResult{Points: points}, nil
 }

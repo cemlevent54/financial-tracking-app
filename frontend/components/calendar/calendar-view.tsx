@@ -28,12 +28,14 @@ const weekDays = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 function dotClass(entry: CalendarEntry) {
   if (entry.type === "credit_card_due") return "bg-finance-debt";
   if (entry.is_recurring) return "bg-finance-subscription";
+  if (entry.type === "transfer") return "bg-finance-transfer";
   return entry.type === "income" ? "bg-finance-income" : "bg-finance-expense";
 }
 
 function amountClass(entry: CalendarEntry) {
   if (entry.type === "credit_card_due") return "text-finance-debt";
   if (entry.is_recurring) return "text-finance-subscription";
+  if (entry.type === "transfer") return "text-finance-transfer";
   return entry.type === "income" ? "text-finance-income" : "text-finance-expense";
 }
 
@@ -202,7 +204,7 @@ export function CalendarView() {
                   <span
                     className={`ml-auto text-sm font-medium tabular-nums ${amountClass(e)}`}
                   >
-                    {e.type === "income" ? "+" : e.type === "expense" ? "-" : ""}
+                    {e.type === "income" ? "+" : e.type === "credit_card_due" ? "" : "-"}
                     {formatMoney(e.amount, e.currency)}
                   </span>
                 </li>

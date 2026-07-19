@@ -3,7 +3,9 @@ package investments
 import (
 	"context"
 	"errors"
+	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/instrumentprices"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,38 +17,78 @@ var (
 	ErrInvalidCurrency        = errors.New("currency must be 'TRY' or 'USD'")
 	ErrInvestmentTypeRequired = errors.New("investment_type_id is required")
 	ErrInvalidValue           = errors.New("value must be greater than zero")
+
+	// Faz 2.5 — symbol_code / instrument_market / unit-transaction errors.
+	ErrInstrumentMarketRequired = errors.New("instrument_market is required when symbol_code is set")
+	ErrInstrumentMarketNotAllowed = errors.New("instrument_market must be empty when symbol_code is not set")
+	ErrInvalidInstrumentMarket    = errors.New("instrument_market must be 'TR' or 'US'")
+	ErrSymbolCodeRequired         = errors.New("this investment has no symbol_code; unit transactions are only for stock/fund investments")
+	ErrInvalidQuantityDelta       = errors.New("quantity_delta must not be zero")
+	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing")
+	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
+	ErrPriceNotAvailable          = errors.New("symbol_code was not found in the live CollectAPI price list")
 )
 
 const defaultCurrency = "TRY"
+const manualSource = "manual"
 
 type Service interface {
 	CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error)
 	ListTypes(ctx context.Context, userID uuid.UUID) ([]models.InvestmentType, error)
 	UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error)
 
-	Create(ctx context.Context, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, note *string) (*models.Investment, error)
+	Create(ctx context.Context, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, symbolCode, instrumentMarket, note *string) (*models.Investment, error)
 	List(ctx context.Context, userID uuid.UUID) ([]models.Investment, error)
 	Get(ctx context.Context, id, userID uuid.UUID) (*models.Investment, error)
-	Update(ctx context.Context, id, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, note *string) (*models.Investment, error)
+	Update(ctx context.Context, id, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, symbolCode, instrumentMarket, note *string) (*models.Investment, error)
 	Delete(ctx context.Context, id, userID uuid.UUID) error
 
 	AddValue(ctx context.Context, investmentID, userID uuid.UUID, value float64, valueDate time.Time, note *string) (*models.InvestmentValue, error)
 	ListValues(ctx context.Context, investmentID, userID uuid.UUID) ([]models.InvestmentValue, error)
 	UpdateValue(ctx context.Context, investmentID, valueID, userID uuid.UUID, value float64, valueDate time.Time, note *string) (*models.InvestmentValue, error)
 	DeleteValue(ctx context.Context, investmentID, valueID, userID uuid.UUID) error
+
+	// AddUnitTransaction records a quantity movement (Faz 2.5) — only allowed
+	// for investments that have a symbol_code (Hisse/Fon).
+	AddUnitTransaction(ctx context.Context, investmentID, userID uuid.UUID, quantityDelta float64, transactionDate time.Time, note *string) (*models.InvestmentUnitTransaction, error)
+	ListUnitTransactions(ctx context.Context, investmentID, userID uuid.UUID) ([]models.InvestmentUnitTransaction, error)
+
+	// ComputeValue computes quantity × latest instrument price right now and
+	// upserts it as today's source='auto' investment_values row, instead of
+	// waiting for the daily cron.
+	ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error)
 }
 
 type investmentService struct {
-	repo Repository
+	repo     Repository
+	priceSvc instrumentprices.Service
 }
 
-func NewService(repo Repository) Service {
-	return &investmentService{repo: repo}
+func NewService(repo Repository, priceSvc instrumentprices.Service) Service {
+	return &investmentService{repo: repo, priceSvc: priceSvc}
 }
 
 func validateCurrency(c string) error {
 	if c != "TRY" && c != "USD" {
 		return ErrInvalidCurrency
+	}
+	return nil
+}
+
+// validateSymbolMarket enforces SPEC §2.12: instrument_market is set iff
+// symbol_code is set, and when set must be 'TR' or 'US'.
+func validateSymbolMarket(symbolCode, instrumentMarket *string) error {
+	hasSymbol := symbolCode != nil && *symbolCode != ""
+	hasMarket := instrumentMarket != nil && *instrumentMarket != ""
+
+	if hasSymbol && !hasMarket {
+		return ErrInstrumentMarketRequired
+	}
+	if !hasSymbol && hasMarket {
+		return ErrInstrumentMarketNotAllowed
+	}
+	if hasMarket && *instrumentMarket != "TR" && *instrumentMarket != "US" {
+		return ErrInvalidInstrumentMarket
 	}
 	return nil
 }
@@ -95,7 +137,7 @@ func (s *investmentService) UpdateType(ctx context.Context, id, userID uuid.UUID
 	return t, nil
 }
 
-func (s *investmentService) Create(ctx context.Context, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, note *string) (*models.Investment, error) {
+func (s *investmentService) Create(ctx context.Context, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, symbolCode, instrumentMarket, note *string) (*models.Investment, error) {
 	if name == "" {
 		return nil, ErrNameRequired
 	}
@@ -108,6 +150,9 @@ func (s *investmentService) Create(ctx context.Context, userID, investmentTypeID
 	if err := validateCurrency(currency); err != nil {
 		return nil, err
 	}
+	if err := validateSymbolMarket(symbolCode, instrumentMarket); err != nil {
+		return nil, err
+	}
 
 	inv := &models.Investment{
 		ID:               uuid.New(),
@@ -116,6 +161,8 @@ func (s *investmentService) Create(ctx context.Context, userID, investmentTypeID
 		Name:             name,
 		CustodyName:      custodyName,
 		Currency:         currency,
+		SymbolCode:       symbolCode,
+		InstrumentMarket: instrumentMarket,
 		IsActive:         true,
 		Note:             note,
 	}
@@ -133,7 +180,7 @@ func (s *investmentService) Get(ctx context.Context, id, userID uuid.UUID) (*mod
 	return s.repo.GetByID(ctx, id, userID)
 }
 
-func (s *investmentService) Update(ctx context.Context, id, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, note *string) (*models.Investment, error) {
+func (s *investmentService) Update(ctx context.Context, id, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, symbolCode, instrumentMarket, note *string) (*models.Investment, error) {
 	if name == "" {
 		return nil, ErrNameRequired
 	}
@@ -141,6 +188,9 @@ func (s *investmentService) Update(ctx context.Context, id, userID, investmentTy
 		return nil, ErrInvestmentTypeRequired
 	}
 	if err := validateCurrency(currency); err != nil {
+		return nil, err
+	}
+	if err := validateSymbolMarket(symbolCode, instrumentMarket); err != nil {
 		return nil, err
 	}
 
@@ -151,6 +201,8 @@ func (s *investmentService) Update(ctx context.Context, id, userID, investmentTy
 		Name:             name,
 		CustodyName:      custodyName,
 		Currency:         currency,
+		SymbolCode:       symbolCode,
+		InstrumentMarket: instrumentMarket,
 		Note:             note,
 	}
 	if err := s.repo.Update(ctx, inv); err != nil {
@@ -179,6 +231,7 @@ func (s *investmentService) AddValue(ctx context.Context, investmentID, userID u
 		InvestmentID: investmentID,
 		Value:        value,
 		ValueDate:    valueDate,
+		Source:       manualSource,
 		Note:         note,
 	}
 	if err := s.repo.CreateValue(ctx, v); err != nil {
@@ -223,4 +276,153 @@ func (s *investmentService) DeleteValue(ctx context.Context, investmentID, value
 		return err
 	}
 	return s.repo.DeleteValue(ctx, valueID, investmentID)
+}
+
+func (s *investmentService) AddUnitTransaction(ctx context.Context, investmentID, userID uuid.UUID, quantityDelta float64, transactionDate time.Time, note *string) (*models.InvestmentUnitTransaction, error) {
+	inv, err := s.repo.GetByID(ctx, investmentID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if inv.SymbolCode == nil || *inv.SymbolCode == "" {
+		return nil, ErrSymbolCodeRequired
+	}
+	if quantityDelta == 0 {
+		return nil, ErrInvalidQuantityDelta
+	}
+	if transactionDate.IsZero() {
+		transactionDate = time.Now()
+	}
+
+	t := &models.InvestmentUnitTransaction{
+		ID:              uuid.New(),
+		InvestmentID:    investmentID,
+		QuantityDelta:   quantityDelta,
+		TransactionDate: transactionDate,
+		Note:            note,
+	}
+	if err := s.repo.CreateUnitTransaction(ctx, t); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+func (s *investmentService) ListUnitTransactions(ctx context.Context, investmentID, userID uuid.UUID) ([]models.InvestmentUnitTransaction, error) {
+	if _, err := s.repo.GetByID(ctx, investmentID, userID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListUnitTransactions(ctx, investmentID)
+}
+
+// ComputeValue fetches the instrument's price live (CollectAPI for hisse,
+// Fonoloji for fon) right now rather than reading from the instrument_prices
+// cache — so "Şimdi Hesapla" works even if the daily cron hasn't run yet.
+// The fetched price is also written into instrument_prices so the cache and
+// the /instrument-prices endpoint stay consistent.
+func (s *investmentService) ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error) {
+	inv, err := s.repo.GetByID(ctx, investmentID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if inv.SymbolCode == nil || *inv.SymbolCode == "" {
+		return nil, ErrSymbolCodeRequired
+	}
+
+	instrumentType, err := s.repo.GetInstrumentType(ctx, investmentID)
+	if err != nil {
+		return nil, err
+	}
+	switch instrumentType {
+	case "hisse", "fon", "doviz", "altin":
+		// desteklenen tipler
+	default:
+		return nil, ErrNotInstrumentBacked
+	}
+
+	quantity, err := s.repo.SumQuantity(ctx, investmentID)
+	if err != nil {
+		return nil, err
+	}
+	if quantity == 0 {
+		return nil, ErrNoQuantity
+	}
+
+	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, *inv.SymbolCode)
+	if err != nil {
+		return nil, err
+	}
+
+	source := "collectapi"
+	if instrumentType == "fon" {
+		source = "fonoloji"
+	}
+	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
+		InstrumentCode: *inv.SymbolCode,
+		InstrumentType: instrumentType,
+		Market:         "TR",
+		Price:          price,
+		Currency:       "TRY",
+		PriceDate:      priceDate,
+		Source:         source,
+	}); err != nil {
+		return nil, err
+	}
+
+	today := time.Now().Truncate(24 * time.Hour)
+	return s.repo.UpsertAutoValue(ctx, investmentID, quantity*price, today)
+}
+
+// fetchLivePrice calls the right CollectAPI/Fonoloji endpoint for the given
+// instrument type and returns the price plus the date it's quoted for:
+// hisse (CollectAPI /hisseSenedi), fon (Fonoloji /v1/funds/{code}), doviz
+// (CollectAPI /economy/exchange), altin (CollectAPI /economy/goldPrice).
+func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, symbolCode string) (float64, time.Time, error) {
+	today := time.Now().Truncate(24 * time.Hour)
+
+	switch instrumentType {
+	case "hisse":
+		stocks, err := externalapi.FetchBISTStocks(ctx)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		for _, stock := range stocks {
+			if stock.Code == symbolCode {
+				return stock.LastPrice, today, nil
+			}
+		}
+		return 0, time.Time{}, ErrPriceNotAvailable
+
+	case "fon":
+		fund, err := externalapi.FetchFundPrice(ctx, symbolCode)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		priceDate := today
+		if fund.CurrentDate != "" {
+			if parsed, err := time.Parse("2006-01-02", fund.CurrentDate); err == nil {
+				priceDate = parsed
+			}
+		}
+		return fund.CurrentPrice, priceDate, nil
+
+	case "doviz":
+		rate, err := externalapi.FetchExchangeRate(ctx, symbolCode)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		return rate.Price, today, nil
+
+	case "altin":
+		prices, err := externalapi.FetchGoldPrices(ctx)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		price, ok := externalapi.FindGoldPrice(prices, symbolCode)
+		if !ok {
+			return 0, time.Time{}, ErrPriceNotAvailable
+		}
+		return price, today, nil
+
+	default:
+		return 0, time.Time{}, ErrNotInstrumentBacked
+	}
 }

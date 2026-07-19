@@ -4,6 +4,8 @@ Bu doküman, Obsidian tabanlı sistemin yerini alacak; Next.js frontend + Go bac
 
 **v3 notu**: Veritabanı MySQL'den PostgreSQL/Supabase'e taşındı (UUID birincil anahtarlar, `NUMERIC`, `TEXT + CHECK` ile enum, `TIMESTAMPTZ` + trigger ile `updated_at`). Backend migration sistemi (`golang-migrate`) detaylandırıldı.
 
+**Faz 2.5 notu**: Hisse senedi **ve** yatırım fonu yatırımları için adet-bazlı otomatik fiyatlama eklendi — TR hisse için CollectAPI, TR yatırım fonu (TEFAS) için Fonoloji API (§2.21-§2.22, §6). Fonoloji, TEFAS'ın Akamai bot korumasını kendi sunucusunda çözüp hosted bir REST API olarak sunduğu için doğrudan kullanılabiliyor — önceki turda değerlendirilen `fonlar-mcp` (stdio MCP, Akamai engeli) yerine bu tercih edildi. Ayrıca `investments` tablosuna hangi piyasaya ait olduğunu ayırt eden `instrument_market` (`TR`/`US`) alanı eklendi; bu faz sadece TR (BIST hisse + TEFAS fon) fiyat çekimini implement ediyor, `US` değeri şemada gelecekteki ABD hissesi desteği için hazır bekletiliyor (bu fazda fiyat kaynağı bağlanmıyor).
+
 ---
 
 ## 1. Genel Bakış
@@ -65,6 +67,8 @@ recurring_rules        (1) ── (N) transactions
 credit_cards           (1) ── (N) credit_card_balances
 investment_types       (1) ── (N) investments
 investments            (1) ── (N) investment_values
+investments            (1) ── (N) investment_unit_transactions (Faz 2.5, Hisse ve Fon — §2.21)
+instrument_prices      (global, kullanıcıya bağlı değil — CollectAPI/Fonoloji'den günlük çekilen TR hisse+fon fiyatları, §2.22)
 exchange_rates         (global, kullanıcıya bağlı değil — paylaşılan piyasa verisi, otomatik TCMB çekimi §2.15)
 net_worth_snapshots    (bağımsız, kullanıcı bazlı hesaplanmış zaman serisi)
 notifications          (N) ── (1) users
@@ -228,6 +232,8 @@ Her güncelleme yeni satır.
 | name | TEXT NOT NULL | |
 | custody_name | TEXT NULL | İş Yatırım, Midas, Garanti Yatırım vb. |
 | currency | TEXT NOT NULL DEFAULT 'TRY' CHECK (currency IN ('TRY','USD')) | |
+| symbol_code | TEXT NULL | **Faz 2.5** — Hisse **veya** Fon türü yatırımlarda doldurulur (ör. Hisse: `ATATP`, `ESCOM`; Fon: `PHE`, `TP2`). Hisse için CollectAPI `/hisseSenedi` sonucundaki `code`, Fon için Fonoloji `/v1/funds/{code}` kodu ile eşleştirilir. NULL ise bu yatırım eski manuel-TL-girişi modelinde kalır (§2.13). Migration: `ALTER TABLE investments ADD COLUMN symbol_code TEXT NULL;` |
+| instrument_market | TEXT NULL CHECK (instrument_market IN ('TR','US')) | **Faz 2.5** — `symbol_code` dolu olduğunda hangi piyasaya ait olduğunu belirtir: `TR` = BIST hisse / TEFAS fon, `US` = ABD hissesi (şema hazır, bu fazda fiyat kaynağı bağlanmadı — gelecek faz). `symbol_code` NULL ise bu alan da NULL kalır. Fiyatın orijinal para birimi zaten var olan `currency` alanından okunur (TR → `TRY`, US → `USD`). Migration: `ALTER TABLE investments ADD COLUMN instrument_market TEXT NULL CHECK (instrument_market IN ('TR','US'));` |
 | is_active | BOOLEAN NOT NULL DEFAULT TRUE | |
 | note | TEXT NULL | |
 | created_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
@@ -242,9 +248,41 @@ Her güncelleme yeni satır.
 | value | NUMERIC(16,2) NOT NULL | |
 | value_date | DATE NOT NULL | |
 | entered_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+| source | TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','auto')) | **Faz 2.5** — `auto`: `compute_instrument_investment_values` cron'unun (Hisse ve Fon ortak) `adet × günlük fiyat` ile otomatik yazdığı satır; `manual`: kullanıcının elle girdiği değer. Migration: `ALTER TABLE investment_values ADD COLUMN source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','auto'));` |
 | note | TEXT NULL | |
 
 İndeks: `(investment_id, value_date, entered_at)`.
+
+### 2.21 `investment_unit_transactions` (Faz 2.5)
+`symbol_code` dolu (Hisse **veya** Fon) yatırımlar için kullanılır — instrument tipi fark etmeksizin ortak/tek tablo. **Kural: her zaman yeni satır** — adet artışı/azalışı ayrı bir hareket olarak eklenir, var olan satır güncellenmez (uygulamadaki diğer "her zaman yeni satır" tablolarıyla aynı felsefe).
+
+| Alan | Tip | Açıklama |
+|---|---|---|
+| id | UUID PK DEFAULT gen_random_uuid() | |
+| investment_id | UUID NOT NULL REFERENCES investments(id) ON DELETE CASCADE | |
+| quantity_delta | NUMERIC(18,4) NOT NULL | Pozitif = alım (+40), negatif = satım (-30) |
+| transaction_date | DATE NOT NULL | |
+| entered_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+| note | TEXT NULL | |
+
+İndeks: `(investment_id, transaction_date, entered_at)`. **Güncel adet** = ilgili `investment_id` için tüm `quantity_delta` toplamı.
+
+### 2.22 `instrument_prices` (Faz 2.5)
+Kullanıcıya bağlı değil — CollectAPI (TR hisse) ve Fonoloji (TR fon) API'lerinden günlük çekilen, tüm kullanıcılar arasında paylaşılan fiyat önbelleği (`exchange_rates` ile aynı "global paylaşılan veri" felsefesi). Hisse ve fon fiyatları tek tabloda tutulur; `instrument_type` ve `market` alanları ayrımı sağlar — böylece ileride ABD hissesi eklendiğinde de aynı tablo kullanılabilir.
+
+| Alan | Tip | Açıklama |
+|---|---|---|
+| id | UUID PK DEFAULT gen_random_uuid() | |
+| instrument_code | TEXT NOT NULL | Hisse: BIST kodu (ör. `ATATP`) — CollectAPI `/hisseSenedi` sonucundaki `code`. Fon: TEFAS kodu (ör. `PHE`) — Fonoloji `/v1/funds/{code}` |
+| instrument_type | TEXT NOT NULL CHECK (instrument_type IN ('hisse','fon')) | Aynı kodun hisse/fon namespace çakışmasına karşı ayrım; `investments.investment_type_id`'nin karşılığı olan tür adıyla eşleşir |
+| market | TEXT NOT NULL DEFAULT 'TR' CHECK (market IN ('TR','US')) | Bu fazda sadece `TR` üretiliyor; `US` ileride ABD hisse desteği için ayrılmış |
+| price | NUMERIC(14,4) NOT NULL | Hisse: CollectAPI `lastprice`. Fon: Fonoloji `current_price` |
+| currency | TEXT NOT NULL DEFAULT 'TRY' CHECK (currency IN ('TRY','USD')) | Fiyatın orijinal para birimi — TR hisse/fon her zaman `TRY` |
+| price_date | DATE NOT NULL | Fiyatın ait olduğu gün (fon için Fonoloji `current_date`) |
+| source | TEXT NOT NULL CHECK (source IN ('collectapi','fonoloji','manual')) | Fiyatın hangi API'den geldiği |
+| fetched_at | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+
+**UNIQUE constraint**: `(instrument_code, instrument_type, price_date)` — aynı gün için `fetch_stock_prices`/`fetch_fund_prices` cron'ları tekrar çalışırsa yeni satır eklemez, `ON CONFLICT ... DO UPDATE` ile üzerine yazar (`net_worth_snapshots`'taki 000020 deseniyle aynı).
 
 ### 2.14 `exchange_rates`
 Kullanıcıya bağlı değil — paylaşılan/global veri. `source='auto'` satırları TCMB'den otomatik çekilen USDTRY kurunu tutar (bkz. §3.4); `source='manual'` kullanıcının elle girdiği kurdur.
@@ -395,7 +433,9 @@ finans-app-backend/
 │   │   │   └── 0001_default_categories.sql
 │   │   └── postgres.go          # pgxpool bağlantı kurulumu
 │   └── externalapi/
-│       └── exchange_rate_client.go
+│       ├── exchange_rate_client.go
+│       ├── stock_price_client.go     # Faz 2.5 — CollectAPI /hisseSenedi istemcisi (TR hisse)
+│       └── fund_price_client.go      # Faz 2.5 — Fonoloji /v1/funds/{code} istemcisi (TR fon/TEFAS)
 ├── go.mod
 ├── go.sum
 ├── Makefile
@@ -479,6 +519,15 @@ migrate-create:
 | `snapshot_net_worth` | Her ayın 1'i, 00:15 | Her kullanıcı için nakit+yatırım−borç hesaplayıp `net_worth_snapshots`'a ekler |
 | `fetch_exchange_rate` | Her 10 dakikada bir (global) | TCMB'den USDTRY kurunu çekip `exchange_rates`'e `source='auto'` satır ekler (son auto kayıt 10 dk'dan taze ise no-op); ayrıca `cmd/api` açılışında bir kez de çalışır |
 | `check_due_dates` (Faz 2) | Her gün 08:00 | Yaklaşan son ödeme günleri için `notifications` satırı oluşturur (in-app) |
+| `fetch_stock_prices` (Faz 2.5) | Her gün 18:15 (global) | CollectAPI `/hisseSenedi`'i çağırır, aktif Hisse tipi + `symbol_code` dolu yatırımların kodlarını filtreler, `instrument_prices`'a `(instrument_code='...', instrument_type='hisse', price_date)` üzerinden upsert eder |
+| `fetch_fund_prices` (Faz 2.5) | Her gün 18:17 (global) | Aktif Fon tipi + `symbol_code` dolu yatırımların TEFAS kodları için Fonoloji `/v1/funds/{code}`'u tek tek çağırır, `instrument_prices`'a `(instrument_code='...', instrument_type='fon', price_date)` üzerinden upsert eder |
+| `compute_instrument_investment_values` (Faz 2.5) | Her gün 18:20, iki fetch job'ından hemen sonra | `symbol_code` dolu her yatırım (Hisse veya Fon) için güncel adet (`investment_unit_transactions` toplamı) × o günkü `instrument_prices` fiyatını hesaplayıp `investment_values`'a `source='auto'` satır ekler |
+
+**Faz 2.5 ortam değişkenleri**:
+- `COLLECTAPI_KEY` — CollectAPI Altın/Döviz/Borsa API için `Authorization: apikey {COLLECTAPI_KEY}` header'ında kullanılır. Ücretsiz plan (100 istek/ay) yeterli.
+- `FONOLOJI_API_KEY` — Fonoloji REST API için `X-API-Key: {FONOLOJI_API_KEY}` header'ında kullanılır. Ücretsiz plan (15.000 istek/ay, kredi kartı gerekmiyor) yeterli — günlük fon sayısı kadar istek (birkaç fon için ayda ~150-300 istek).
+
+İkisi de `.env.example`'a eklenecek.
 
 ### 3.5 API Response Formatı
 ```json
@@ -526,6 +575,8 @@ migrate-create:
 | GET/POST | `/api/v1/investments` |
 | GET/PUT/DELETE | `/api/v1/investments/{id}` |
 | GET/POST | `/api/v1/investments/{id}/values` |
+| GET/POST | `/api/v1/investments/{id}/unit-transactions` | Faz 2.5 — `symbol_code` dolu (Hisse veya Fon) yatırımlarda kullanılır, adet hareketi (+/-) ekler/listeler |
+| GET | `/api/v1/instrument-prices/{instrument_type}/{code}` | Faz 2.5 — `instrument_type=hisse|fon`, ilgili kodun en son (veya `?date=`) `instrument_prices` kaydı |
 | GET | `/api/v1/exchange-rates` |
 | GET | `/api/v1/exchange-rates/latest` |
 | POST | `/api/v1/exchange-rates` |
@@ -572,6 +623,13 @@ migrate-create:
 - Magic UI: Bento Grid (dashboard), `Number Ticker`, `Animated List`.
 - Access token bellekte tutulur (state), refresh token httpOnly cookie'de — `localStorage`'da saklanmaz.
 
+### 4.3 Faz 2.5 — `/portfoy` Değişikliği (Hisse ve Fon tipi)
+- Hisse tipi bir yatırım oluştururken TL tutar yerine **Hisse Kodu** (`symbol_code`, ör. `ATATP`) + **Piyasa** seçici (`instrument_market`: `TR` seçilebilir/varsayılan, `US` şimdilik devre dışı/"yakında" — bu fazda fiyat kaynağı yok) alanları istenir.
+- Fon tipi bir yatırım oluştururken de aynı şekilde TL tutar yerine **Fon Kodu** (`symbol_code`, ör. `PHE`, TEFAS kodu) alanı istenebilir; kullanıcı isterse bu alanı boş bırakıp eski manuel-TL-girişi modelinde kalabilir (geriye dönük uyumluluk — mevcut fonlar için zorunlu geçiş yok).
+- Var olan bir Hisse veya Fon yatırımının kartında (`symbol_code` doluysa) TL tutar girişi yerine ortak **Adet Güncelle** formu gösterilir — kullanıcı sadece adet deltası girer (+40 / -30 gibi), bu bir `investment_unit_transactions` kaydı oluşturur.
+- Güncel TL değer, kart üzerinde otomatik hesaplanan (adet × son `instrument_prices` fiyatı) salt-okunur alan olarak gösterilir; bu değer günlük cron ile güncellenir.
+- `symbol_code` NULL bırakılan Fon (veya başka tip) yatırımlarda davranış **değişmiyor** — mevcut manuel TL tutar girişi aynen devam ediyor.
+
 ---
 
 ## 5. Veri Girişi Zaman Damgası Mantığı
@@ -592,6 +650,18 @@ migrate-create:
 - Harcamalar, Aylık Genel Bakış, Net Varlık trend sayfası
 - Otomatik döviz kuru çekme, API Anahtarları + Audit Logs, Bildirim altyapısı (in-app)
 
+### Faz 2.5 — Hisse Senedi ve Yatırım Fonu Otomatik Fiyatlama (Adet Bazlı)
+- **Kapsam notu**: Bu faz **hisse senedi (BIST) ve yatırım fonu (TEFAS)** yatırımlarını kapsar; ikisi de aynı adet-bazlı mimariyi (ortak `investment_unit_transactions` + `instrument_prices`) paylaşır. ABD hisseleri için şemada `instrument_market='US'` yer ayrılmıştır ama bu fazda fiyat kaynağı bağlanmamıştır — ileride ayrı bir alt faz olarak ele alınacaktır.
+- `investments` tablosuna `symbol_code` (Hisse veya Fon kodu) ve `instrument_market` (`TR`/`US`) alanları, `investment_values` tablosuna `source` alanı (`manual` / `auto`)
+- Yeni `investment_unit_transactions` tablosu: hisse/fon adedi değişimlerinin (+40/-30 gibi) append-only ledger'ı — instrument tipinden bağımsız, ortak
+- Yeni `instrument_prices` tablosu: CollectAPI (TR hisse) ve Fonoloji (TR fon) API'lerinden çekilen günlük fiyatların global (kullanıcıdan bağımsız) tek önbelleği — `instrument_type`/`market` ile ayrıştırılır
+- CollectAPI Altın/Döviz/Borsa API (`/hisseSenedi` endpoint'i) entegrasyonu — `stock_price_client.go`
+- Fonoloji REST API (`/v1/funds/{code}` endpoint'i, `X-API-Key` auth) entegrasyonu — `fund_price_client.go`. Fonoloji, TEFAS'ın Akamai bot korumasını kendi sunucusunda çözüp veriyi hosted API olarak sunuyor; bu yüzden `fonlar-mcp` (stdio MCP, doğrudan TEFAS'a karşı bot korumasıyla uğraşırdı) yerine tercih edildi.
+- Günlük cron'lar: `fetch_stock_prices` (18:15), `fetch_fund_prices` (18:17) fiyatları çeker; `compute_instrument_investment_values` (18:20) her iki tip için de güncel adet × güncel fiyat ile `investment_values`'a `source='auto'` satır ekler
+- Yeni endpoint'ler: `GET/POST /api/v1/investments/{id}/unit-transactions`, `GET /api/v1/instrument-prices/{instrument_type}/{code}`
+- `/portfoy` sayfası: Hisse/Fon tipi yatırım oluştururken "Hisse/Fon Kodu" + piyasa alanı, TL değer yerine ortak "Adet Güncelle" (+/-) formu
+- Kullanıcı artık Hisse/Fon tipi yatırımlarda (kod girildiyse) TL tutar girmiyor — sadece adet deltası giriyor, güncel değer otomatik hesaplanıyor; kod girilmezse eski manuel model korunur
+
 ### Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim
 - E-posta/push gönderimi, harici API için rate limiting/webhook gibi ek ihtiyaçlar
 
@@ -610,6 +680,7 @@ migrate-create:
 - Yatırım değer girişi: her zaman yeni satır, `value_date` ile ayırt edilir.
 - Kategori silme: soft delete (`is_active=false`).
 - Çoklu kullanıcı: JWT + refresh token, Go backend kendi auth'unu yönetir.
+- Hisse senedi ve yatırım fonu fiyatlaması (Faz 2.5): TR hisse için CollectAPI, TR fon (TEFAS) için Fonoloji API kullanılacak — ikisi de adet bazlı giriş + günlük otomatik fiyat çekme ile, ortak `instrument_prices`/`investment_unit_transactions` şeması üzerinden. `instrument_market` alanı ile TR/US ayrımı şemaya eklendi; ABD hissesi fiyat kaynağı bu fazda bağlanmadı, ileride ayrı ele alınacak.
 
 ---
 

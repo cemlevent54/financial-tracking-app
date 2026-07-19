@@ -12,6 +12,7 @@ import (
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
@@ -49,6 +50,7 @@ func NewRouter(
 	apiKeysHandler *apikeys.Handler,
 	auditLogsHandler *auditlogs.Handler,
 	notificationsHandler *notifications.Handler,
+	instrumentPricesHandler *instrumentprices.Handler,
 ) http.Handler {
 	authMW := middleware.NewAuth(pool)
 	auditMW := middleware.NewAudit(pool)
@@ -164,6 +166,14 @@ func NewRouter(
 			r.Post("/{id}/values", investmentsHandler.CreateValue)
 			r.Put("/{id}/values/{valueId}", investmentsHandler.UpdateValue)
 			r.Delete("/{id}/values/{valueId}", investmentsHandler.DeleteValue)
+			r.Get("/{id}/unit-transactions", investmentsHandler.ListUnitTransactions)
+			r.Post("/{id}/unit-transactions", investmentsHandler.CreateUnitTransaction)
+			r.Post("/{id}/compute-value", investmentsHandler.ComputeValue)
+		})
+
+		r.Route("/instrument-prices", func(r chi.Router) {
+			r.Use(authMW)
+			r.Get("/{instrument_type}/{code}", instrumentPricesHandler.Get)
 		})
 
 		r.Route("/exchange-rates", func(r chi.Router) {
@@ -198,6 +208,7 @@ func NewRouter(
 			r.Get("/monthly-overview", analyticsHandler.MonthlyOverview)
 			r.Get("/income-sources", analyticsHandler.IncomeSources)
 			r.Get("/net-worth-history", analyticsHandler.NetWorthHistory)
+			r.Get("/portfolio-history", analyticsHandler.PortfolioHistory)
 		})
 
 		r.Route("/api-keys", func(r chi.Router) {

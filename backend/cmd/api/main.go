@@ -17,6 +17,7 @@ import (
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
@@ -77,8 +78,12 @@ func main() {
 	creditCardsSvc := creditcards.NewService(creditCardsRepo)
 	creditCardsHandler := creditcards.NewHandler(creditCardsSvc)
 
+	instrumentPricesRepo := instrumentprices.NewRepository(pool)
+	instrumentPricesSvc := instrumentprices.NewService(instrumentPricesRepo)
+	instrumentPricesHandler := instrumentprices.NewHandler(instrumentPricesSvc)
+
 	investmentsRepo := investments.NewRepository(pool)
-	investmentsSvc := investments.NewService(investmentsRepo)
+	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc)
 	investmentsHandler := investments.NewHandler(investmentsSvc)
 
 	exchangeRatesRepo := exchangerates.NewRepository(pool)
@@ -113,7 +118,7 @@ func main() {
 	notificationsSvc := notifications.NewService(notificationsRepo)
 	notificationsHandler := notifications.NewHandler(notificationsSvc)
 
-	r := internalhttp.NewRouter(pool, authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler, apiKeysHandler, auditLogsHandler, notificationsHandler)
+	r := internalhttp.NewRouter(pool, authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler, apiKeysHandler, auditLogsHandler, notificationsHandler, instrumentPricesHandler)
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
 	go func() {

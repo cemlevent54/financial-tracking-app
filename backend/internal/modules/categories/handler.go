@@ -42,7 +42,7 @@ type categoryReq struct {
 // @Tags         categories
 // @Produce      json
 // @Security     BearerAuth
-// @Param        type query string false "income veya expense"
+// @Param        type query string false "income, expense veya transfer"
 // @Success      200 {object} response.APIResponse
 // @Router       /categories [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {

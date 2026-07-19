@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ErrInvalidType      = errors.New("type must be 'income' or 'expense'")
+	ErrInvalidType      = errors.New("type must be 'income', 'expense' or 'transfer'")
 	ErrInvalidStatus    = errors.New("status must be 'pending' or 'paid'")
 	ErrInvalidCurrency  = errors.New("currency must be 'TRY' or 'USD'")
 	ErrInvalidAmount    = errors.New("amount must be greater than zero")
@@ -20,7 +20,21 @@ var (
 const (
 	defaultCurrency = "TRY"
 	defaultStatus   = "pending"
+
+	autoBalanceNote = "Otomatik güncelleme (ödenen işlem)"
 )
+
+// signedAmount returns the amount's effect on a cash balance: positive for
+// income, negative for expense and transfer (a transfer moves money out of
+// cash into another bucket, e.g. an investment — same sign as an expense,
+// but kept as a distinct type so income/expense reports don't count it as
+// real spending).
+func signedAmount(txType string, amount float64) float64 {
+	if txType == "income" {
+		return amount
+	}
+	return -amount
+}
 
 type CreateInput struct {
 	Type            string
@@ -62,7 +76,7 @@ func NewService(repo Repository) Service {
 }
 
 func validateType(t string) error {
-	if t != "income" && t != "expense" {
+	if t != "income" && t != "expense" && t != "transfer" {
 		return ErrInvalidType
 	}
 	return nil
@@ -124,6 +138,13 @@ func (s *transactionService) Create(ctx context.Context, userID uuid.UUID, in Cr
 	if err := s.repo.Create(ctx, t); err != nil {
 		return nil, err
 	}
+
+	if t.Status == "paid" && t.AccountID != nil {
+		if err := s.repo.AdjustAccountBalance(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency, autoBalanceNote); err != nil {
+			return nil, err
+		}
+	}
+
 	return t, nil
 }
 
@@ -162,6 +183,11 @@ func (s *transactionService) Update(ctx context.Context, id, userID uuid.UUID, i
 		return nil, err
 	}
 
+	old, err := s.repo.GetByID(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+
 	t := &models.Transaction{
 		ID:              id,
 		UserID:          userID,
@@ -177,6 +203,20 @@ func (s *transactionService) Update(ctx context.Context, id, userID uuid.UUID, i
 	if err := s.repo.Update(ctx, t); err != nil {
 		return nil, err
 	}
+
+	// Undo whatever the old paid state contributed, then (re)apply the new
+	// one — correct even if the account, amount, type or status changed.
+	if old.Status == "paid" && old.AccountID != nil {
+		if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+			return nil, err
+		}
+	}
+	if t.Status == "paid" && t.AccountID != nil {
+		if err := s.repo.AdjustAccountBalance(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency, autoBalanceNote); err != nil {
+			return nil, err
+		}
+	}
+
 	return t, nil
 }
 
@@ -184,9 +224,48 @@ func (s *transactionService) UpdateStatus(ctx context.Context, id, userID uuid.U
 	if err := validateStatus(status); err != nil {
 		return nil, err
 	}
-	return s.repo.UpdateStatus(ctx, id, userID, status)
+
+	old, err := s.repo.GetByID(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	t, err := s.repo.UpdateStatus(ctx, id, userID, status)
+	if err != nil {
+		return nil, err
+	}
+
+	if old.Status != status && old.AccountID != nil {
+		switch {
+		case old.Status != "paid" && status == "paid":
+			if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+				return nil, err
+			}
+		case old.Status == "paid" && status != "paid":
+			if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return t, nil
 }
 
 func (s *transactionService) Delete(ctx context.Context, id, userID uuid.UUID) error {
-	return s.repo.Delete(ctx, id, userID)
+	old, err := s.repo.GetByID(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.Delete(ctx, id, userID); err != nil {
+		return err
+	}
+
+	if old.Status == "paid" && old.AccountID != nil {
+		if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

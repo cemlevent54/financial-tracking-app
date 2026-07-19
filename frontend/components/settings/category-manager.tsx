@@ -16,10 +16,12 @@ import {
 } from "@/components/ui/card";
 import { categoriesApi, type Category, type CategoryInput } from "@/lib/api/categories";
 import { useAuth } from "@/lib/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const typeLabels: Record<Category["type"], string> = {
   income: "Gelir",
   expense: "Gider",
+  transfer: "Transfer",
 };
 
 const emptyForm: CategoryInput = {
@@ -31,6 +33,7 @@ const emptyForm: CategoryInput = {
 
 export function CategoryManager() {
   const { accessToken } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -103,7 +106,7 @@ export function CategoryManager() {
 
   async function onDelete(id: string) {
     if (!accessToken) return;
-    if (!confirm("Bu kategoriyi silmek istediğine emin misin?")) return;
+    if (!(await confirm("Bu kategoriyi silmek istediğine emin misin?"))) return;
     setDeletingId(id);
     try {
       await categoriesApi.remove(accessToken, id);
@@ -117,6 +120,7 @@ export function CategoryManager() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Kategoriler</CardTitle>
@@ -149,6 +153,7 @@ export function CategoryManager() {
             >
               <option value="expense">Gider</option>
               <option value="income">Gelir</option>
+              <option value="transfer">Transfer</option>
             </select>
           </div>
           <div className="space-y-2">
@@ -212,6 +217,7 @@ export function CategoryManager() {
                     >
                       <option value="expense">Gider</option>
                       <option value="income">Gelir</option>
+                      <option value="transfer">Transfer</option>
                     </select>
                     <Input
                       className="w-24"
@@ -247,7 +253,15 @@ export function CategoryManager() {
                       {c.icon ? `${c.icon} ` : ""}
                       {c.name}
                     </span>
-                    <Badge variant={c.type === "income" ? "default" : "secondary"}>
+                    <Badge
+                      variant={
+                        c.type === "income"
+                          ? "default"
+                          : c.type === "transfer"
+                            ? "outline"
+                            : "secondary"
+                      }
+                    >
                       {typeLabels[c.type]}
                     </Badge>
                     <div className="ml-auto flex gap-1">
@@ -275,5 +289,7 @@ export function CategoryManager() {
         )}
       </CardContent>
     </Card>
+    {confirmDialog}
+    </>
   );
 }
