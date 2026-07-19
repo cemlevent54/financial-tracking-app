@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/models"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -38,6 +39,14 @@ type Repository interface {
 	// SumQuantity returns the current held quantity: the sum of all
 	// quantity_delta rows for the investment (0 if none exist yet).
 	SumQuantity(ctx context.Context, investmentID uuid.UUID) (float64, error)
+	// GetInstrumentType returns the lowercase investment_types.name for the
+	// given investment — used to route price lookups to 'hisse' or 'fon'.
+	GetInstrumentType(ctx context.Context, investmentID uuid.UUID) (string, error)
+	// UpsertAutoValue writes an automatically computed value for today:
+	// updates the existing source='auto' row for this investment+date if one
+	// already exists, otherwise inserts a new one — repeated "Şimdi Hesapla"
+	// clicks or cron re-runs on the same day don't pile up duplicate rows.
+	UpsertAutoValue(ctx context.Context, investmentID uuid.UUID, value float64, valueDate time.Time) (*models.InvestmentValue, error)
 }
 
 type investmentRepository struct {
@@ -236,4 +245,42 @@ func (r *investmentRepository) SumQuantity(ctx context.Context, investmentID uui
 	q := `SELECT COALESCE(SUM(quantity_delta), 0) FROM investment_unit_transactions WHERE investment_id = $1`
 	err := r.db.QueryRow(ctx, q, investmentID).Scan(&total)
 	return total, err
+}
+
+func (r *investmentRepository) GetInstrumentType(ctx context.Context, investmentID uuid.UUID) (string, error) {
+	var name string
+	q := `SELECT LOWER(it.name) FROM investments i
+	      JOIN investment_types it ON it.id = i.investment_type_id
+	      WHERE i.id = $1`
+	err := r.db.QueryRow(ctx, q, investmentID).Scan(&name)
+	return name, err
+}
+
+func (r *investmentRepository) UpsertAutoValue(ctx context.Context, investmentID uuid.UUID, value float64, valueDate time.Time) (*models.InvestmentValue, error) {
+	var v models.InvestmentValue
+	err := r.db.QueryRow(ctx, `
+		UPDATE investment_values SET value = $1, entered_at = now()
+		WHERE investment_id = $2 AND value_date = $3 AND source = 'auto'
+		RETURNING id, investment_id, value, value_date, entered_at, source, note
+	`, value, investmentID, valueDate).Scan(
+		&v.ID, &v.InvestmentID, &v.Value, &v.ValueDate, &v.EnteredAt, &v.Source, &v.Note,
+	)
+	if err == nil {
+		return &v, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+
+	v = models.InvestmentValue{
+		ID:           uuid.New(),
+		InvestmentID: investmentID,
+		Value:        value,
+		ValueDate:    valueDate,
+		Source:       "auto",
+	}
+	if err := r.CreateValue(ctx, &v); err != nil {
+		return nil, err
+	}
+	return &v, nil
 }

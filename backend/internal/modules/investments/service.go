@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/instrumentprices"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +23,9 @@ var (
 	ErrInvalidInstrumentMarket    = errors.New("instrument_market must be 'TR' or 'US'")
 	ErrSymbolCodeRequired         = errors.New("this investment has no symbol_code; unit transactions are only for stock/fund investments")
 	ErrInvalidQuantityDelta       = errors.New("quantity_delta must not be zero")
+	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse' or 'Fon' for automatic pricing")
+	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
+	ErrPriceNotAvailable          = errors.New("no price available yet for this instrument; try again after the daily price fetch runs")
 )
 
 const defaultCurrency = "TRY"
@@ -47,14 +51,20 @@ type Service interface {
 	// for investments that have a symbol_code (Hisse/Fon).
 	AddUnitTransaction(ctx context.Context, investmentID, userID uuid.UUID, quantityDelta float64, transactionDate time.Time, note *string) (*models.InvestmentUnitTransaction, error)
 	ListUnitTransactions(ctx context.Context, investmentID, userID uuid.UUID) ([]models.InvestmentUnitTransaction, error)
+
+	// ComputeValue computes quantity × latest instrument price right now and
+	// upserts it as today's source='auto' investment_values row, instead of
+	// waiting for the daily cron.
+	ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error)
 }
 
 type investmentService struct {
-	repo Repository
+	repo     Repository
+	priceSvc instrumentprices.Service
 }
 
-func NewService(repo Repository) Service {
-	return &investmentService{repo: repo}
+func NewService(repo Repository, priceSvc instrumentprices.Service) Service {
+	return &investmentService{repo: repo, priceSvc: priceSvc}
 }
 
 func validateCurrency(c string) error {
@@ -300,4 +310,41 @@ func (s *investmentService) ListUnitTransactions(ctx context.Context, investment
 		return nil, err
 	}
 	return s.repo.ListUnitTransactions(ctx, investmentID)
+}
+
+func (s *investmentService) ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error) {
+	inv, err := s.repo.GetByID(ctx, investmentID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if inv.SymbolCode == nil || *inv.SymbolCode == "" {
+		return nil, ErrSymbolCodeRequired
+	}
+
+	instrumentType, err := s.repo.GetInstrumentType(ctx, investmentID)
+	if err != nil {
+		return nil, err
+	}
+	if instrumentType != "hisse" && instrumentType != "fon" {
+		return nil, ErrNotInstrumentBacked
+	}
+
+	quantity, err := s.repo.SumQuantity(ctx, investmentID)
+	if err != nil {
+		return nil, err
+	}
+	if quantity == 0 {
+		return nil, ErrNoQuantity
+	}
+
+	price, err := s.priceSvc.Get(ctx, instrumentType, *inv.SymbolCode, nil)
+	if err != nil {
+		if errors.Is(err, instrumentprices.ErrInstrumentPriceNotFound) {
+			return nil, ErrPriceNotAvailable
+		}
+		return nil, err
+	}
+
+	today := time.Now().Truncate(24 * time.Hour)
+	return s.repo.UpsertAutoValue(ctx, investmentID, quantity*price.Price, today)
 }

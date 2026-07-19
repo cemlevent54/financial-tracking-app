@@ -78,8 +78,12 @@ func main() {
 	creditCardsSvc := creditcards.NewService(creditCardsRepo)
 	creditCardsHandler := creditcards.NewHandler(creditCardsSvc)
 
+	instrumentPricesRepo := instrumentprices.NewRepository(pool)
+	instrumentPricesSvc := instrumentprices.NewService(instrumentPricesRepo)
+	instrumentPricesHandler := instrumentprices.NewHandler(instrumentPricesSvc)
+
 	investmentsRepo := investments.NewRepository(pool)
-	investmentsSvc := investments.NewService(investmentsRepo)
+	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc)
 	investmentsHandler := investments.NewHandler(investmentsSvc)
 
 	exchangeRatesRepo := exchangerates.NewRepository(pool)
@@ -113,10 +117,6 @@ func main() {
 	notificationsRepo := notifications.NewRepository(pool)
 	notificationsSvc := notifications.NewService(notificationsRepo)
 	notificationsHandler := notifications.NewHandler(notificationsSvc)
-
-	instrumentPricesRepo := instrumentprices.NewRepository(pool)
-	instrumentPricesSvc := instrumentprices.NewService(instrumentPricesRepo)
-	instrumentPricesHandler := instrumentprices.NewHandler(instrumentPricesSvc)
 
 	r := internalhttp.NewRouter(pool, authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler, apiKeysHandler, auditLogsHandler, notificationsHandler, instrumentPricesHandler)
 

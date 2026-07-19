@@ -168,6 +168,7 @@ func NewRouter(
 			r.Delete("/{id}/values/{valueId}", investmentsHandler.DeleteValue)
 			r.Get("/{id}/unit-transactions", investmentsHandler.ListUnitTransactions)
 			r.Post("/{id}/unit-transactions", investmentsHandler.CreateUnitTransaction)
+			r.Post("/{id}/compute-value", investmentsHandler.ComputeValue)
 		})
 
 		r.Route("/instrument-prices", func(r chi.Router) {

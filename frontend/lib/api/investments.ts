@@ -177,4 +177,11 @@ export const investmentsApi = {
       headers: authHeaders(token),
     });
   },
+
+  computeValue: async (token: string, investmentId: string) => {
+    return fetchClient(`/investments/${investmentId}/compute-value`, {
+      method: "POST",
+      headers: authHeaders(token),
+    });
+  },
 };

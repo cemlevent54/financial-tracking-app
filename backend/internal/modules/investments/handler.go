@@ -652,3 +652,42 @@ func (h *Handler) CreateUnitTransaction(w http.ResponseWriter, r *http.Request) 
 
 	response.Created(w, t, "Unit transaction recorded")
 }
+
+// ComputeValue godoc
+// @Summary      Hisse/Fon güncel değerini şimdi hesapla (Faz 2.5)
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Yatırım ID"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /investments/{id}/compute-value [post]
+func (h *Handler) ComputeValue(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		return
+	}
+
+	v, err := h.svc.ComputeValue(r.Context(), investmentID, userID)
+	if err != nil {
+		switch err {
+		case ErrSymbolCodeRequired, ErrNotInstrumentBacked, ErrNoQuantity, ErrPriceNotAvailable:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrInvestmentNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.InternalError(w, err)
+		}
+		return
+	}
+
+	response.OK(w, v, "Value computed")
+}

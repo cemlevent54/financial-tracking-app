@@ -75,12 +75,24 @@ func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, as
 
 		value := quantity * price
 
-		_, err = db.Exec(ctx, `
-			INSERT INTO investment_values (id, investment_id, value, value_date, source)
-			VALUES ($1,$2,$3,$4,'auto')
-		`, uuid.New(), t.investmentID, value, today)
+		// Upsert instead of plain insert: if this job (or a manual "Şimdi
+		// Hesapla" click) already wrote an auto value for today, update it in
+		// place rather than piling up duplicate rows for the same day.
+		cmd, err := db.Exec(ctx, `
+			UPDATE investment_values SET value = $1, entered_at = now()
+			WHERE investment_id = $2 AND value_date = $3 AND source = 'auto'
+		`, value, t.investmentID, today)
 		if err != nil {
 			return err
+		}
+		if cmd.RowsAffected() == 0 {
+			_, err = db.Exec(ctx, `
+				INSERT INTO investment_values (id, investment_id, value, value_date, source)
+				VALUES ($1,$2,$3,$4,'auto')
+			`, uuid.New(), t.investmentID, value, today)
+			if err != nil {
+				return err
+			}
 		}
 		created++
 	}

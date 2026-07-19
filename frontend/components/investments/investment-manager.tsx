@@ -10,6 +10,7 @@ import {
   X,
   Check,
   Plus,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,7 @@ export function InvestmentManager() {
     note: "",
   });
   const [addingUnitTx, setAddingUnitTx] = useState(false);
+  const [computingValueId, setComputingValueId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -324,6 +326,20 @@ export function InvestmentManager() {
       toast.error(err instanceof Error ? err.message : "Adet hareketi kaydedilemedi");
     } finally {
       setAddingUnitTx(false);
+    }
+  }
+
+  async function onComputeValue(inv: Investment) {
+    if (!accessToken) return;
+    setComputingValueId(inv.id);
+    try {
+      await investmentsApi.computeValue(accessToken, inv.id);
+      toast.success("Güncel değer hesaplandı");
+      await refreshValues(inv.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Değer hesaplanamadı");
+    } finally {
+      setComputingValueId(null);
     }
   }
 
@@ -774,13 +790,31 @@ export function InvestmentManager() {
                       <div className="mt-3 space-y-3 rounded-md border bg-muted/30 p-3">
                         {inv.symbol_code ? (
                           <div className="space-y-3">
-                            <p className="text-xs text-muted-foreground">
-                              {inv.symbol_code} · Güncel adet:{" "}
-                              <span className="font-medium tabular-nums text-foreground">
-                                {currentQuantity(inv.id) ?? "…"}
-                              </span>{" "}
-                              — değer, günlük cron ile adet × güncel fiyat olarak otomatik hesaplanır.
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-xs text-muted-foreground">
+                                {inv.symbol_code} · Güncel adet:{" "}
+                                <span className="font-medium tabular-nums text-foreground">
+                                  {currentQuantity(inv.id) ?? "…"}
+                                </span>{" "}
+                                — değer her gün 18:20'de otomatik hesaplanır, ya da hemen görmek için
+                                &quot;Şimdi Hesapla&quot;ya bas.
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="ml-auto"
+                                onClick={() => onComputeValue(inv)}
+                                disabled={computingValueId === inv.id}
+                              >
+                                {computingValueId === inv.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-4 w-4" />
+                                )}
+                                Şimdi Hesapla
+                              </Button>
+                            </div>
                             <form
                               onSubmit={(e) => {
                                 e.preventDefault();
