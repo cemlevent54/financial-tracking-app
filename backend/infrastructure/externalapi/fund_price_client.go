@@ -24,10 +24,15 @@ type FundPrice struct {
 	CurrentDate  string
 }
 
+// fonolojiFundResponse mirrors the real GET /v1/funds/{code} shape: the
+// price fields live under a nested "fund" object, alongside a sibling
+// "portfolio" object we don't need.
 type fonolojiFundResponse struct {
-	Code         string  `json:"code"`
-	CurrentPrice float64 `json:"current_price"`
-	CurrentDate  string  `json:"current_date"`
+	Fund struct {
+		Code         string  `json:"code"`
+		CurrentPrice float64 `json:"current_price"`
+		CurrentDate  string  `json:"current_date"`
+	} `json:"fund"`
 }
 
 // FetchFundPrice calls Fonoloji's GET /v1/funds/{code} for a single TEFAS
@@ -81,14 +86,14 @@ func FetchFundPrice(ctx context.Context, code string) (*FundPrice, error) {
 		if err := json.Unmarshal(body, &parsed); err != nil {
 			return nil, fmt.Errorf("fonoloji json parse failed: %w", err)
 		}
-		if parsed.CurrentPrice <= 0 {
+		if parsed.Fund.CurrentPrice <= 0 {
 			return nil, fmt.Errorf("fonoloji reported non-positive price for %s", code)
 		}
 
 		return &FundPrice{
 			Code:         code,
-			CurrentPrice: parsed.CurrentPrice,
-			CurrentDate:  parsed.CurrentDate,
+			CurrentPrice: parsed.Fund.CurrentPrice,
+			CurrentDate:  parsed.Fund.CurrentDate,
 		}, nil
 	}
 
