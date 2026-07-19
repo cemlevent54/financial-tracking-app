@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -24,11 +23,15 @@ type GoldPrice struct {
 	Buy  float64
 }
 
+// collectAPIGoldResponse mirrors the real /economy/goldPrice shape: the
+// numeric price lives in "buying" (a JSON number), not "buy" — "buyingstr"
+// is just its comma-decimal string twin, same pattern as hisseSenedi's
+// lastprice/lastpricestr.
 type collectAPIGoldResponse struct {
 	Success bool `json:"success"`
 	Result  []struct {
-		Name string `json:"name"`
-		Buy  string `json:"buy"`
+		Name   string  `json:"name"`
+		Buying float64 `json:"buying"`
 	} `json:"result"`
 }
 
@@ -74,12 +77,10 @@ func FetchGoldPrices(ctx context.Context) ([]GoldPrice, error) {
 
 	prices := make([]GoldPrice, 0, len(parsed.Result))
 	for _, item := range parsed.Result {
-		raw := strings.ReplaceAll(strings.TrimSpace(item.Buy), ",", ".")
-		buy, err := strconv.ParseFloat(raw, 64)
-		if err != nil || buy <= 0 {
-			continue // "-" gibi parse edilemeyenler (ör. ONS'un sell'i) atlanır
+		if item.Buying <= 0 {
+			continue
 		}
-		prices = append(prices, GoldPrice{Name: item.Name, Buy: buy})
+		prices = append(prices, GoldPrice{Name: item.Name, Buy: item.Buying})
 	}
 
 	return prices, nil
