@@ -83,6 +83,17 @@ func main() {
 		log.Fatalf("cron: fetch_stock_prices kaydı başarısız: %v", err)
 	}
 
+	// Her gün 23:45 — Finnhub'dan ABD hisse fiyatlarını çeker.
+	if _, err := c.AddFunc("45 23 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer jobCancel()
+		if err := jobs.FetchUSStockPrices(jobCtx, pool); err != nil {
+			log.Printf("fetch_us_stock_prices failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: fetch_us_stock_prices kaydı başarısız: %v", err)
+	}
+
 	// Her gün 18:16 — CollectAPI'den döviz kurlarını kod başına çeker (Faz 2.5).
 	if _, err := c.AddFunc("16 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)

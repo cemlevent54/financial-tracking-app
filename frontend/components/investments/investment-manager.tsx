@@ -34,8 +34,11 @@ import {
   type InvestmentUnitTransaction,
   type InstrumentMarket,
 } from "@/lib/api/investments";
-import type { Account } from "@/lib/api/accounts";
-import { exchangeRatesApi } from "@/lib/api/exchange-rates";
+import {
+  transactionsApi,
+} from "@/lib/api/transactions";
+import { categoriesApi, type Category } from "@/lib/api/categories";
+import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { InvestmentTypeDonut } from "./investment-type-donut";
@@ -111,12 +114,20 @@ export function InvestmentManager() {
     Record<string, InvestmentUnitTransaction[]>
   >({});
   const [unitTxForm, setUnitTxForm] = useState({
-    quantity_delta: "",
+    type: "buy" as "buy" | "sell",
+    quantity: "",
+    unitPrice: "",
     transaction_date: todayISO(),
     note: "",
+    syncCash: false,
+    accountId: "",
+    categoryId: "",
   });
   const [addingUnitTx, setAddingUnitTx] = useState(false);
   const [computingValueId, setComputingValueId] = useState<string | null>(null);
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
 
   const [usdRate, setUsdRate] = useState<number | null>(null);
 
@@ -125,8 +136,23 @@ export function InvestmentManager() {
     loadTypes();
     loadInvestments();
     loadUsdRate();
+    loadLookups();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
+
+  async function loadLookups() {
+    if (!accessToken) return;
+    try {
+      const [catRes, accRes] = await Promise.all([
+        categoriesApi.list(accessToken),
+        accountsApi.list(accessToken),
+      ]);
+      setCategories(catRes?.data ?? []);
+      setAccounts(accRes?.data ?? []);
+    } catch {
+      // sessiz hata, toast çok meşgul etmesin
+    }
+  }
 
   async function loadUsdRate() {
     if (!accessToken) return;
@@ -331,7 +357,7 @@ export function InvestmentManager() {
     }
     setExpandedId(inv.id);
     setValueForm({ value: "", value_date: todayISO(), note: "" });
-    setUnitTxForm({ quantity_delta: "", transaction_date: todayISO(), note: "" });
+    setUnitTxForm({ type: "buy", quantity: "", unitPrice: "", transaction_date: todayISO(), note: "", syncCash: false, accountId: "", categoryId: "" });
     if (!accessToken) return;
 
     if (!valuesByInvestment[inv.id]) {
@@ -364,20 +390,52 @@ export function InvestmentManager() {
 
   async function onAddUnitTransaction(inv: Investment) {
     if (!accessToken) return;
-    const qty = parseFloat(unitTxForm.quantity_delta);
-    if (Number.isNaN(qty) || qty === 0) {
-      toast.error("Geçerli bir adet gir (0 olamaz, alım için +, satım için -)");
+    const qty = parseFloat(unitTxForm.quantity);
+    if (Number.isNaN(qty) || qty <= 0) {
+      toast.error("Geçerli bir adet gir (0'dan büyük)");
       return;
     }
+    
+    const quantity_delta = unitTxForm.type === "buy" ? qty : -qty;
+    const isSell = unitTxForm.type === "sell";
+    
+    let totalAmount = 0;
+    if (unitTxForm.syncCash) {
+      if (!unitTxForm.accountId || !unitTxForm.categoryId) {
+        toast.error("Nakit hesabına yansıtmak için Hesap ve Kategori seçmelisiniz");
+        return;
+      }
+      const price = parseFloat(unitTxForm.unitPrice);
+      if (Number.isNaN(price) || price <= 0) {
+        toast.error("Geçerli bir birim fiyat girin");
+        return;
+      }
+      totalAmount = qty * price;
+    }
+
     setAddingUnitTx(true);
     try {
       await investmentsApi.addUnitTransaction(accessToken, inv.id, {
-        quantity_delta: qty,
+        quantity_delta,
         transaction_date: unitTxForm.transaction_date,
         note: unitTxForm.note.trim() === "" ? null : unitTxForm.note,
       });
+
+      if (unitTxForm.syncCash && totalAmount > 0) {
+        await transactionsApi.create(accessToken, {
+          type: isSell ? "income" : "expense", // Satış -> Kasaya para girer (Gelir). Alış -> Kasadan çıkar (Gider)
+          category_id: unitTxForm.categoryId,
+          account_id: unitTxForm.accountId,
+          amount: totalAmount,
+          currency: "TRY", // Şimdilik TRY varsayıldı
+          transaction_date: unitTxForm.transaction_date,
+          status: "paid",
+          note: `Yatırım İşlemi (${inv.name} - ${qty} adet)`,
+        });
+      }
+
       toast.success("Adet hareketi kaydedildi");
-      setUnitTxForm({ quantity_delta: "", transaction_date: todayISO(), note: "" });
+      setUnitTxForm({ type: "buy", quantity: "", unitPrice: "", transaction_date: todayISO(), note: "", syncCash: false, accountId: "", categoryId: "" });
       const res = await investmentsApi.listUnitTransactions(accessToken, inv.id);
       setUnitTxByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
     } catch (err) {
@@ -844,20 +902,49 @@ export function InvestmentManager() {
                                 e.preventDefault();
                                 onAddUnitTransaction(inv);
                               }}
-                              className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+                              className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:items-end"
                             >
                               <div className="space-y-1">
-                                <Label htmlFor={`qty-${inv.id}`}>Adet (+alım/-satım)</Label>
+                                <Label htmlFor={`qty-type-${inv.id}`}>İşlem Yönü</Label>
+                                <select
+                                  id={`qty-type-${inv.id}`}
+                                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                  value={unitTxForm.type}
+                                  onChange={(e) =>
+                                    setUnitTxForm((f) => ({ ...f, type: e.target.value as "buy" | "sell", categoryId: "" }))
+                                  }
+                                >
+                                  <option value="buy">Alış (+)</option>
+                                  <option value="sell">Satış (-)</option>
+                                </select>
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`qty-${inv.id}`}>Adet</Label>
                                 <Input
                                   id={`qty-${inv.id}`}
                                   type="number"
                                   step="0.0001"
-                                  placeholder="ör. 40 veya -30"
-                                  value={unitTxForm.quantity_delta}
+                                  min="0.0001"
+                                  placeholder="ör. 40"
+                                  value={unitTxForm.quantity}
                                   onChange={(e) =>
-                                    setUnitTxForm((f) => ({ ...f, quantity_delta: e.target.value }))
+                                    setUnitTxForm((f) => ({ ...f, quantity: e.target.value }))
                                   }
                                   required
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`qty-price-${inv.id}`}>Birim Fiyat (Opsiyonel)</Label>
+                                <Input
+                                  id={`qty-price-${inv.id}`}
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  placeholder="ör. 3.50"
+                                  value={unitTxForm.unitPrice}
+                                  onChange={(e) =>
+                                    setUnitTxForm((f) => ({ ...f, unitPrice: e.target.value }))
+                                  }
                                 />
                               </div>
                               <div className="space-y-1">
@@ -872,7 +959,7 @@ export function InvestmentManager() {
                                   required
                                 />
                               </div>
-                              <div className="space-y-1">
+                              <div className="space-y-1 lg:col-span-4">
                                 <Label htmlFor={`qty-note-${inv.id}`}>Not (opsiyonel)</Label>
                                 <Input
                                   id={`qty-note-${inv.id}`}
@@ -882,14 +969,81 @@ export function InvestmentManager() {
                                   }
                                 />
                               </div>
-                              <Button type="submit" size="sm" disabled={addingUnitTx}>
-                                {addingUnitTx ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Plus className="h-4 w-4" />
+
+                              <div className="space-y-2 lg:col-span-4 rounded-md border p-3">
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    id={`qty-sync-${inv.id}`}
+                                    className="h-4 w-4 rounded border-gray-300"
+                                    checked={unitTxForm.syncCash}
+                                    onChange={(e) =>
+                                      setUnitTxForm((f) => ({ ...f, syncCash: e.target.checked }))
+                                    }
+                                  />
+                                  <Label htmlFor={`qty-sync-${inv.id}`}>
+                                    Bu işlemi Nakit Cüzdanıma (Gelir/Gider olarak) yansıt
+                                  </Label>
+                                </div>
+                                {unitTxForm.syncCash && (
+                                  <div className="grid gap-2 sm:grid-cols-2 mt-2">
+                                    <select
+                                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                      value={unitTxForm.accountId}
+                                      onChange={(e) =>
+                                        setUnitTxForm((f) => ({ ...f, accountId: e.target.value }))
+                                      }
+                                      required
+                                    >
+                                      <option value="" disabled>Hesap Seçin</option>
+                                      {accounts.map((a) => (
+                                        <option key={a.id} value={a.id}>
+                                          {a.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <select
+                                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                      value={unitTxForm.categoryId}
+                                      onChange={(e) =>
+                                        setUnitTxForm((f) => ({ ...f, categoryId: e.target.value }))
+                                      }
+                                      required
+                                    >
+                                      <option value="" disabled>Kategori Seçin</option>
+                                      {categories
+                                        .filter(
+                                          (c) => c.type === (unitTxForm.type === "buy" ? "expense" : "income")
+                                        )
+                                        .map((c) => (
+                                          <option key={c.id} value={c.id}>
+                                            {c.name}
+                                          </option>
+                                        ))}
+                                    </select>
+                                    <p className="sm:col-span-2 text-xs text-muted-foreground mt-1">
+                                      Toplam Tutar:{" "}
+                                      {unitTxForm.quantity && unitTxForm.unitPrice
+                                        ? (parseFloat(unitTxForm.quantity) * parseFloat(unitTxForm.unitPrice)).toLocaleString("tr-TR")
+                                        : 0}{" "}
+                                      TL 
+                                      {unitTxForm.type === "buy"
+                                        ? " hesabınızdan çıkacak (Gider)."
+                                        : " hesabınıza eklenecek (Gelir)."}
+                                    </p>
+                                  </div>
                                 )}
-                                Kaydet
-                              </Button>
+                              </div>
+                              <div className="lg:col-span-4 flex justify-end">
+                                <Button type="submit" size="sm" disabled={addingUnitTx}>
+                                  {addingUnitTx ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Plus className="h-4 w-4" />
+                                  )}
+                                  Kaydet
+                                </Button>
+                              </div>
                             </form>
                           </div>
                         ) : (

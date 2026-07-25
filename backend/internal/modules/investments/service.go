@@ -346,7 +346,12 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		return nil, ErrNoQuantity
 	}
 
-	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, *inv.SymbolCode)
+	market := "TR"
+	if inv.InstrumentMarket != nil && *inv.InstrumentMarket != "" {
+		market = *inv.InstrumentMarket
+	}
+
+	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, *inv.SymbolCode)
 	if err != nil {
 		return nil, err
 	}
@@ -355,12 +360,21 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	if instrumentType == "fon" {
 		source = "fonoloji"
 	}
+	if market == "US" {
+		source = "finnhub"
+	}
+
+	currency := "TRY"
+	if market == "US" {
+		currency = "USD"
+	}
+
 	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
 		InstrumentCode: *inv.SymbolCode,
 		InstrumentType: instrumentType,
-		Market:         "TR",
+		Market:         market,
 		Price:          price,
-		Currency:       "TRY",
+		Currency:       currency,
 		PriceDate:      priceDate,
 		Source:         source,
 	}); err != nil {
@@ -373,13 +387,21 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 
 // fetchLivePrice calls the right CollectAPI/Fonoloji endpoint for the given
 // instrument type and returns the price plus the date it's quoted for:
-// hisse (CollectAPI /hisseSenedi), fon (Fonoloji /v1/funds/{code}), doviz
+// hisse (CollectAPI /hisseSenedi or Finnhub for US), fon (Fonoloji /v1/funds/{code}), doviz
 // (CollectAPI /economy/exchange), altin (CollectAPI /economy/goldPrice).
-func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, symbolCode string) (float64, time.Time, error) {
+func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, market, symbolCode string) (float64, time.Time, error) {
 	today := time.Now().Truncate(24 * time.Hour)
 
 	switch instrumentType {
 	case "hisse":
+		if market == "US" {
+			quote, err := externalapi.FetchUSStockPrice(ctx, symbolCode)
+			if err != nil {
+				return 0, time.Time{}, err
+			}
+			return quote.C, today, nil
+		}
+
 		stocks, err := externalapi.FetchBISTStocks(ctx)
 		if err != nil {
 			return 0, time.Time{}, err
@@ -392,6 +414,14 @@ func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, 
 		return 0, time.Time{}, ErrPriceNotAvailable
 
 	case "fon":
+		if market == "US" {
+			quote, err := externalapi.FetchUSStockPrice(ctx, symbolCode)
+			if err != nil {
+				return 0, time.Time{}, err
+			}
+			return quote.C, today, nil
+		}
+
 		fund, err := externalapi.FetchFundPrice(ctx, symbolCode)
 		if err != nil {
 			return 0, time.Time{}, err

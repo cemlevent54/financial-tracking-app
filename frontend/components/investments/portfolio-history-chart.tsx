@@ -142,7 +142,7 @@ export function PortfolioHistoryChart() {
                 type="monotone"
                 dataKey={TOTAL_KEY}
                 name="Toplam Portföy"
-                stroke="hsl(var(--primary))"
+                stroke="#EF4444"
                 strokeWidth={3}
                 dot={false}
                 connectNulls={false}
