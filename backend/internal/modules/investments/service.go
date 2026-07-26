@@ -381,8 +381,16 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		return nil, err
 	}
 
+	autoValue := quantity * price
+	if market == "US" {
+		usdRate, err := externalapi.FetchExchangeRate(ctx, "USD")
+		if err == nil && usdRate != nil && usdRate.Price > 0 {
+			autoValue = quantity * price * usdRate.Price
+		}
+	}
+
 	today := time.Now().Truncate(24 * time.Hour)
-	return s.repo.UpsertAutoValue(ctx, investmentID, quantity*price, today)
+	return s.repo.UpsertAutoValue(ctx, investmentID, autoValue, today)
 }
 
 // fetchLivePrice calls the right CollectAPI/Fonoloji endpoint for the given

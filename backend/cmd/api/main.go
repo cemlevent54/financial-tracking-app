@@ -67,8 +67,6 @@ func main() {
 	accountsHandler := accounts.NewHandler(accountsSvc)
 
 	transactionsRepo := transactions.NewRepository(pool)
-	transactionsSvc := transactions.NewService(transactionsRepo)
-	transactionsHandler := transactions.NewHandler(transactionsSvc)
 
 	recurringRulesRepo := recurringrules.NewRepository(pool)
 	recurringRulesSvc := recurringrules.NewService(recurringRulesRepo)
@@ -89,6 +87,9 @@ func main() {
 	exchangeRatesRepo := exchangerates.NewRepository(pool)
 	exchangeRatesSvc := exchangerates.NewService(exchangeRatesRepo)
 	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
+
+	transactionsSvc := transactions.NewService(transactionsRepo, exchangeRatesSvc)
+	transactionsHandler := transactions.NewHandler(transactionsSvc)
 
 	netWorthRepo := networth.NewRepository(pool)
 	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)

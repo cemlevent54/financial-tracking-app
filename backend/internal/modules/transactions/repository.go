@@ -36,6 +36,9 @@ type Repository interface {
 	// for the account yet, or if its currency doesn't match — auto-adjusting
 	// without a baseline or across currencies would be a guess, not a fact.
 	AdjustAccountBalance(ctx context.Context, accountID uuid.UUID, deltaSigned float64, currency, note string) error
+
+	// GetAccountCurrency returns the currency code of the given account.
+	GetAccountCurrency(ctx context.Context, accountID uuid.UUID) (string, error)
 }
 
 type transactionRepository struct {
@@ -175,7 +178,7 @@ func (r *transactionRepository) AdjustAccountBalance(ctx context.Context, accoun
 	}
 
 	if latestCurrency != currency {
-		return nil
+		return errors.New("currency mismatch: adjust account balance expects the exact account currency")
 	}
 
 	_, err = r.db.Exec(ctx, `
@@ -183,4 +186,13 @@ func (r *transactionRepository) AdjustAccountBalance(ctx context.Context, accoun
 		VALUES ($1, $2, $3, $4, CURRENT_DATE, $5)
 	`, uuid.New(), accountID, latestBalance+deltaSigned, currency, note)
 	return err
+}
+
+func (r *transactionRepository) GetAccountCurrency(ctx context.Context, accountID uuid.UUID) (string, error) {
+	var currency string
+	err := r.db.QueryRow(ctx, "SELECT currency FROM accounts WHERE id = $1", accountID).Scan(&currency)
+	if err != nil {
+		return "", err
+	}
+	return currency, nil
 }

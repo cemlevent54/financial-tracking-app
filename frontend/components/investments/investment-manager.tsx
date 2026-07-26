@@ -427,7 +427,7 @@ export function InvestmentManager() {
           category_id: unitTxForm.categoryId,
           account_id: unitTxForm.accountId,
           amount: totalAmount,
-          currency: "TRY", // Şimdilik TRY varsayıldı
+          currency: inv.currency || "TRY", // Yatırımın kendi para biriminden (Örn: USD) düş veya ekle
           transaction_date: unitTxForm.transaction_date,
           status: "paid",
           note: `Yatırım İşlemi (${inv.name} - ${qty} adet)`,
@@ -1026,7 +1026,7 @@ export function InvestmentManager() {
                                       {unitTxForm.quantity && unitTxForm.unitPrice
                                         ? (parseFloat(unitTxForm.quantity) * parseFloat(unitTxForm.unitPrice)).toLocaleString("tr-TR")
                                         : 0}{" "}
-                                      TL 
+                                      {inv.currency || "TRY"} 
                                       {unitTxForm.type === "buy"
                                         ? " hesabınızdan çıkacak (Gider)."
                                         : " hesabınıza eklenecek (Gelir)."}

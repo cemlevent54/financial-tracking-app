@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/exchangerates"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,11 +69,35 @@ type Service interface {
 }
 
 type transactionService struct {
-	repo Repository
+	repo    Repository
+	rateSvc exchangerates.Service
 }
 
-func NewService(repo Repository) Service {
-	return &transactionService{repo: repo}
+func NewService(repo Repository, rateSvc exchangerates.Service) Service {
+	return &transactionService{repo: repo, rateSvc: rateSvc}
+}
+
+func (s *transactionService) adjustBalanceWithCrossCurrency(ctx context.Context, accountID uuid.UUID, deltaSigned float64, txCurrency string) error {
+	accCurrency, err := s.repo.GetAccountCurrency(ctx, accountID)
+	if err != nil {
+		return err
+	}
+
+	netDelta := deltaSigned
+	if accCurrency != txCurrency {
+		rate, err := s.rateSvc.Latest(ctx, "USD")
+		if err != nil {
+			return err
+		}
+		
+		if txCurrency == "USD" && accCurrency == "TRY" {
+			netDelta = deltaSigned * rate.Rate
+		} else if txCurrency == "TRY" && accCurrency == "USD" {
+			netDelta = deltaSigned / rate.Rate
+		}
+	}
+
+	return s.repo.AdjustAccountBalance(ctx, accountID, netDelta, accCurrency, autoBalanceNote)
 }
 
 func validateType(t string) error {
@@ -140,7 +165,7 @@ func (s *transactionService) Create(ctx context.Context, userID uuid.UUID, in Cr
 	}
 
 	if t.Status == "paid" && t.AccountID != nil {
-		if err := s.repo.AdjustAccountBalance(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency, autoBalanceNote); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency); err != nil {
 			return nil, err
 		}
 	}
@@ -207,12 +232,12 @@ func (s *transactionService) Update(ctx context.Context, id, userID uuid.UUID, i
 	// Undo whatever the old paid state contributed, then (re)apply the new
 	// one — correct even if the account, amount, type or status changed.
 	if old.Status == "paid" && old.AccountID != nil {
-		if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency); err != nil {
 			return nil, err
 		}
 	}
 	if t.Status == "paid" && t.AccountID != nil {
-		if err := s.repo.AdjustAccountBalance(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency, autoBalanceNote); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency); err != nil {
 			return nil, err
 		}
 	}
@@ -238,11 +263,11 @@ func (s *transactionService) UpdateStatus(ctx context.Context, id, userID uuid.U
 	if old.Status != status && old.AccountID != nil {
 		switch {
 		case old.Status != "paid" && status == "paid":
-			if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+			if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, signedAmount(old.Type, old.Amount), old.Currency); err != nil {
 				return nil, err
 			}
 		case old.Status == "paid" && status != "paid":
-			if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+			if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency); err != nil {
 				return nil, err
 			}
 		}
@@ -262,7 +287,7 @@ func (s *transactionService) Delete(ctx context.Context, id, userID uuid.UUID) e
 	}
 
 	if old.Status == "paid" && old.AccountID != nil {
-		if err := s.repo.AdjustAccountBalance(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency, autoBalanceNote); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency); err != nil {
 			return err
 		}
 	}

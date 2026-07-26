@@ -7,7 +7,7 @@ CREATE TABLE instrument_prices (
     price           NUMERIC(14,4) NOT NULL,
     currency        TEXT NOT NULL DEFAULT 'TRY' CHECK (currency IN ('TRY','USD')),
     price_date      DATE NOT NULL,
-    source          TEXT NOT NULL CHECK (source IN ('collectapi','fonoloji','manual')),
+    source          TEXT NOT NULL CHECK (source IN ('collectapi','fonoloji','manual','finnhub')),
     fetched_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (instrument_code, instrument_type, price_date)
 );
