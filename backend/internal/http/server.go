@@ -169,6 +169,8 @@ func NewRouter(
 			r.Get("/{id}/unit-transactions", investmentsHandler.ListUnitTransactions)
 			r.Post("/{id}/unit-transactions", investmentsHandler.CreateUnitTransaction)
 			r.Post("/{id}/compute-value", investmentsHandler.ComputeValue)
+			r.Post("/compute-all", investmentsHandler.ComputeAllAsync)
+			r.Get("/compute-all/{taskID}", investmentsHandler.GetComputeAllStatus)
 			r.Get("/test-finnhub", investmentsHandler.TestFinnhub)
 		})
 

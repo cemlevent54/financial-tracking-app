@@ -1,6 +1,7 @@
 package investments
 
 import (
+	"context"
 	"encoding/json"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/http/middleware"
@@ -715,4 +716,58 @@ func (h *Handler) TestFinnhub(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.OK(w, quote, "Finnhub quote fetched successfully")
+}
+
+// ComputeAllAsync godoc
+// @Summary      Tüm yatırımların değerini arka planda asenkron olarak hesapla
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Success      202 {object} response.APIResponse
+// @Router       /investments/compute-all [post]
+func (h *Handler) ComputeAllAsync(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	taskID := uuid.New().String()
+	// Toplam sayı arka planda doldurulacak
+	CreateComputeTask(taskID, 0)
+
+	// Goroutine ile arka plan işlemini başlat
+	go h.svc.ProcessComputeAllAsync(context.Background(), taskID, userID)
+
+	response.OK(w, map[string]string{"task_id": taskID}, "Background compute task started")
+}
+
+// GetComputeAllStatus godoc
+// @Summary      Asenkron hesaplama görevinin durumunu sorgula
+// @Tags         investments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        taskID path string true "Task ID"
+// @Success      200 {object} response.APIResponse
+// @Router       /investments/compute-all/{taskID} [get]
+func (h *Handler) GetComputeAllStatus(w http.ResponseWriter, r *http.Request) {
+	_, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	taskID := chi.URLParam(r, "taskID")
+	if taskID == "" {
+		response.Error(w, http.StatusBadRequest, "taskID is required")
+		return
+	}
+
+	task, exists := GetComputeTask(taskID)
+	if !exists {
+		response.Error(w, http.StatusNotFound, "Task not found")
+		return
+	}
+
+	response.OK(w, task, "Task status fetched")
 }

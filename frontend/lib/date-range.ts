@@ -32,12 +32,22 @@ export function computeRange(
   switch (preset) {
     case "today":
       return { from: todayISO(), to: todayISO() };
-    case "month":
-      return { from: `${year}-${pad(now.getMonth() + 1)}-01`, to: todayISO() };
+    case "month": {
+      const fromDate = new Date(year, now.getMonth(), 1);
+      if (toISO(fromDate) === todayISO()) {
+        fromDate.setDate(0); // Ayın 1'i ise grafiğin çizilebilmesi için önceki ayın son gününü başlangıç yap
+      }
+      return { from: toISO(fromDate), to: todayISO() };
+    }
     case "year":
       return { from: `${year}-01-01`, to: `${year}-12-31` };
-    case "ytd":
-      return { from: `${year}-01-01`, to: todayISO() };
+    case "ytd": {
+      const fromDate = new Date(year, 0, 1);
+      if (toISO(fromDate) === todayISO()) {
+        fromDate.setDate(0); // 1 Ocak ise 31 Aralık'ı başlangıç yap
+      }
+      return { from: toISO(fromDate), to: todayISO() };
+    }
     case "custom":
       return { from: customFrom || todayISO(), to: customTo || todayISO() };
   }

@@ -57,6 +57,7 @@ type Service interface {
 	// upserts it as today's source='auto' investment_values row, instead of
 	// waiting for the daily cron.
 	ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error)
+	ProcessComputeAllAsync(ctx context.Context, taskID string, userID uuid.UUID)
 }
 
 type investmentService struct {
@@ -343,7 +344,8 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		return nil, err
 	}
 	if quantity == 0 {
-		return nil, ErrNoQuantity
+		today := time.Now().Truncate(24 * time.Hour)
+		return s.repo.UpsertAutoValue(ctx, investmentID, 0, today)
 	}
 
 	market := "TR"
@@ -463,4 +465,53 @@ func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, 
 	default:
 		return 0, time.Time{}, ErrNotInstrumentBacked
 	}
+}
+
+func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID string, userID uuid.UUID) {
+	// Goroutine içinde çalıştığı için recovery mekanizması
+	defer func() {
+		if r := recover(); r != nil {
+			UpdateComputeTask(taskID, func(t *ComputeTask) {
+				t.Status = TaskStatusFailed
+			})
+		}
+	}()
+
+	investments, err := s.List(ctx, userID)
+	if err != nil {
+		UpdateComputeTask(taskID, func(t *ComputeTask) {
+			t.Status = TaskStatusFailed
+		})
+		return
+	}
+
+	var computeableInvs []models.Investment
+	for _, inv := range investments {
+		if inv.IsActive && inv.SymbolCode != nil && *inv.SymbolCode != "" {
+			computeableInvs = append(computeableInvs, inv)
+		}
+	}
+
+	UpdateComputeTask(taskID, func(t *ComputeTask) {
+		t.Total = len(computeableInvs)
+	})
+
+	for _, inv := range computeableInvs {
+		// Hafif bekleme (Rate limit için)
+		time.Sleep(1 * time.Second)
+
+		_, err := s.ComputeValue(ctx, inv.ID, userID)
+		UpdateComputeTask(taskID, func(t *ComputeTask) {
+			t.Processed++
+			if err != nil {
+				t.ErrorCount++
+			} else {
+				t.SuccessCount++
+			}
+		})
+	}
+
+	UpdateComputeTask(taskID, func(t *ComputeTask) {
+		t.Status = TaskStatusCompleted
+	})
 }

@@ -14,6 +14,17 @@ export interface InvestmentTypeInput {
   color_hex: string;
 }
 
+export interface ComputeTask {
+  id: string;
+  status: "running" | "completed" | "failed";
+  total: number;
+  processed: number;
+  success_count: number;
+  error_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export type InstrumentMarket = "TR" | "US";
 
 export interface Investment {
@@ -183,6 +194,20 @@ export const investmentsApi = {
   computeValue: async (token: string, investmentId: string) => {
     return fetchClient(`/investments/${investmentId}/compute-value`, {
       method: "POST",
+      headers: authHeaders(token),
+    });
+  },
+
+  computeAllAsync: async (token: string) => {
+    return fetchClient(`/investments/compute-all`, {
+      method: "POST",
+      headers: authHeaders(token),
+    });
+  },
+
+  getComputeAllStatus: async (token: string, taskId: string) => {
+    return fetchClient(`/investments/compute-all/${taskId}`, {
+      method: "GET",
       headers: authHeaders(token),
     });
   },

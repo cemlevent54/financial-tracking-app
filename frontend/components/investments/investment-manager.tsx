@@ -33,6 +33,7 @@ import {
   type InvestmentValue,
   type InvestmentUnitTransaction,
   type InstrumentMarket,
+  type ComputeTask,
 } from "@/lib/api/investments";
 import {
   transactionsApi,
@@ -98,6 +99,8 @@ export function InvestmentManager() {
   const [editInvForm, setEditInvForm] = useState<InvestmentInput>(emptyInvForm);
   const [savingInvId, setSavingInvId] = useState<string | null>(null);
   const [deletingInvId, setDeletingInvId] = useState<string | null>(null);
+  const [isComputingAll, setIsComputingAll] = useState(false);
+  const [computeTask, setComputeTask] = useState<ComputeTask | null>(null);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [valuesByInvestment, setValuesByInvestment] = useState<Record<string, InvestmentValue[]>>({});
@@ -459,6 +462,49 @@ export function InvestmentManager() {
     }
   }
 
+  async function handleComputeAll() {
+    if (!accessToken) return;
+    setIsComputingAll(true);
+    setComputeTask(null);
+
+    try {
+      const res = await investmentsApi.computeAllAsync(accessToken);
+      const taskId = res.data?.task_id;
+      if (!taskId) throw new Error("Task ID alınamadı");
+
+      const intervalId = setInterval(async () => {
+        try {
+          const statusRes = await investmentsApi.getComputeAllStatus(accessToken, taskId);
+          const task = statusRes.data as ComputeTask;
+          setComputeTask(task);
+
+          if (task.status === "completed" || task.status === "failed") {
+            clearInterval(intervalId);
+            setIsComputingAll(false);
+            
+            await loadInvestments(); // Değerleri yenile
+            
+            if (task.status === "completed") {
+              toast.success(`${task.success_count} yatırım güncellendi, ${task.error_count} hata.`);
+            } else {
+              toast.error("Toplu hesaplama görevi başarısız oldu.");
+            }
+            setTimeout(() => setComputeTask(null), 3000);
+          }
+        } catch (err) {
+          console.error("Polling error", err);
+          clearInterval(intervalId);
+          setIsComputingAll(false);
+          toast.error("Durum sorgulanamadı.");
+        }
+      }, 1500);
+
+    } catch (err) {
+      toast.error("Toplu hesaplama başlatılamadı.");
+      setIsComputingAll(false);
+    }
+  }
+
   async function onAddValue(inv: Investment) {
     if (!accessToken) return;
     const amount = parseFloat(valueForm.value);
@@ -593,9 +639,26 @@ export function InvestmentManager() {
       <PortfolioHistoryChart />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Yatırımlar</CardTitle>
-          <CardDescription>Varlıklarını ve güncel değerlerini yönet.</CardDescription>
+        <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
+          <div>
+            <CardTitle>Yatırımlar</CardTitle>
+            <CardDescription className="mt-1">Varlıklarını ve güncel değerlerini yönet.</CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleComputeAll}
+            disabled={isComputingAll || invLoading}
+          >
+            {isComputingAll ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4 mr-2" />
+            )}
+            {computeTask && computeTask.total > 0 
+              ? `Hesaplanıyor (${computeTask.processed}/${computeTask.total})` 
+              : "Tümünü Hesapla"}
+          </Button>
         </CardHeader>
         <CardContent className="space-y-6">
           <form
