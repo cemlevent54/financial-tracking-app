@@ -85,7 +85,7 @@ func (s *transactionService) adjustBalanceWithCrossCurrency(ctx context.Context,
 
 	netDelta := deltaSigned
 	if accCurrency != txCurrency {
-		rate, err := s.rateSvc.Latest(ctx, "USD")
+		rate, err := s.rateSvc.Latest(ctx, "USDTRY")
 		if err != nil {
 			return err
 		}

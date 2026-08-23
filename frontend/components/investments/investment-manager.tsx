@@ -44,6 +44,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { InvestmentTypeDonut } from "./investment-type-donut";
 import { PortfolioHistoryChart } from "./portfolio-history-chart";
+import { exchangeRatesApi } from "@/lib/api/exchange-rates";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -120,6 +121,7 @@ export function InvestmentManager() {
     type: "buy" as "buy" | "sell",
     quantity: "",
     unitPrice: "",
+    totalAmount: "",
     transaction_date: todayISO(),
     note: "",
     syncCash: false,
@@ -360,7 +362,7 @@ export function InvestmentManager() {
     }
     setExpandedId(inv.id);
     setValueForm({ value: "", value_date: todayISO(), note: "" });
-    setUnitTxForm({ type: "buy", quantity: "", unitPrice: "", transaction_date: todayISO(), note: "", syncCash: false, accountId: "", categoryId: "" });
+    setUnitTxForm({ type: "buy", quantity: "", unitPrice: "", totalAmount: "", transaction_date: todayISO(), note: "", syncCash: false, accountId: "", categoryId: "" });
     if (!accessToken) return;
 
     if (!valuesByInvestment[inv.id]) {
@@ -408,12 +410,18 @@ export function InvestmentManager() {
         toast.error("Nakit hesabına yansıtmak için Hesap ve Kategori seçmelisiniz");
         return;
       }
-      const price = parseFloat(unitTxForm.unitPrice);
-      if (Number.isNaN(price) || price <= 0) {
-        toast.error("Geçerli bir birim fiyat girin");
-        return;
+      
+      const parsedTotal = parseFloat(unitTxForm.totalAmount);
+      if (!Number.isNaN(parsedTotal) && parsedTotal > 0) {
+        totalAmount = parsedTotal;
+      } else {
+        const price = parseFloat(unitTxForm.unitPrice);
+        if (Number.isNaN(price) || price <= 0) {
+          toast.error("Geçerli bir birim fiyat veya toplam tutar girin");
+          return;
+        }
+        totalAmount = qty * price;
       }
-      totalAmount = qty * price;
     }
 
     setAddingUnitTx(true);
@@ -438,7 +446,7 @@ export function InvestmentManager() {
       }
 
       toast.success("Adet hareketi kaydedildi");
-      setUnitTxForm({ type: "buy", quantity: "", unitPrice: "", transaction_date: todayISO(), note: "", syncCash: false, accountId: "", categoryId: "" });
+      setUnitTxForm({ type: "buy", quantity: "", unitPrice: "", totalAmount: "", transaction_date: todayISO(), note: "", syncCash: false, accountId: "", categoryId: "" });
       const res = await investmentsApi.listUnitTransactions(accessToken, inv.id);
       setUnitTxByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
     } catch (err) {
@@ -990,14 +998,21 @@ export function InvestmentManager() {
                                   min="0.0001"
                                   placeholder="ör. 40"
                                   value={unitTxForm.quantity}
-                                  onChange={(e) =>
-                                    setUnitTxForm((f) => ({ ...f, quantity: e.target.value }))
-                                  }
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setUnitTxForm((f) => {
+                                      let newTotal = f.totalAmount;
+                                      if (val && f.unitPrice) {
+                                        newTotal = (parseFloat(val) * parseFloat(f.unitPrice)).toFixed(2);
+                                      }
+                                      return { ...f, quantity: val, totalAmount: newTotal };
+                                    });
+                                  }}
                                   required
                                 />
                               </div>
                               <div className="space-y-1">
-                                <Label htmlFor={`qty-price-${inv.id}`}>Birim Fiyat (Opsiyonel)</Label>
+                                <Label htmlFor={`qty-price-${inv.id}`}>Birim Fiyat (Ops.)</Label>
                                 <Input
                                   id={`qty-price-${inv.id}`}
                                   type="number"
@@ -1005,9 +1020,40 @@ export function InvestmentManager() {
                                   min="0"
                                   placeholder="ör. 3.50"
                                   value={unitTxForm.unitPrice}
-                                  onChange={(e) =>
-                                    setUnitTxForm((f) => ({ ...f, unitPrice: e.target.value }))
-                                  }
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setUnitTxForm((f) => {
+                                      let newQty = f.quantity;
+                                      let newTotal = f.totalAmount;
+                                      if (val && f.quantity) {
+                                        newTotal = (parseFloat(f.quantity) * parseFloat(val)).toFixed(2);
+                                      } else if (val && f.totalAmount && !f.quantity) {
+                                        newQty = (parseFloat(f.totalAmount) / parseFloat(val)).toFixed(4);
+                                      }
+                                      return { ...f, unitPrice: val, quantity: newQty, totalAmount: newTotal };
+                                    });
+                                  }}
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`qty-total-${inv.id}`}>Toplam Tutar (Ops.)</Label>
+                                <Input
+                                  id={`qty-total-${inv.id}`}
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  placeholder="ör. 150"
+                                  value={unitTxForm.totalAmount}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setUnitTxForm((f) => {
+                                      let newQty = f.quantity;
+                                      if (val && f.unitPrice) {
+                                        newQty = (parseFloat(val) / parseFloat(f.unitPrice)).toFixed(4);
+                                      }
+                                      return { ...f, totalAmount: val, quantity: newQty };
+                                    });
+                                  }}
                                 />
                               </div>
                               <div className="space-y-1">
@@ -1022,7 +1068,7 @@ export function InvestmentManager() {
                                   required
                                 />
                               </div>
-                              <div className="space-y-1 lg:col-span-4">
+                              <div className="space-y-1 lg:col-span-3">
                                 <Label htmlFor={`qty-note-${inv.id}`}>Not (opsiyonel)</Label>
                                 <Input
                                   id={`qty-note-${inv.id}`}
@@ -1089,7 +1135,7 @@ export function InvestmentManager() {
                                       {unitTxForm.quantity && unitTxForm.unitPrice
                                         ? (parseFloat(unitTxForm.quantity) * parseFloat(unitTxForm.unitPrice)).toLocaleString("tr-TR")
                                         : 0}{" "}
-                                      {inv.currency || "TRY"} 
+                                      {accounts.find(a => a.id === unitTxForm.accountId)?.currency || "TRY"}
                                       {unitTxForm.type === "buy"
                                         ? " hesabınızdan çıkacak (Gider)."
                                         : " hesabınıza eklenecek (Gelir)."}
