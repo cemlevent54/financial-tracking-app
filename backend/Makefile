@@ -1,7 +1,7 @@
 # Backend Makefile (SPEC §3.2.5)
 # DATABASE_URL .env'den okunur; make komutlarına ortamdan geçirilmeli.
 
-.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger
+.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger reset-data
 
 run:
 	go run ./cmd/api
@@ -28,6 +28,11 @@ migrate-version:
 # Yeni migration iskeleti üretmek için golang-migrate CLI gerekir (opsiyonel):
 #   migrate create -ext sql -dir infrastructure/db/migrations -seq $(name)
 # CLI yoksa .up.sql / .down.sql çiftini elle oluştur.
+
+# users dışındaki tüm tabloların verisini siler (şema ve migration versiyonu kalır).
+# Önce kuru çalıştırma için: go run ./cmd/resetdb
+reset-data:
+	go run ./cmd/resetdb --yes
 
 # Seed (referans veri) — idempotent, manuel tetiklenir (SPEC §3.2.6).
 seed:
