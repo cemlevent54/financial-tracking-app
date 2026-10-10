@@ -400,6 +400,16 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		market = *inv.InstrumentMarket
 	}
 
+	// US fiyatları USD'dir; kur yoksa hiçbir şey yazma (ham USD fiyatı TRY gibi
+	// kaydedilmemeli) ve fiyat API'sine boşuna istek atma.
+	var usdTry float64
+	if market == "US" {
+		usdTry, err = s.usdTryRate(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, *inv.SymbolCode)
 	if err != nil {
 		return nil, err
@@ -414,14 +424,8 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	}
 
 	currency := "TRY"
-	var usdTry float64
 	if market == "US" {
 		currency = "USD"
-		// Kur yoksa hiçbir şey yazma: ham USD fiyatı TRY gibi kaydedilmemeli.
-		usdTry, err = s.usdTryRate(ctx)
-		if err != nil {
-			return nil, err
-		}
 	}
 
 	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
