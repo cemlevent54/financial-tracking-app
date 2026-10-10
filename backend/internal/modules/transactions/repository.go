@@ -49,13 +49,13 @@ func NewRepository(db *pgxpool.Pool) Repository {
 	return &transactionRepository{db: db}
 }
 
-const selectColumns = `id, user_id, type, category_id, account_id, amount, currency,
+const selectColumns = `id, user_id, type, transfer_direction, category_id, account_id, amount, currency,
 	transaction_date, status, is_recurring, recurring_rule_id, note, entered_at, updated_at`
 
 func scanTransaction(row pgx.Row) (*models.Transaction, error) {
 	var t models.Transaction
 	err := row.Scan(
-		&t.ID, &t.UserID, &t.Type, &t.CategoryID, &t.AccountID, &t.Amount, &t.Currency,
+		&t.ID, &t.UserID, &t.Type, &t.TransferDirection, &t.CategoryID, &t.AccountID, &t.Amount, &t.Currency,
 		&t.TransactionDate, &t.Status, &t.IsRecurring, &t.RecurringRuleID, &t.Note, &t.EnteredAt, &t.UpdatedAt,
 	)
 	if err != nil {
@@ -69,12 +69,12 @@ func scanTransaction(row pgx.Row) (*models.Transaction, error) {
 
 func (r *transactionRepository) Create(ctx context.Context, t *models.Transaction) error {
 	q := `INSERT INTO transactions (id, user_id, type, category_id, account_id, amount, currency,
-		transaction_date, status, is_recurring, recurring_rule_id, note)
-	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		transaction_date, status, is_recurring, recurring_rule_id, note, transfer_direction)
+	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 	      RETURNING entered_at, updated_at`
 	return r.db.QueryRow(ctx, q,
 		t.ID, t.UserID, t.Type, t.CategoryID, t.AccountID, t.Amount, t.Currency,
-		t.TransactionDate, t.Status, t.IsRecurring, t.RecurringRuleID, t.Note,
+		t.TransactionDate, t.Status, t.IsRecurring, t.RecurringRuleID, t.Note, t.TransferDirection,
 	).Scan(&t.EnteredAt, &t.UpdatedAt)
 }
 
@@ -114,7 +114,7 @@ func (r *transactionRepository) List(ctx context.Context, userID uuid.UUID, f Li
 	for rows.Next() {
 		var t models.Transaction
 		if err := rows.Scan(
-			&t.ID, &t.UserID, &t.Type, &t.CategoryID, &t.AccountID, &t.Amount, &t.Currency,
+			&t.ID, &t.UserID, &t.Type, &t.TransferDirection, &t.CategoryID, &t.AccountID, &t.Amount, &t.Currency,
 			&t.TransactionDate, &t.Status, &t.IsRecurring, &t.RecurringRuleID, &t.Note, &t.EnteredAt, &t.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -131,10 +131,10 @@ func (r *transactionRepository) GetByID(ctx context.Context, id, userID uuid.UUI
 
 func (r *transactionRepository) Update(ctx context.Context, t *models.Transaction) error {
 	q := `UPDATE transactions SET type=$1, category_id=$2, account_id=$3, amount=$4, currency=$5,
-	      transaction_date=$6, status=$7, note=$8
+	      transaction_date=$6, status=$7, note=$8, transfer_direction=$11
 	      WHERE id=$9 AND user_id=$10 RETURNING updated_at`
 	err := r.db.QueryRow(ctx, q, t.Type, t.CategoryID, t.AccountID, t.Amount, t.Currency,
-		t.TransactionDate, t.Status, t.Note, t.ID, t.UserID).Scan(&t.UpdatedAt)
+		t.TransactionDate, t.Status, t.Note, t.ID, t.UserID, t.TransferDirection).Scan(&t.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrTransactionNotFound

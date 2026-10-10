@@ -21,6 +21,10 @@ export interface NotificationSettings {
   notify_days_before_due: number;
   email_enabled: boolean;
   push_enabled: boolean;
+  telegram_enabled: boolean;
+  telegram_chat_id: string | null;
+  /** Bot token gizlidir; API yalnızca ayarlı olup olmadığını döner. */
+  telegram_bot_token_set: boolean;
   updated_at: string;
 }
 
@@ -28,6 +32,10 @@ export interface NotificationSettingsInput {
   notify_days_before_due: number;
   email_enabled: boolean;
   push_enabled: boolean;
+  telegram_enabled: boolean;
+  telegram_chat_id: string | null;
+  /** Gönderilmezse (undefined) mevcut token korunur, "" ise silinir. */
+  telegram_bot_token?: string;
 }
 
 function authHeaders(token: string) {
@@ -59,6 +67,13 @@ export const notificationsApi = {
     return fetchClient("/settings/notifications", {
       method: "PUT",
       body: JSON.stringify(data),
+      headers: authHeaders(token),
+    });
+  },
+
+  testTelegram: async (token: string) => {
+    return fetchClient("/settings/notifications/telegram/test", {
+      method: "POST",
       headers: authHeaders(token),
     });
   },

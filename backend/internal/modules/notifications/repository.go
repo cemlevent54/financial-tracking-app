@@ -16,7 +16,7 @@ type Repository interface {
 	ListByUser(ctx context.Context, userID uuid.UUID, onlyUnread bool) ([]models.Notification, error)
 	MarkRead(ctx context.Context, id, userID uuid.UUID) error
 	GetSettings(ctx context.Context, userID uuid.UUID) (*models.NotificationSettings, error)
-	UpsertSettings(ctx context.Context, userID uuid.UUID, notifyDaysBeforeDue int, emailEnabled, pushEnabled bool) (*models.NotificationSettings, error)
+	UpsertSettings(ctx context.Context, s *models.NotificationSettings) (*models.NotificationSettings, error)
 }
 
 type notificationRepository struct {
@@ -67,16 +67,24 @@ func (r *notificationRepository) MarkRead(ctx context.Context, id, userID uuid.U
 	return nil
 }
 
-// GetSettings returns the stored row, or an in-memory default (notify 3 days
-// before, email/push off) when the user hasn't saved settings yet — no row
-// is written until UpsertSettings is called.
-func (r *notificationRepository) GetSettings(ctx context.Context, userID uuid.UUID) (*models.NotificationSettings, error) {
-	q := `SELECT id, user_id, notify_days_before_due, email_enabled, push_enabled, updated_at
-	      FROM notification_settings WHERE user_id = $1`
+const settingsColumns = `id, user_id, notify_days_before_due, email_enabled, push_enabled,
+	telegram_enabled, telegram_bot_token, telegram_chat_id, updated_at`
+
+func scanSettings(row pgx.Row) (*models.NotificationSettings, error) {
 	var s models.NotificationSettings
-	err := r.db.QueryRow(ctx, q, userID).Scan(
-		&s.ID, &s.UserID, &s.NotifyDaysBeforeDue, &s.EmailEnabled, &s.PushEnabled, &s.UpdatedAt,
-	)
+	if err := row.Scan(&s.ID, &s.UserID, &s.NotifyDaysBeforeDue, &s.EmailEnabled, &s.PushEnabled,
+		&s.TelegramEnabled, &s.TelegramBotToken, &s.TelegramChatID, &s.UpdatedAt); err != nil {
+		return nil, err
+	}
+	s.TelegramBotTokenSet = s.TelegramBotToken != nil && *s.TelegramBotToken != ""
+	return &s, nil
+}
+
+// GetSettings returns the stored row, or an in-memory default (notify 3 days
+// before, email/push/telegram off) when the user hasn't saved settings yet —
+// no row is written until UpsertSettings is called.
+func (r *notificationRepository) GetSettings(ctx context.Context, userID uuid.UUID) (*models.NotificationSettings, error) {
+	s, err := scanSettings(r.db.QueryRow(ctx, `SELECT `+settingsColumns+` FROM notification_settings WHERE user_id = $1`, userID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &models.NotificationSettings{
@@ -86,24 +94,22 @@ func (r *notificationRepository) GetSettings(ctx context.Context, userID uuid.UU
 		}
 		return nil, err
 	}
-	return &s, nil
+	return s, nil
 }
 
-func (r *notificationRepository) UpsertSettings(ctx context.Context, userID uuid.UUID, notifyDaysBeforeDue int, emailEnabled, pushEnabled bool) (*models.NotificationSettings, error) {
-	q := `INSERT INTO notification_settings (id, user_id, notify_days_before_due, email_enabled, push_enabled)
-	      VALUES ($1,$2,$3,$4,$5)
+func (r *notificationRepository) UpsertSettings(ctx context.Context, in *models.NotificationSettings) (*models.NotificationSettings, error) {
+	q := `INSERT INTO notification_settings (id, user_id, notify_days_before_due, email_enabled, push_enabled,
+	          telegram_enabled, telegram_bot_token, telegram_chat_id)
+	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 	      ON CONFLICT (user_id) DO UPDATE SET
 	          notify_days_before_due = EXCLUDED.notify_days_before_due,
 	          email_enabled = EXCLUDED.email_enabled,
 	          push_enabled = EXCLUDED.push_enabled,
+	          telegram_enabled = EXCLUDED.telegram_enabled,
+	          telegram_bot_token = EXCLUDED.telegram_bot_token,
+	          telegram_chat_id = EXCLUDED.telegram_chat_id,
 	          updated_at = now()
-	      RETURNING id, user_id, notify_days_before_due, email_enabled, push_enabled, updated_at`
-	var s models.NotificationSettings
-	err := r.db.QueryRow(ctx, q, uuid.New(), userID, notifyDaysBeforeDue, emailEnabled, pushEnabled).Scan(
-		&s.ID, &s.UserID, &s.NotifyDaysBeforeDue, &s.EmailEnabled, &s.PushEnabled, &s.UpdatedAt,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return &s, nil
+	      RETURNING ` + settingsColumns
+	return scanSettings(r.db.QueryRow(ctx, q, uuid.New(), in.UserID, in.NotifyDaysBeforeDue, in.EmailEnabled,
+		in.PushEnabled, in.TelegramEnabled, in.TelegramBotToken, in.TelegramChatID))
 }

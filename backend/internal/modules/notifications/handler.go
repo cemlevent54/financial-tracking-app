@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"encoding/json"
+	"errors"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -116,6 +117,10 @@ type notificationSettingsReq struct {
 	NotifyDaysBeforeDue int  `json:"notify_days_before_due"`
 	EmailEnabled        bool `json:"email_enabled"`
 	PushEnabled         bool `json:"push_enabled"`
+	TelegramEnabled     bool `json:"telegram_enabled"`
+	// TelegramBotToken: gönderilmezse (null) mevcut token korunur, "" ise silinir.
+	TelegramBotToken *string `json:"telegram_bot_token"`
+	TelegramChatID   *string `json:"telegram_chat_id"`
 }
 
 // UpdateSettings godoc
@@ -141,7 +146,14 @@ func (h *Handler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settings, err := h.svc.UpdateSettings(r.Context(), userID, req.NotifyDaysBeforeDue, req.EmailEnabled, req.PushEnabled)
+	settings, err := h.svc.UpdateSettings(r.Context(), userID, SettingsUpdate{
+		NotifyDaysBeforeDue: req.NotifyDaysBeforeDue,
+		EmailEnabled:        req.EmailEnabled,
+		PushEnabled:         req.PushEnabled,
+		TelegramEnabled:     req.TelegramEnabled,
+		TelegramBotToken:    req.TelegramBotToken,
+		TelegramChatID:      req.TelegramChatID,
+	})
 	if err != nil {
 		if err == ErrInvalidNotifyDays {
 			response.Error(w, http.StatusBadRequest, err.Error())
@@ -152,4 +164,31 @@ func (h *Handler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.OK(w, settings, "Notification settings updated")
+}
+
+// TestTelegram godoc
+// @Summary      Kayıtlı Telegram ayarlarıyla test mesajı gönder
+// @Tags         notifications
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Failure      502 {object} response.APIResponse
+// @Router       /settings/notifications/telegram/test [post]
+func (h *Handler) TestTelegram(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	if err := h.svc.SendTelegramTest(r.Context(), userID); err != nil {
+		if errors.Is(err, ErrTelegramNotConfigured) {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		// Telegram API hatası (ör. geçersiz token / chat id) — kullanıcıya göster.
+		response.Error(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	response.OK(w, nil, "Telegram test message sent")
 }

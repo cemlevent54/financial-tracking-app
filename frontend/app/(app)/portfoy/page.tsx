@@ -1,4 +1,6 @@
 import { InvestmentManager } from "@/components/investments/investment-manager";
+import { DividendManager } from "@/components/dividends/dividend-manager";
+import { AIInsightCard } from "@/components/ai/ai-insight-card";
 
 export default function PortfoyPage() {
   return (
@@ -9,7 +11,9 @@ export default function PortfoyPage() {
           Yatırımlarını türüne göre takip et, güncel değerlerini gir.
         </p>
       </div>
+      <AIInsightCard />
       <InvestmentManager />
+      <DividendManager />
     </div>
   );
 }

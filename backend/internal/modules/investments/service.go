@@ -5,7 +5,9 @@ import (
 	"errors"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/instrumentprices"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,7 +21,7 @@ var (
 	ErrInvalidValue           = errors.New("value must be greater than zero")
 
 	// Faz 2.5 — symbol_code / instrument_market / unit-transaction errors.
-	ErrInstrumentMarketRequired = errors.New("instrument_market is required when symbol_code is set")
+	ErrInstrumentMarketRequired   = errors.New("instrument_market is required when symbol_code is set")
 	ErrInstrumentMarketNotAllowed = errors.New("instrument_market must be empty when symbol_code is not set")
 	ErrInvalidInstrumentMarket    = errors.New("instrument_market must be 'TR' or 'US'")
 	ErrSymbolCodeRequired         = errors.New("this investment has no symbol_code; unit transactions are only for stock/fund investments")
@@ -27,6 +29,10 @@ var (
 	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing")
 	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
 	ErrPriceNotAvailable          = errors.New("symbol_code was not found in the live CollectAPI price list")
+	// ErrExchangeRateUnavailable is returned for US-market instruments when no
+	// valid USDTRY rate exists in exchange_rates — the USD price must never be
+	// stored as if it were TRY.
+	ErrExchangeRateUnavailable = errors.New("USDTRY exchange rate is not available; US instrument value cannot be converted to TRY")
 )
 
 const defaultCurrency = "TRY"
@@ -57,16 +63,57 @@ type Service interface {
 	// upserts it as today's source='auto' investment_values row, instead of
 	// waiting for the daily cron.
 	ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error)
+
+	// StartComputeAll registers a background task owned by userID, starts it
+	// in a goroutine and returns the task immediately.
+	StartComputeAll(ctx context.Context, userID uuid.UUID) (*ComputeTask, error)
+	// GetComputeTask returns the task only if it belongs to userID; otherwise
+	// ErrTaskNotFound (task IDs of other users are never revealed).
+	GetComputeTask(ctx context.Context, taskID string, userID uuid.UUID) (*ComputeTask, error)
 	ProcessComputeAllAsync(ctx context.Context, taskID string, userID uuid.UUID)
 }
 
 type investmentService struct {
-	repo     Repository
-	priceSvc instrumentprices.Service
+	repo      Repository
+	priceSvc  instrumentprices.Service
+	rateSvc   exchangerates.Service
+	taskStore TaskStore
+	// computeDelay throttles ProcessComputeAllAsync between instruments to
+	// respect external API rate limits.
+	computeDelay time.Duration
 }
 
-func NewService(repo Repository, priceSvc instrumentprices.Service) Service {
-	return &investmentService{repo: repo, priceSvc: priceSvc}
+// NewService wires the investments service. rateSvc is the TCMB-backed
+// exchange_rates source — the same one Net Varlık / Portföy Geçmişi use — so
+// US instrument values are converted with a single, consistent USDTRY rate.
+// taskStore holds "Tümünü Hesapla" task state; nil falls back to an
+// in-memory store.
+func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service, taskStore TaskStore) Service {
+	if taskStore == nil {
+		taskStore = NewMemoryTaskStore(DefaultTaskTTL)
+	}
+	return &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc, taskStore: taskStore, computeDelay: time.Second}
+}
+
+// ConvertUSDToTRY converts a USD amount to TRY with the given USDTRY rate. It
+// fails instead of silently returning the USD amount when the rate is unusable.
+func ConvertUSDToTRY(usdAmount, usdTryRate float64) (float64, error) {
+	if usdTryRate <= 0 {
+		return 0, ErrExchangeRateUnavailable
+	}
+	return usdAmount * usdTryRate, nil
+}
+
+// usdTryRate reads the latest USDTRY rate from exchange_rates (TCMB feed).
+func (s *investmentService) usdTryRate(ctx context.Context) (float64, error) {
+	if s.rateSvc == nil {
+		return 0, ErrExchangeRateUnavailable
+	}
+	rate, err := s.rateSvc.Latest(ctx, "USDTRY")
+	if err != nil || rate == nil || rate.Rate <= 0 {
+		return 0, ErrExchangeRateUnavailable
+	}
+	return rate.Rate, nil
 }
 
 func validateCurrency(c string) error {
@@ -353,6 +400,16 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		market = *inv.InstrumentMarket
 	}
 
+	// US fiyatları USD'dir; kur yoksa hiçbir şey yazma (ham USD fiyatı TRY gibi
+	// kaydedilmemeli) ve fiyat API'sine boşuna istek atma.
+	var usdTry float64
+	if market == "US" {
+		usdTry, err = s.usdTryRate(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, *inv.SymbolCode)
 	if err != nil {
 		return nil, err
@@ -385,9 +442,9 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 
 	autoValue := quantity * price
 	if market == "US" {
-		usdRate, err := externalapi.FetchExchangeRate(ctx, "USD")
-		if err == nil && usdRate != nil && usdRate.Price > 0 {
-			autoValue = quantity * price * usdRate.Price
+		autoValue, err = ConvertUSDToTRY(autoValue, usdTry)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -467,11 +524,39 @@ func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, 
 	}
 }
 
+func (s *investmentService) StartComputeAll(ctx context.Context, userID uuid.UUID) (*ComputeTask, error) {
+	task := NewComputeTask(userID)
+	if err := s.taskStore.Create(ctx, task); err != nil {
+		return nil, err
+	}
+	// İstek bağlamı yanıt dönünce iptal olur; arka plan işi kendi bağlamıyla çalışır.
+	go s.ProcessComputeAllAsync(context.Background(), task.ID, userID)
+	return task, nil
+}
+
+func (s *investmentService) GetComputeTask(ctx context.Context, taskID string, userID uuid.UUID) (*ComputeTask, error) {
+	task, err := s.taskStore.Get(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if task.UserID != userID {
+		return nil, ErrTaskNotFound
+	}
+	return task, nil
+}
+
+func (s *investmentService) updateTask(ctx context.Context, taskID string, fn func(t *ComputeTask)) {
+	if err := s.taskStore.Update(ctx, taskID, fn); err != nil {
+		log.Printf("investments: compute task %s güncellenemedi: %v", taskID, err)
+	}
+}
+
 func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID string, userID uuid.UUID) {
 	// Goroutine içinde çalıştığı için recovery mekanizması
 	defer func() {
 		if r := recover(); r != nil {
-			UpdateComputeTask(taskID, func(t *ComputeTask) {
+			log.Printf("investments: compute task %s panic: %v", taskID, r)
+			s.updateTask(ctx, taskID, func(t *ComputeTask) {
 				t.Status = TaskStatusFailed
 			})
 		}
@@ -479,7 +564,7 @@ func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID s
 
 	investments, err := s.List(ctx, userID)
 	if err != nil {
-		UpdateComputeTask(taskID, func(t *ComputeTask) {
+		s.updateTask(ctx, taskID, func(t *ComputeTask) {
 			t.Status = TaskStatusFailed
 		})
 		return
@@ -492,16 +577,18 @@ func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID s
 		}
 	}
 
-	UpdateComputeTask(taskID, func(t *ComputeTask) {
+	s.updateTask(ctx, taskID, func(t *ComputeTask) {
 		t.Total = len(computeableInvs)
 	})
 
-	for _, inv := range computeableInvs {
+	for i, inv := range computeableInvs {
 		// Hafif bekleme (Rate limit için)
-		time.Sleep(1 * time.Second)
+		if i > 0 && s.computeDelay > 0 {
+			time.Sleep(s.computeDelay)
+		}
 
 		_, err := s.ComputeValue(ctx, inv.ID, userID)
-		UpdateComputeTask(taskID, func(t *ComputeTask) {
+		s.updateTask(ctx, taskID, func(t *ComputeTask) {
 			t.Processed++
 			if err != nil {
 				t.ErrorCount++
@@ -511,7 +598,7 @@ func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID s
 		})
 	}
 
-	UpdateComputeTask(taskID, func(t *ComputeTask) {
+	s.updateTask(ctx, taskID, func(t *ComputeTask) {
 		t.Status = TaskStatusCompleted
 	})
 }

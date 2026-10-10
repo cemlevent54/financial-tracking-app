@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { useAuth } from "@/lib/auth-context";
+import { CurrencyDisplayProvider } from "@/lib/currency-display-context";
 
 export default function AppLayout({
   children,
@@ -27,12 +28,14 @@ export default function AppLayout({
   }
 
   return (
-    <div className="min-h-dvh">
-      <Sidebar />
-      <div className="flex min-h-dvh flex-col lg:pl-64">
-        <Topbar />
-        <main className="flex-1 p-4 lg:p-8">{children}</main>
+    <CurrencyDisplayProvider>
+      <div className="min-h-dvh">
+        <Sidebar />
+        <div className="flex min-h-dvh flex-col lg:pl-64">
+          <Topbar />
+          <main className="flex-1 p-4 lg:p-8">{children}</main>
+        </div>
       </div>
-    </div>
+    </CurrencyDisplayProvider>
   );
 }

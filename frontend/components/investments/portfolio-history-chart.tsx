@@ -13,7 +13,7 @@ import {
 import { DashboardRangePicker } from "@/components/dashboard/range-picker";
 import { computeRange, type RangePreset } from "@/lib/date-range";
 import { analyticsApi, type PortfolioHistoryPoint } from "@/lib/api/analytics";
-import { formatTRY } from "@/lib/format";
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
 
 const TOTAL_KEY = "__total__";
@@ -21,6 +21,7 @@ const NET_WORTH_KEY = "__net_worth__";
 
 export function PortfolioHistoryChart() {
   const { accessToken } = useAuth();
+  const { fromTRY, formatDisplay } = useCurrencyDisplay();
   const [preset, setPreset] = useState<RangePreset>("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -63,15 +64,15 @@ export function PortfolioHistoryChart() {
     return points.map((p) => {
       const row: Record<string, string | number | null> = {
         date: new Date(p.date).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }),
-        [TOTAL_KEY]: p.total_portfolio_try,
-        [NET_WORTH_KEY]: p.net_worth_try,
+        [TOTAL_KEY]: fromTRY(p.total_portfolio_try),
+        [NET_WORTH_KEY]: fromTRY(p.net_worth_try),
       };
       for (const inv of p.investments) {
-        if (inv.investment_id) row[inv.investment_id] = inv.value_try;
+        if (inv.investment_id) row[inv.investment_id] = inv.value_try == null ? null : fromTRY(inv.value_try);
       }
       return row;
     });
-  }, [points]);
+  }, [points, fromTRY]);
 
   const missingUsdRate = points.some((p) => p.missing_usd_rate);
 
@@ -120,7 +121,7 @@ export function PortfolioHistoryChart() {
                   color: "hsl(var(--popover-foreground))",
                   fontSize: 13,
                 }}
-                formatter={(v: number, name: string) => [formatTRY(v, true), name]}
+                formatter={(v: number, name: string) => [formatDisplay(v), name]}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {investmentMeta.map(

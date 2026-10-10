@@ -1,9 +1,10 @@
 import "./globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/lib/auth-context";
 import { Toaster } from "@/components/ui/sonner";
+import { PwaRegister } from "@/components/pwa-register";
 
 const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -16,6 +17,27 @@ export const metadata: Metadata = {
   title: "Finans — Kişisel finans kontrol odası",
   description:
     "Gelir, gider, kredi kartı borcu ve yatırım portföyünü tek yerden yönet.",
+  applicationName: "Finans",
+  manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Finans",
+    statusBarStyle: "black-translucent",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0e7c66" },
+    { media: "(prefers-color-scheme: dark)", color: "#080d17" },
+  ],
 };
 
 export default function RootLayout({
@@ -34,6 +56,7 @@ export default function RootLayout({
         >
           <AuthProvider>{children}</AuthProvider>
           <Toaster richColors position="bottom-center" />
+          <PwaRegister />
         </ThemeProvider>
       </body>
     </html>

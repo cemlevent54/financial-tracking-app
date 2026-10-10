@@ -28,6 +28,30 @@ definitions:
       note:
         type: string
     type: object
+  internal_modules_apikeys.apiKeyCreateReq:
+    properties:
+      expires_at:
+        type: string
+      name:
+        type: string
+    type: object
+  internal_modules_apikeys.apiKeyUpdateReq:
+    properties:
+      expires_at:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+    type: object
+  internal_modules_apikeys.llmKeyReq:
+    properties:
+      api_key:
+        type: string
+      model:
+        description: boşsa sağlayıcının varsayılan modeli
+        type: string
+    type: object
   internal_modules_auth.loginReq:
     properties:
       email:
@@ -86,6 +110,45 @@ definitions:
       statement_day:
         type: integer
     type: object
+  internal_modules_debts.debtReq:
+    properties:
+      balance:
+        type: number
+      currency:
+        type: string
+      debt_type:
+        description: loan | personal
+        type: string
+      due_date:
+        description: YYYY-MM-DD
+        type: string
+      lender:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+    type: object
+  internal_modules_dividends.dividendReq:
+    properties:
+      amount:
+        description: alınan toplam tutar
+        type: number
+      currency:
+        description: boşsa yatırımın para birimi
+        type: string
+      ex_date:
+        type: string
+      investment_id:
+        type: string
+      note:
+        type: string
+      payment_date:
+        type: string
+      per_share:
+        description: opsiyonel
+        type: number
+    type: object
   internal_modules_exchangerates.exchangeRateReq:
     properties:
       currency_pair:
@@ -95,17 +158,41 @@ definitions:
       rate:
         type: number
     type: object
+  internal_modules_goals.goalReq:
+    properties:
+      currency:
+        type: string
+      current_amount:
+        description: sadece tracking_mode=manual
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      target_amount:
+        type: number
+      target_date:
+        description: YYYY-MM-DD
+        type: string
+      tracking_mode:
+        description: manual | net_worth | portfolio | cash
+        type: string
+    type: object
   internal_modules_investments.investmentReq:
     properties:
       currency:
         type: string
       custody_name:
         type: string
+      instrument_market:
+        type: string
       investment_type_id:
         type: string
       name:
         type: string
       note:
+        type: string
+      symbol_code:
         type: string
     type: object
   internal_modules_investments.investmentTypeReq:
@@ -124,12 +211,51 @@ definitions:
       value_date:
         type: string
     type: object
+  internal_modules_investments.unitTransactionReq:
+    properties:
+      note:
+        type: string
+      quantity_delta:
+        type: number
+      transaction_date:
+        type: string
+    type: object
   internal_modules_networth.createReq:
     properties:
       note:
         type: string
       snapshot_date:
         type: string
+    type: object
+  internal_modules_notifications.notificationSettingsReq:
+    properties:
+      email_enabled:
+        type: boolean
+      notify_days_before_due:
+        type: integer
+      push_enabled:
+        type: boolean
+      telegram_bot_token:
+        description: 'TelegramBotToken: gönderilmezse (null) mevcut token korunur,
+          "" ise silinir.'
+        type: string
+      telegram_chat_id:
+        type: string
+      telegram_enabled:
+        type: boolean
+    type: object
+  internal_modules_pricealerts.priceAlertReq:
+    properties:
+      direction:
+        description: above | below
+        type: string
+      instrument_code:
+        type: string
+      instrument_type:
+        description: hisse | fon | doviz | altin
+        type: string
+      threshold:
+        type: number
     type: object
   internal_modules_recurringrules.recurringRuleReq:
     properties:
@@ -174,6 +300,10 @@ definitions:
       status:
         type: string
       transaction_date:
+        type: string
+      transfer_direction:
+        description: 'TransferDirection: ''out'' (varsayılan, kasadan çıkış) veya
+          ''in'' (kasaya giriş); sadece type=''transfer'' için.'
         type: string
       type:
         type: string
@@ -365,6 +495,46 @@ paths:
       summary: Yeni bakiye girişi ekle
       tags:
       - accounts
+  /ai-insights:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: AI portföy yorumlarını listele (son 12)
+      tags:
+      - ai-insights
+  /ai-insights/generate:
+    post:
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Son 30 gün için AI portföy yorumu üret (kullanıcının LLM anahtarıyla)
+      tags:
+      - ai-insights
   /analytics/expenses-by-category:
     get:
       parameters:
@@ -479,6 +649,256 @@ paths:
       summary: Net varlık trend geçmişi
       tags:
       - analytics
+  /analytics/portfolio-history:
+    get:
+      parameters:
+      - description: 'YYYY-MM-DD (varsayılan: 6 ay önce)'
+        in: query
+        name: from
+        type: string
+      - description: 'YYYY-MM-DD (varsayılan: bugün)'
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Portföy geçmişi (yatırım bazlı + toplam + net varlık)
+      tags:
+      - analytics
+  /api-keys:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: API anahtarlarını listele
+      tags:
+      - api-keys
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: API anahtarı bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_apikeys.apiKeyCreateReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Yeni API anahtarı oluştur
+      tags:
+      - api-keys
+  /api-keys/{id}:
+    delete:
+      parameters:
+      - description: API anahtarı ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: API anahtarını iptal et
+      tags:
+      - api-keys
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: API anahtarı ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: API anahtarı bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_apikeys.apiKeyUpdateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: API anahtarını güncelle
+      tags:
+      - api-keys
+  /api-keys/{id}/regenerate:
+    post:
+      parameters:
+      - description: API anahtarı ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: API anahtarını yenile
+      tags:
+      - api-keys
+  /api-keys/llm:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: LLM sağlayıcı anahtarlarını listele (yalnızca son 4 karakter)
+      tags:
+      - api-keys
+  /api-keys/llm/{provider}:
+    delete:
+      parameters:
+      - description: claude veya gemini
+        in: path
+        name: provider
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: LLM sağlayıcı anahtarını sil
+      tags:
+      - api-keys
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: claude veya gemini
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: Anahtar
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_apikeys.llmKeyReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: LLM sağlayıcı anahtarını kaydet/değiştir (claude | gemini)
+      tags:
+      - api-keys
+  /audit-logs:
+    get:
+      parameters:
+      - description: user, api_key veya system
+        in: query
+        name: actor_type
+        type: string
+      - description: API anahtarı ID
+        in: query
+        name: api_key_id
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: from
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: to
+        type: string
+      - description: Endpoint alt dizesi
+        in: query
+        name: endpoint
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Audit loglarını listele
+      tags:
+      - audit-logs
   /auth/login:
     post:
       consumes:
@@ -607,7 +1027,7 @@ paths:
   /categories:
     get:
       parameters:
-      - description: income veya expense
+      - description: income, expense veya transfer
         in: query
         name: type
         type: string
@@ -980,6 +1400,215 @@ paths:
       summary: Özet verisi (tarih aralığı destekli)
       tags:
       - dashboard
+  /debts:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Genel borçları listele (kredi/kişisel borç)
+      tags:
+      - debts
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Borç bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_debts.debtReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Genel borç oluştur
+      tags:
+      - debts
+  /debts/{id}:
+    delete:
+      parameters:
+      - description: Borç ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Genel borç sil (soft delete)
+      tags:
+      - debts
+    get:
+      parameters:
+      - description: Borç ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Genel borç getir
+      tags:
+      - debts
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Borç ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Borç bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_debts.debtReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Genel borç güncelle (kalan bakiye dahil)
+      tags:
+      - debts
+  /dividends:
+    get:
+      parameters:
+      - description: Başlangıç (YYYY-MM-DD, dahil)
+        in: query
+        name: from
+        type: string
+      - description: Bitiş (YYYY-MM-DD, hariç)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Temettü ödemelerini listele
+      tags:
+      - dividends
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Temettü
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_dividends.dividendReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Manuel temettü kaydı ekle (ör. BIST hisseleri)
+      tags:
+      - dividends
+  /dividends/{id}:
+    delete:
+      parameters:
+      - description: Temettü ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Temettü kaydını sil
+      tags:
+      - dividends
+  /dividends/sync:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: ABD hisseleri için temettüleri Finnhub'dan şimdi çek
+      tags:
+      - dividends
   /exchange-rates:
     get:
       parameters:
@@ -1048,6 +1677,165 @@ paths:
       summary: En güncel döviz kurunu getir
       tags:
       - exchange-rates
+  /financial-goals:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Finansal hedefleri ilerlemeleriyle listele
+      tags:
+      - financial-goals
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Hedef bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_goals.goalReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Finansal hedef oluştur
+      tags:
+      - financial-goals
+  /financial-goals/{id}:
+    delete:
+      parameters:
+      - description: Hedef ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Finansal hedef sil (soft delete)
+      tags:
+      - financial-goals
+    get:
+      parameters:
+      - description: Hedef ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Finansal hedef getir
+      tags:
+      - financial-goals
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Hedef ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Hedef bilgileri
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_goals.goalReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Finansal hedef güncelle
+      tags:
+      - financial-goals
+  /instrument-prices/{instrument_type}/{code}:
+    get:
+      parameters:
+      - description: hisse veya fon
+        in: path
+        name: instrument_type
+        required: true
+        type: string
+      - description: Hisse/Fon kodu
+        in: path
+        name: code
+        required: true
+        type: string
+      - description: YYYY-MM-DD, verilmezse en güncel kayıt
+        in: query
+        name: date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hisse/Fon fiyatını getir (Faz 2.5)
+      tags:
+      - instrument-prices
   /investment-types:
     get:
       produces:
@@ -1246,6 +2034,93 @@ paths:
       summary: Yatırım güncelle
       tags:
       - investments
+  /investments/{id}/compute-value:
+    post:
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hisse/Fon güncel değerini şimdi hesapla (Faz 2.5)
+      tags:
+      - investments
+  /investments/{id}/unit-transactions:
+    get:
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hisse/Fon adet hareketi geçmişi (Faz 2.5)
+      tags:
+      - investments
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Yatırım ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Adet hareketi (pozitif=alım, negatif=satım)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_investments.unitTransactionReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Hisse/Fon adet hareketi ekle (Faz 2.5)
+      tags:
+      - investments
   /investments/{id}/values:
     get:
       parameters:
@@ -1374,6 +2249,44 @@ paths:
       summary: Değer girişini düzenle
       tags:
       - investments
+  /investments/compute-all:
+    post:
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Tüm yatırımların değerini arka planda asenkron olarak hesapla
+      tags:
+      - investments
+  /investments/compute-all/{taskID}:
+    get:
+      parameters:
+      - description: Task ID
+        in: path
+        name: taskID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Asenkron hesaplama görevinin durumunu sorgula
+      tags:
+      - investments
   /net-worth-snapshots:
     get:
       produces:
@@ -1431,6 +2344,113 @@ paths:
       summary: Güncel net varlığı getir
       tags:
       - net-worth
+  /notifications:
+    get:
+      parameters:
+      - description: sadece okunmamışlar
+        in: query
+        name: unread_only
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Bildirimleri listele
+      tags:
+      - notifications
+  /notifications/{id}/read:
+    patch:
+      parameters:
+      - description: Bildirim ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Bildirimi okundu işaretle
+      tags:
+      - notifications
+  /price-alerts:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Fiyat alarmlarını listele
+      tags:
+      - price-alerts
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Alarm
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_pricealerts.priceAlertReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Fiyat-eşik alarmı oluştur (Telegram ile bildirilir)
+      tags:
+      - price-alerts
+  /price-alerts/{id}:
+    delete:
+      parameters:
+      - description: Alarm ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Fiyat alarmını sil
+      tags:
+      - price-alerts
   /recurring-rules:
     get:
       produces:
@@ -1553,10 +2573,72 @@ paths:
       summary: Tekrarlayan kural güncelle
       tags:
       - recurring-rules
+  /settings/notifications:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Bildirim ayarlarını getir
+      tags:
+      - notifications
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Bildirim ayarları
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_notifications.notificationSettingsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Bildirim ayarlarını güncelle
+      tags:
+      - notifications
+  /settings/notifications/telegram/test:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Kayıtlı Telegram ayarlarıyla test mesajı gönder
+      tags:
+      - notifications
   /transactions:
     get:
       parameters:
-      - description: income veya expense
+      - description: income, expense veya transfer
         in: query
         name: type
         type: string

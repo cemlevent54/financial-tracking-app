@@ -6,7 +6,7 @@ Tasarım: [docs/SPEC.md](docs/SPEC.md), görev listesi: [docs/TODO.md](docs/TODO
 Monorepo: `frontend/` ve `backend/` bağımsız derlenir/deploy edilir, ortak repoda yönetilir (SPEC §8).
 
 ## Gereksinimler
-- Go 1.22+
+- Go 1.24+
 - Node.js 20+ / npm
 - (Faz 1 DB) Supabase Postgres + [golang-migrate](https://github.com/golang-migrate/migrate) CLI
 
@@ -26,6 +26,14 @@ go run ./cmd/migrate up    # make'siz eşdeğeri
 make migrate-create name=create_users_table
 make seed                 # referans veri (idempotent)
 ```
+
+### Prod deploy kontrol listesi (güvenlik)
+- `APP_ENV=production` — API açılışta aşağıdakileri doğrular, eksikse başlamaz.
+- `COOKIE_SECURE=true` — refresh token cookie'si yalnızca https üzerinden gönderilir.
+- `ALLOWED_ORIGINS=https://<frontend-domain>` — CORS izinli origin'ler (virgülle ayrılmış).
+- `TRUST_PROXY_HEADERS=true` — yalnızca API güvenilir bir reverse proxy arkasındaysa (rate limit gerçek istemci IP'sini kullanır).
+- Rate limit: tüm `/api/v1` için IP başına 300 istek/dk, `/auth/login` ve `/auth/register` için 10 istek/dk.
+- Tüm dış API anahtarları (`COLLECTAPI_KEY`, `FONOLOJI_API_KEY`, `FINNHUB_API_KEY`) `.env.example`'da dokümante edilmiştir.
 
 ## Frontend (port 8000)
 ```bash

@@ -19,11 +19,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { analyticsApi, type NetWorthPoint } from "@/lib/api/analytics";
-import { formatTRY, formatPct } from "@/lib/format";
+import { formatPct } from "@/lib/format";
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
 
 export function NetWorthTrend() {
   const { accessToken } = useAuth();
+  const { fromTRY, formatTRY, formatDisplay } = useCurrencyDisplay();
   const [points, setPoints] = useState<NetWorthPoint[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,7 +46,8 @@ export function NetWorthTrend() {
 
   const chartData = points.map((p) => ({
     date: new Date(p.snapshot_date).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }),
-    value: p.net_worth_try,
+    // Her snapshot kendi tarihindeki kurla çevrilir (exchange_rate_used).
+    value: fromTRY(p.net_worth_try, p.exchange_rate_used),
   }));
 
   return (
@@ -94,7 +97,7 @@ export function NetWorthTrend() {
                     color: "hsl(var(--popover-foreground))",
                     fontSize: 13,
                   }}
-                  formatter={(v: number) => [formatTRY(v, true), "Net varlık"]}
+                  formatter={(v: number) => [formatDisplay(v), "Net varlık"]}
                 />
                 <Area
                   type="monotone"
@@ -113,7 +116,7 @@ export function NetWorthTrend() {
                     {new Date(p.snapshot_date).toLocaleDateString("tr-TR")}
                   </span>
                   <span className="ml-auto font-medium tabular-nums">
-                    {formatTRY(p.net_worth_try, true)}
+                    {formatTRY(p.net_worth_try, true, p.exchange_rate_used)}
                   </span>
                   {p.change_pct !== null && (
                     <Badge variant={p.change_pct >= 0 ? "default" : "secondary"}>

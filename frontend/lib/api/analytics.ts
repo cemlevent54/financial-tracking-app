@@ -42,6 +42,8 @@ export interface NetWorthPoint {
   snapshot_date: string;
   net_worth_try: number;
   change_pct: number | null;
+  /** Snapshot'ın hesaplandığı USDTRY kuru. */
+  exchange_rate_used: number;
 }
 
 export interface NetWorthHistoryResult {

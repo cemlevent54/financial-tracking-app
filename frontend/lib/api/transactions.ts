@@ -5,6 +5,8 @@ export interface Transaction {
   id: string;
   user_id: string;
   type: "income" | "expense" | "transfer";
+  /** Sadece transfer için anlamlı: "out" kasadan çıkış, "in" kasaya giriş. */
+  transfer_direction: "in" | "out";
   category_id: string;
   account_id: string | null;
   amount: number;
@@ -20,6 +22,7 @@ export interface Transaction {
 
 export interface TransactionInput {
   type: Transaction["type"];
+  transfer_direction?: Transaction["transfer_direction"];
   category_id: string;
   account_id?: string | null;
   amount: number;

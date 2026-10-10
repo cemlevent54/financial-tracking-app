@@ -41,6 +41,7 @@ import {
 import { categoriesApi, type Category } from "@/lib/api/categories";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { InvestmentTypeDonut } from "./investment-type-donut";
 import { PortfolioHistoryChart } from "./portfolio-history-chart";
@@ -135,6 +136,7 @@ export function InvestmentManager() {
   const [accounts, setAccounts] = useState<Account[]>([]);
 
   const [usdRate, setUsdRate] = useState<number | null>(null);
+  const { formatTRY: formatDisplayTRY, currency: displayCurrency } = useCurrencyDisplay();
 
   useEffect(() => {
     if (!accessToken) return;
@@ -434,7 +436,10 @@ export function InvestmentManager() {
 
       if (unitTxForm.syncCash && totalAmount > 0) {
         await transactionsApi.create(accessToken, {
-          type: isSell ? "income" : "expense", // Satış -> Kasaya para girer (Gelir). Alış -> Kasadan çıkar (Gider)
+          // Portföy <-> kasa arası para hareketi gerçek gelir/gider değildir;
+          // "transfer" tipi gelir/gider raporlarını kirletmez.
+          type: "transfer",
+          transfer_direction: isSell ? "in" : "out", // Satış -> kasaya giriş, Alış -> kasadan çıkış
           category_id: unitTxForm.categoryId,
           account_id: unitTxForm.accountId,
           amount: totalAmount,
@@ -608,7 +613,7 @@ export function InvestmentManager() {
           <CardHeader>
             <CardTitle>Toplam Portföy Değeri</CardTitle>
             <CardDescription>
-              Her yatırımın en son girilen değerinin toplamı (TRY).
+              Her yatırımın en son girilen değerinin toplamı ({displayCurrency}).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -617,7 +622,7 @@ export function InvestmentManager() {
             ) : (
               <div className="space-y-1">
                 <p className="font-display text-3xl font-semibold tabular-nums">
-                  {formatMoney(totalValueTRY, "TRY")}
+                  {formatDisplayTRY(totalValueTRY)}
                 </p>
                 {missingUsdRateForTotal && (
                   <p className="text-xs text-muted-foreground">
@@ -632,7 +637,7 @@ export function InvestmentManager() {
         <Card>
           <CardHeader>
             <CardTitle>Yatırım Türleri Dağılımı</CardTitle>
-            <CardDescription>Portföyünün türlere göre TRY dağılımı.</CardDescription>
+            <CardDescription>Portföyünün türlere göre dağılımı ({displayCurrency}).</CardDescription>
           </CardHeader>
           <CardContent>
             {invLoading ? (
@@ -1091,7 +1096,7 @@ export function InvestmentManager() {
                                     }
                                   />
                                   <Label htmlFor={`qty-sync-${inv.id}`}>
-                                    Bu işlemi Nakit Cüzdanıma (Gelir/Gider olarak) yansıt
+                                    Bu işlemi Nakit Cüzdanıma (Transfer olarak) yansıt
                                   </Label>
                                 </div>
                                 {unitTxForm.syncCash && (
@@ -1121,9 +1126,7 @@ export function InvestmentManager() {
                                     >
                                       <option value="" disabled>Kategori Seçin</option>
                                       {categories
-                                        .filter(
-                                          (c) => c.type === (unitTxForm.type === "buy" ? "expense" : "income")
-                                        )
+                                        .filter((c) => c.type === "transfer")
                                         .map((c) => (
                                           <option key={c.id} value={c.id}>
                                             {c.name}
@@ -1137,8 +1140,8 @@ export function InvestmentManager() {
                                         : 0}{" "}
                                       {accounts.find(a => a.id === unitTxForm.accountId)?.currency || "TRY"}
                                       {unitTxForm.type === "buy"
-                                        ? " hesabınızdan çıkacak (Gider)."
-                                        : " hesabınıza eklenecek (Gelir)."}
+                                        ? " hesabınızdan portföye aktarılacak (Transfer)."
+                                        : " portföyden hesabınıza aktarılacak (Transfer)."}
                                     </p>
                                   </div>
                                 )}

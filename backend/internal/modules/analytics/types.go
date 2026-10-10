@@ -46,6 +46,9 @@ type NetWorthPoint struct {
 	SnapshotDate string   `json:"snapshot_date"`
 	NetWorthTRY  float64  `json:"net_worth_try"`
 	ChangePct    *float64 `json:"change_pct"`
+	// ExchangeRateUsed is the USDTRY rate the snapshot was computed with, so
+	// clients can show historical points in USD at their own-day rate.
+	ExchangeRateUsed float64 `json:"exchange_rate_used"`
 }
 
 type NetWorthHistoryResult struct {

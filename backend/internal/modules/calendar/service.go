@@ -42,14 +42,18 @@ func (s *calendarService) Build(ctx context.Context, userID uuid.UUID, year, mon
 	materializedRules := map[uuid.UUID]bool{}
 	for _, t := range txns {
 		key := t.Date.Format(dateKeyLayout)
-		days[key] = append(days[key], Entry{
+		entry := Entry{
 			Type:        t.Type,
 			ID:          t.ID.String(),
 			Title:       t.CategoryName,
 			Amount:      t.Amount,
 			Currency:    t.Currency,
 			IsRecurring: t.IsRecurring,
-		})
+		}
+		if t.Type == "transfer" {
+			entry.TransferDirection = t.TransferDirection
+		}
+		days[key] = append(days[key], entry)
 		if t.RecurringRuleID != nil {
 			materializedRules[*t.RecurringRuleID] = true
 		}
@@ -95,6 +99,21 @@ func (s *calendarService) Build(ctx context.Context, userID uuid.UUID, year, mon
 			ID:       d.ID.String(),
 			Title:    fmt.Sprintf("%s ekstre", d.CardName),
 			Amount:   d.Balance,
+			Currency: d.Currency,
+		})
+	}
+
+	divs, err := s.repo.ListDividends(ctx, userID, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range divs {
+		key := d.PaymentDate.Format(dateKeyLayout)
+		days[key] = append(days[key], Entry{
+			Type:     "dividend",
+			ID:       d.ID.String(),
+			Title:    fmt.Sprintf("%s temettü", d.InvestmentName),
+			Amount:   d.Amount,
 			Currency: d.Currency,
 		})
 	}

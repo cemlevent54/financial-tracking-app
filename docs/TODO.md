@@ -525,6 +525,7 @@ Net varlık hesabı (`cash + portfolio - debt`, snapshot bazlı) doğru ama kull
 [x] `transactions.signedAmount`: `transfer` de `expense` gibi kasadan düşüyor (işaret negatif) — ama analytics/dashboard sorguları `type='income'`/`type='expense'` filtreli olduğundan gelir/gider raporlarına hiç girmiyor
 [x] Frontend: kategori/işlem/tekrarlayan kural formlarına "Transfer" seçeneği, `finance-transfer` rengi (`--transfer` CSS değişkeni), takvim görünümü güncellendi
 [x] Kullanım: yatırıma ayrılan tutarı "Transfer" tipinde bir işlem olarak gir (ör. kategori: "Yatırım") — kasa düşer, portföye ayrıca değeri ekle, net varlık sabit kalır
+[x] Migration 000029 — `transactions.transfer_direction` (`out` varsayılan / `in`): satıştan kasaya dönen para da transfer olarak kaydedilebiliyor (bkz. §22.1)
 
 ### 21.7. Portföy Geçmişi (yatırım bazlı + toplam + net varlık, tarihsel) (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
 
@@ -539,6 +540,83 @@ Kullanıcı geriye dönük "xx.yy.zzzz tarihinde hangi yatırımım ne kadardı,
 - Tarih aralığı seçimi için mevcut `DashboardRangePicker`/`lib/date-range.ts` (Bugün/Bu Ay/Bu Yıl/Yılbaşından İtibaren/Özel) aynen yeniden kullanıldı
 - recharts `LineChart`: yatırım başına bir çizgi (tip rengiyle, `connectNulls={false}` — yatırım yokken kopukluk, sıfıra düşüş değil) + kalın "Toplam Portföy" + kesikli "Net Varlık" çizgisi
 
+### 21.8. ABD hisseleri (Finnhub), asenkron hesaplama ve çapraz kur (orijinal SPEC'te yoktu, sohbet sırasında eklendi)
+
+Bu bölüm daha önce TODO'ya yazılmadan commit'lenen işleri kayda geçirir (tek kaynak disiplini).
+
+[x] Finnhub entegrasyonu (`82e85e6`): `infrastructure/externalapi/finnhub.go` (`/quote`), `instrument_market='US'` yatırımlar için `fetch_us_stock_prices` cron'u (23:45), Migration 000028 (`instrument_prices.source` → `finnhub`)
+[x] Çapraz kur bakiye düzeltmesi (`8fe8b68`, `c7ec515`): ödenen işlemin para birimi hesabın biriminden farklıysa `exchange_rates` USDTRY ile çevrilip kasa bakiyesine yansıtılıyor (`transactions.adjustBalanceWithCrossCurrency`)
+[x] "Tümünü Hesapla" asenkron (`7340c4c`): `POST /investments/compute-all` → task id, `GET /investments/compute-all/{taskID}` ile ilerleme sorgusu
+
+---
+
+## Faz 2.6 — Notion Yol Haritası (Financial Tracking App Çalışma Alanı)
+
+Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geliştirildi.
+
+### 22.1. Kritik Bug Düzeltmeleri
+[x] `ComputeValue` (US): USDTRY yoksa ham USD fiyatı TRY gibi kaydetme — `ErrExchangeRateUnavailable` (503), `UpsertAutoValue` çağrılmaz; kur kontrolü fiyat API'sinden önce yapılır
+[x] US kur kaynağı CollectAPI yerine `exchangerates.Service.Latest` (TCMB) — Net Varlık / Portföy Geçmişi ile aynı kaynak
+[x] `compute_instrument_investment_values` cron'u US yatırımları da kapsıyor (USDTRY ile çevirir, kur yoksa atlar); 23:55'te ek çalıştırma
+[x] Nakit Senkronizasyonu `transfer` tipi kaydediyor (alış `out`, satış `in`) — gelir/gider raporları kirlenmiyor
+[x] `/test-finnhub` sayfası, nav öğesi ve backend endpoint'i kaldırıldı
+
+### 22.2. Async Altyapı Sağlamlaştırma
+[x] `ComputeTask.UserID`; durum sorgusu sadece sahibine döner (diğerlerine 404)
+[x] `TaskStore` arayüzü: mutex korumalı in-memory store (`Get` kopya döner) — data race yok (`go test -race`)
+[x] TTL temizliği: tamamlanan task'lar 30 dk, takılı kalan running task'lar 24 saat sonra silinir
+[x] (Opsiyonel) Migration 000030 `background_jobs` + Postgres store — `TASK_STORE=postgres` ile çoklu instance
+
+### 22.3. Deploy Hazırlığı — Güvenlik
+[x] CORS `ALLOWED_ORIGINS` env'den (virgülle ayrılmış)
+[x] `go-chi/httprate`: genel 300/dk/IP, `/auth/login` + `/auth/register` 10/dk/IP; `TRUST_PROXY_HEADERS`
+[x] `APP_ENV=production` iken `COOKIE_SECURE=true` ve `ALLOWED_ORIGINS` zorunlu (API başlamaz); README'de prod kontrol listesi
+[x] `.env.example`: `FINNHUB_API_KEY` ve yeni değişkenler dokümante edildi
+
+### 22.4. Deploy Hazırlığı — PWA
+[x] `public/manifest.json` (standalone, tr, tema renkleri)
+[x] Elle yazılmış `public/sw.js` (statik cache-first, sayfa network-first + `offline.html`; API asla önbelleğe alınmaz), sadece production'da kaydedilir
+[x] 192/512, maskable ve apple-touch ikonları
+
+### 22.5. Net Varlık — Genel Borç Yönetimi
+[x] Migration 000031 `debts` (name, debt_type loan/personal, balance, currency, lender, due_date)
+[x] `debts` modülü + `/api/v1/debts` CRUD; `networth.SumDebtTRY`, snapshot job'ı ve Portföy Geçmişi genel borçları içeriyor
+[x] `/borclar` sayfasına "Genel Borçlar" kartı
+
+### 22.6. Dolar Bazlı Görünüm
+[x] `CurrencyDisplayProvider` (TRY/USD, localStorage, güncel USDTRY ile ters çevrim; kur yoksa TRY'ye düşer)
+[x] Dashboard, Portföy, Net Varlık bileşenleri context'e bağlı; geçmiş snapshot'lar kendi `exchange_rate_used` kuruyla çevriliyor
+[x] Header'da `[TRY / USD]` toggle
+
+### 22.7. Finansal Hedefmetre
+[x] Migration 000032 `financial_goals` (tracking_mode: manual / net_worth / portfolio / cash)
+[x] `goals` modülü + `/api/v1/financial-goals` CRUD, otomatik modlarda canlı ilerleme
+[x] Dashboard'da "Finansal Hedefmetre" kartı (progress bar)
+
+### 22.8. Telegram Bot Entegrasyonu
+[x] Migration 000033: `notification_settings.telegram_{enabled,bot_token,chat_id}` (token API'de asla dönmez)
+[x] `telegram` modülü (Bot API `sendMessage` wrapper'ı) + `POST /settings/notifications/telegram/test`
+[x] Worker: 21:05 günlük özet (net varlık + günün değişimi)
+[x] Fiyat-eşik alarmları: Migration 000034 `price_alerts`, `/api/v1/price-alerts`, 15 dk'da bir polling job'ı
+
+### 22.9. Pasif Gelir (Temettü) Takipçisi
+[x] Migration 000035 `dividends` (finnhub kayıtları investment+ex_date bazında tekil)
+[x] ABD: Finnhub `/stock/dividend` ile otomatik (worker 23:50 + `POST /dividends/sync`); tutar = hisse başı × ex-date öncesi adet
+[x] TR: Portföy sayfasında manuel giriş formu
+[x] Takvimde temettü ödemeleri
+
+### 22.10. Yapay Zeka Portföy Yorumcusu
+[x] Migration 000036 `llm_api_keys` (claude/gemini, AES-256-GCM şifreli, `SECRETS_ENCRYPTION_KEY`) + `/api/v1/api-keys/llm`
+[x] `aiinsights` modülü: tür dağılımı + Portföy Geçmişi özeti prompt'a beslenir; Claude (resmi Go SDK, `claude-opus-5-5`) veya Gemini
+[x] Migration 000037 `ai_insights` + uygulama içi bildirim; worker her ayın 1'i 09:10, `POST /ai-insights/generate` (10 dk throttle)
+[x] Portföy sayfasında "AI Portföy Yorumcusu" kartı, Ayarlar'da LLM anahtarları
+
+### 22.11. Kod Kalitesi ve Süreç
+[x] Unit testler: net varlık formülü, portföy geçmişi gruplama, çapraz kur + transfer yönü, US değer hesaplama regresyonu, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme (`cd backend && go test ./...`); frontend kur çevrimi (`cd frontend && npm test`)
+[x] Bu dosya Finnhub/async/çapraz kur commit'leriyle güncellendi (§21.8)
+[x] `CLAUDE.md`: yeni entegrasyonda `.env.example` güncelleme kuralı
+[x] Swagger dokümanı (`make swagger`) yeniden üretildi
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim
@@ -551,6 +629,7 @@ Kullanıcı geriye dönük "xx.yy.zzzz tarihinde hangi yatırımım ne kadardı,
 
 [ ] API anahtarları için rate limiting eklenmesi:
 - `api_keys` ile gelen isteklere istek sınırlama middleware'i eklenmesi
+- Not: IP bazlı genel limit §22.3'te eklendi; anahtar bazlı limit hâlâ açık
 
 [ ] Harici erişim için ek ihtiyaçların değerlendirilmesi (webhook vb.):
 - İhtiyaç netleştikçe ayrı task olarak detaylandırılacak

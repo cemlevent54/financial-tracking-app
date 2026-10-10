@@ -8,6 +8,7 @@ import (
 	internalhttp "finans-app-backend/internal/http"
 	"finans-app-backend/internal/jobs"
 	"finans-app-backend/internal/modules/accounts"
+	"finans-app-backend/internal/modules/aiinsights"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/apikeys"
 	"finans-app-backend/internal/modules/auditlogs"
@@ -16,13 +17,19 @@ import (
 	"finans-app-backend/internal/modules/categories"
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
+	"finans-app-backend/internal/modules/debts"
+	"finans-app-backend/internal/modules/dividends"
 	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/goals"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
+	"finans-app-backend/internal/modules/pricealerts"
 	"finans-app-backend/internal/modules/recurringrules"
+	"finans-app-backend/internal/modules/telegram"
 	"finans-app-backend/internal/modules/transactions"
+	"finans-app-backend/internal/secrets"
 	"log"
 	"net/http"
 	"os"
@@ -42,6 +49,17 @@ func main() {
 
 	if os.Getenv("JWT_SECRET") == "" {
 		log.Fatal("JWT_SECRET ortam değişkeni ayarlanmalı (fallback secret kaldırıldı)")
+	}
+
+	// Prod (https) ortamında refresh token cookie'si Secure olmak zorunda;
+	// yanlış yapılandırmayla açılmak yerine hemen dur.
+	if os.Getenv("APP_ENV") == "production" {
+		if os.Getenv("COOKIE_SECURE") != "true" {
+			log.Fatal("APP_ENV=production iken COOKIE_SECURE=true olmalı")
+		}
+		if os.Getenv("ALLOWED_ORIGINS") == "" {
+			log.Fatal("APP_ENV=production iken ALLOWED_ORIGINS ayarlanmalı")
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -80,20 +98,36 @@ func main() {
 	instrumentPricesSvc := instrumentprices.NewService(instrumentPricesRepo)
 	instrumentPricesHandler := instrumentprices.NewHandler(instrumentPricesSvc)
 
-	investmentsRepo := investments.NewRepository(pool)
-	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc)
-	investmentsHandler := investments.NewHandler(investmentsSvc)
-
 	exchangeRatesRepo := exchangerates.NewRepository(pool)
 	exchangeRatesSvc := exchangerates.NewService(exchangeRatesRepo)
 	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
 
+	investmentsRepo := investments.NewRepository(pool)
+	// TASK_STORE=postgres → task durumu background_jobs tablosunda (çoklu instance);
+	// varsayılan memory → tek instance için in-memory store (TTL temizlikli).
+	var computeTaskStore investments.TaskStore
+	if os.Getenv("TASK_STORE") == "postgres" {
+		computeTaskStore = investments.NewPostgresTaskStore(pool, investments.DefaultTaskTTL)
+	} else {
+		computeTaskStore = investments.NewMemoryTaskStore(investments.DefaultTaskTTL)
+	}
+	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc, exchangeRatesSvc, computeTaskStore)
+	investmentsHandler := investments.NewHandler(investmentsSvc)
+
 	transactionsSvc := transactions.NewService(transactionsRepo, exchangeRatesSvc)
 	transactionsHandler := transactions.NewHandler(transactionsSvc)
+
+	debtsRepo := debts.NewRepository(pool)
+	debtsSvc := debts.NewService(debtsRepo)
+	debtsHandler := debts.NewHandler(debtsSvc)
 
 	netWorthRepo := networth.NewRepository(pool)
 	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)
 	netWorthHandler := networth.NewHandler(netWorthSvc)
+
+	goalsRepo := goals.NewRepository(pool)
+	goalsSvc := goals.NewService(goalsRepo, netWorthRepo, exchangeRatesSvc)
+	goalsHandler := goals.NewHandler(goalsSvc)
 
 	dashboardRepo := dashboard.NewRepository(pool)
 	dashboardSvc := dashboard.NewService(dashboardRepo, exchangeRatesSvc, netWorthSvc)
@@ -111,15 +145,50 @@ func main() {
 	apiKeysSvc := apikeys.NewService(apiKeysRepo)
 	apiKeysHandler := apikeys.NewHandler(apiKeysSvc)
 
+	secretBox, err := secrets.FromEnv()
+	if err != nil {
+		log.Fatalf("secrets: %v", err)
+	}
+	llmKeysSvc := apikeys.NewLLMKeyService(apikeys.NewLLMKeyRepository(pool), secretBox)
+	llmKeysHandler := apikeys.NewLLMHandler(llmKeysSvc)
+	aiInsightsSvc := aiinsights.NewService(aiinsights.NewRepository(pool), llmKeysSvc, analyticsSvc, exchangeRatesSvc, aiinsights.DefaultGenerators())
+	aiInsightsHandler := aiinsights.NewHandler(aiInsightsSvc)
+
 	auditLogsRepo := auditlogs.NewRepository(pool)
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
 
+	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool)))
+	priceAlertsHandler := pricealerts.NewHandler(pricealerts.NewService(pricealerts.NewRepository(pool)))
+
 	notificationsRepo := notifications.NewRepository(pool)
-	notificationsSvc := notifications.NewService(notificationsRepo)
+	notificationsSvc := notifications.NewService(notificationsRepo, telegram.NewClient())
 	notificationsHandler := notifications.NewHandler(notificationsSvc)
 
-	r := internalhttp.NewRouter(pool, authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler, apiKeysHandler, auditLogsHandler, notificationsHandler, instrumentPricesHandler)
+	r := internalhttp.NewRouter(pool, internalhttp.Handlers{
+		Auth:             authHandler,
+		Categories:       categoriesHandler,
+		Accounts:         accountsHandler,
+		Transactions:     transactionsHandler,
+		RecurringRules:   recurringRulesHandler,
+		CreditCards:      creditCardsHandler,
+		Investments:      investmentsHandler,
+		ExchangeRates:    exchangeRatesHandler,
+		NetWorth:         netWorthHandler,
+		Dashboard:        dashboardHandler,
+		Calendar:         calendarHandler,
+		Analytics:        analyticsHandler,
+		ApiKeys:          apiKeysHandler,
+		AuditLogs:        auditLogsHandler,
+		Notifications:    notificationsHandler,
+		InstrumentPrices: instrumentPricesHandler,
+		Debts:            debtsHandler,
+		Goals:            goalsHandler,
+		PriceAlerts:      priceAlertsHandler,
+		Dividends:        dividendsHandler,
+		LLMKeys:          llmKeysHandler,
+		AIInsights:       aiInsightsHandler,
+	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
 	go func() {
