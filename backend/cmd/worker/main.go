@@ -162,7 +162,9 @@ func main() {
 
 	// Her gün 23:50 — ABD hisseleri için Finnhub /stock/dividend'den yeni
 	// temettüleri çeker (ex-date öncesi elde tutulan adet × hisse başı tutar).
-	dividendSvc := dividends.NewService(dividends.NewRepository(pool))
+	// Senkronizasyon kasaya yazmaz (hangi hesaba gideceği bilinmiyor); bu
+	// yüzden kasa kaydedicisi gerekmez.
+	dividendSvc := dividends.NewService(dividends.NewRepository(pool), nil)
 	if _, err := c.AddFunc("50 23 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer jobCancel()

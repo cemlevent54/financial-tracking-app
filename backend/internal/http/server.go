@@ -264,6 +264,7 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 			r.Get("/", h.Dividends.List)
 			r.Post("/", h.Dividends.Create)
 			r.Post("/sync", h.Dividends.SyncUS)
+			r.Post("/{id}/record-cash", h.Dividends.RecordCash)
 			r.Delete("/{id}", h.Dividends.Delete)
 		})
 

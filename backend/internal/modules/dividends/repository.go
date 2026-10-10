@@ -15,7 +15,11 @@ import (
 var (
 	ErrDividendNotFound   = errors.New("dividend not found")
 	ErrInvestmentNotFound = errors.New("investment not found")
+	ErrAccountNotFound    = errors.New("account not found")
 )
+
+// dividendCategoryName is the income category auto-created for dividend cash entries.
+const dividendCategoryName = "Temettü"
 
 // USHolding is a US-listed stock investment eligible for automatic dividend sync.
 type USHolding struct {
@@ -30,7 +34,15 @@ type Repository interface {
 	// same investment + ex-date. Returns true if a row was inserted.
 	UpsertAuto(ctx context.Context, d *models.Dividend) (bool, error)
 	ListByUser(ctx context.Context, userID uuid.UUID, from, to *time.Time) ([]models.Dividend, error)
+	// GetOwned returns the dividend only if its investment belongs to userID.
+	GetOwned(ctx context.Context, id, userID uuid.UUID) (*models.Dividend, error)
 	Delete(ctx context.Context, id, userID uuid.UUID) error
+	// SetTransaction links (or with nil, unlinks) the cash income transaction.
+	SetTransaction(ctx context.Context, id uuid.UUID, transactionID *uuid.UUID) error
+	// AccountOwned verifies the cash account belongs to userID and is active.
+	AccountOwned(ctx context.Context, accountID, userID uuid.UUID) error
+	// DividendCategory returns the user's "Temettü" income category, creating it if missing.
+	DividendCategory(ctx context.Context, userID uuid.UUID) (uuid.UUID, error)
 	// InvestmentOwned verifies investmentID belongs to userID and returns its currency.
 	InvestmentOwned(ctx context.Context, investmentID, userID uuid.UUID) (string, error)
 	// ListUSHoldings returns active US 'hisse' investments (optionally for one user).
@@ -50,6 +62,7 @@ func NewRepository(db *pgxpool.Pool) Repository {
 func (r *dividendRepository) Create(ctx context.Context, d *models.Dividend) error {
 	q := `INSERT INTO dividends (id, investment_id, amount, per_share, currency, payment_date, ex_date, source, note)
 	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING created_at`
+	// transaction_id kasaya yansıtma sırasında SetTransaction ile bağlanır.
 	return r.db.QueryRow(ctx, q, d.ID, d.InvestmentID, d.Amount, d.PerShare, d.Currency, d.PaymentDate,
 		d.ExDate, d.Source, d.Note).Scan(&d.CreatedAt)
 }
@@ -66,8 +79,7 @@ func (r *dividendRepository) UpsertAuto(ctx context.Context, d *models.Dividend)
 }
 
 func (r *dividendRepository) ListByUser(ctx context.Context, userID uuid.UUID, from, to *time.Time) ([]models.Dividend, error) {
-	q := `SELECT d.id, d.investment_id, d.amount, d.per_share, d.currency, d.payment_date, d.ex_date,
-	             d.source, d.note, d.created_at, i.name, i.symbol_code
+	q := `SELECT ` + dividendColumns + `
 	      FROM dividends d
 	      JOIN investments i ON i.id = d.investment_id
 	      WHERE i.user_id = $1`
@@ -90,14 +102,69 @@ func (r *dividendRepository) ListByUser(ctx context.Context, userID uuid.UUID, f
 
 	list := []models.Dividend{}
 	for rows.Next() {
-		var d models.Dividend
-		if err := rows.Scan(&d.ID, &d.InvestmentID, &d.Amount, &d.PerShare, &d.Currency, &d.PaymentDate, &d.ExDate,
-			&d.Source, &d.Note, &d.CreatedAt, &d.InvestmentName, &d.SymbolCode); err != nil {
+		d, err := scanDividend(rows)
+		if err != nil {
 			return nil, err
 		}
-		list = append(list, d)
+		list = append(list, *d)
 	}
 	return list, rows.Err()
+}
+
+const dividendColumns = `d.id, d.investment_id, d.amount, d.per_share, d.currency, d.payment_date, d.ex_date,
+	d.source, d.note, d.transaction_id, d.created_at, i.name, i.symbol_code`
+
+func scanDividend(row pgx.Row) (*models.Dividend, error) {
+	var d models.Dividend
+	if err := row.Scan(&d.ID, &d.InvestmentID, &d.Amount, &d.PerShare, &d.Currency, &d.PaymentDate, &d.ExDate,
+		&d.Source, &d.Note, &d.TransactionID, &d.CreatedAt, &d.InvestmentName, &d.SymbolCode); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrDividendNotFound
+		}
+		return nil, err
+	}
+	return &d, nil
+}
+
+func (r *dividendRepository) GetOwned(ctx context.Context, id, userID uuid.UUID) (*models.Dividend, error) {
+	return scanDividend(r.db.QueryRow(ctx, `
+		SELECT `+dividendColumns+`
+		FROM dividends d JOIN investments i ON i.id = d.investment_id
+		WHERE d.id = $1 AND i.user_id = $2`, id, userID))
+}
+
+func (r *dividendRepository) SetTransaction(ctx context.Context, id uuid.UUID, transactionID *uuid.UUID) error {
+	_, err := r.db.Exec(ctx, `UPDATE dividends SET transaction_id = $2 WHERE id = $1`, id, transactionID)
+	return err
+}
+
+func (r *dividendRepository) AccountOwned(ctx context.Context, accountID, userID uuid.UUID) error {
+	var ok bool
+	err := r.db.QueryRow(ctx, `SELECT TRUE FROM accounts WHERE id = $1 AND user_id = $2 AND is_active = TRUE`,
+		accountID, userID).Scan(&ok)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrAccountNotFound
+	}
+	return err
+}
+
+func (r *dividendRepository) DividendCategory(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := r.db.QueryRow(ctx, `
+		SELECT id FROM categories
+		WHERE user_id = $1 AND type = 'income' AND is_active = TRUE AND LOWER(name) = LOWER($2)
+		ORDER BY created_at LIMIT 1`, userID, dividendCategoryName).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, err
+	}
+	id = uuid.New()
+	_, err = r.db.Exec(ctx, `
+		INSERT INTO categories (id, user_id, name, type, color_hex) VALUES ($1, $2, $3, 'income', '#0EA5E9')`,
+		id, userID, dividendCategoryName)
+	return id, err
 }
 
 func (r *dividendRepository) Delete(ctx context.Context, id, userID uuid.UUID) error {

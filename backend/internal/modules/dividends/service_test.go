@@ -4,6 +4,7 @@ import (
 	"context"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/transactions"
 	"testing"
 	"time"
 
@@ -43,6 +44,34 @@ type fakeRepo struct {
 	qty      map[uuid.UUID]float64
 	stored   map[string]bool
 	inserted []models.Dividend
+
+	// RecordCash / Delete
+	dividends   map[uuid.UUID]*models.Dividend
+	ownAccounts map[uuid.UUID]bool
+	categoryID  uuid.UUID
+	deleted     []uuid.UUID
+}
+
+func (f *fakeRepo) GetOwned(_ context.Context, id, _ uuid.UUID) (*models.Dividend, error) {
+	d, ok := f.dividends[id]
+	if !ok {
+		return nil, ErrDividendNotFound
+	}
+	cp := *d
+	return &cp, nil
+}
+func (f *fakeRepo) SetTransaction(_ context.Context, id uuid.UUID, txID *uuid.UUID) error {
+	f.dividends[id].TransactionID = txID
+	return nil
+}
+func (f *fakeRepo) AccountOwned(_ context.Context, accountID, _ uuid.UUID) error {
+	if !f.ownAccounts[accountID] {
+		return ErrAccountNotFound
+	}
+	return nil
+}
+func (f *fakeRepo) DividendCategory(context.Context, uuid.UUID) (uuid.UUID, error) {
+	return f.categoryID, nil
 }
 
 func (f *fakeRepo) Create(context.Context, *models.Dividend) error { return nil }
@@ -58,7 +87,11 @@ func (f *fakeRepo) UpsertAuto(_ context.Context, d *models.Dividend) (bool, erro
 func (f *fakeRepo) ListByUser(context.Context, uuid.UUID, *time.Time, *time.Time) ([]models.Dividend, error) {
 	return nil, nil
 }
-func (f *fakeRepo) Delete(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (f *fakeRepo) Delete(_ context.Context, id, _ uuid.UUID) error {
+	f.deleted = append(f.deleted, id)
+	delete(f.dividends, id)
+	return nil
+}
 func (f *fakeRepo) InvestmentOwned(context.Context, uuid.UUID, uuid.UUID) (string, error) {
 	return "USD", nil
 }
@@ -98,5 +131,81 @@ func TestSyncUS_IsIdempotentAndFetchesEachSymbolOnce(t *testing.T) {
 	}
 	if n2, _ := svc.SyncUS(context.Background(), nil); n2 != 0 {
 		t.Fatalf("second sync inserted %d, want 0", n2)
+	}
+}
+
+type fakeCash struct {
+	created []transactions.CreateInput
+	deleted []uuid.UUID
+}
+
+func (f *fakeCash) Create(_ context.Context, _ uuid.UUID, in transactions.CreateInput) (*models.Transaction, error) {
+	f.created = append(f.created, in)
+	return &models.Transaction{ID: uuid.New()}, nil
+}
+func (f *fakeCash) Delete(_ context.Context, id, _ uuid.UUID) error {
+	f.deleted = append(f.deleted, id)
+	return nil
+}
+
+func newCashFixture(payDate time.Time) (*fakeRepo, *fakeCash, *dividendService, uuid.UUID, uuid.UUID) {
+	divID, acc := uuid.New(), uuid.New()
+	repo := &fakeRepo{
+		dividends:   map[uuid.UUID]*models.Dividend{divID: {ID: divID, Amount: 12.5, Currency: "USD", PaymentDate: payDate, InvestmentName: "Apple"}},
+		ownAccounts: map[uuid.UUID]bool{acc: true},
+		categoryID:  uuid.New(),
+	}
+	cash := &fakeCash{}
+	svc := &dividendService{repo: repo, cash: cash,
+		now: func() time.Time { return time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC) }}
+	return repo, cash, svc, divID, acc
+}
+
+func TestRecordCash_CreatesLinkedIncomeOnce(t *testing.T) {
+	repo, cash, svc, divID, acc := newCashFixture(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))
+	d, err := svc.RecordCash(context.Background(), divID, uuid.New(), acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := cash.created[0]
+	if in.Type != "income" || in.Amount != 12.5 || in.Currency != "USD" || in.Status != "paid" ||
+		*in.AccountID != acc || in.CategoryID != repo.categoryID {
+		t.Fatalf("income transaction = %+v", in)
+	}
+	if d.TransactionID == nil || repo.dividends[divID].TransactionID == nil {
+		t.Fatal("dividend should be linked to the transaction")
+	}
+	if _, err := svc.RecordCash(context.Background(), divID, uuid.New(), acc); err != ErrAlreadyRecorded {
+		t.Fatalf("second record: expected ErrAlreadyRecorded, got %v", err)
+	}
+	if len(cash.created) != 1 {
+		t.Fatal("must not create a second transaction")
+	}
+}
+
+func TestRecordCash_FuturePaymentIsPendingAndForeignAccountRejected(t *testing.T) {
+	_, cash, svc, divID, acc := newCashFixture(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC))
+	if _, err := svc.RecordCash(context.Background(), divID, uuid.New(), uuid.New()); err != ErrAccountNotFound {
+		t.Fatalf("foreign account: expected ErrAccountNotFound, got %v", err)
+	}
+	if _, err := svc.RecordCash(context.Background(), divID, uuid.New(), acc); err != nil {
+		t.Fatal(err)
+	}
+	if cash.created[0].Status != "pending" {
+		t.Fatalf("future payment should be pending, got %q", cash.created[0].Status)
+	}
+}
+
+func TestDelete_RemovesLinkedTransaction(t *testing.T) {
+	repo, cash, svc, divID, acc := newCashFixture(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))
+	d, _ := svc.RecordCash(context.Background(), divID, uuid.New(), acc)
+	if err := svc.Delete(context.Background(), divID, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if len(cash.deleted) != 1 || cash.deleted[0] != *d.TransactionID {
+		t.Fatalf("linked transaction not deleted: %v", cash.deleted)
+	}
+	if len(repo.deleted) != 1 {
+		t.Fatal("dividend not deleted")
 	}
 }

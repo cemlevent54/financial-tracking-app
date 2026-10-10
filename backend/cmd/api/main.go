@@ -160,7 +160,7 @@ func main() {
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
 
-	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool)))
+	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool), transactionsSvc))
 	priceAlertsHandler := pricealerts.NewHandler(pricealerts.NewService(pricealerts.NewRepository(pool)))
 
 	notificationsRepo := notifications.NewRepository(pool)

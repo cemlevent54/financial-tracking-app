@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Coins, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Coins, Loader2, Plus, RefreshCw, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { dividendsApi, type Dividend } from "@/lib/api/dividends";
 import { investmentsApi, type Investment } from "@/lib/api/investments";
+import { accountsApi, type Account } from "@/lib/api/accounts";
 import { formatCurrency } from "@/lib/currency";
 import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
@@ -36,6 +37,10 @@ export function DividendManager() {
   const { formatTRY, usdRate } = useCurrencyDisplay();
   const [dividends, setDividends] = useState<Dividend[]>([]);
   const [investments, setInvestments] = useState<Investment[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  // Satır bazında "kasaya yansıt" için seçilen hesap.
+  const [recordAccount, setRecordAccount] = useState<Record<string, string>>({});
+  const [recordingId, setRecordingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -46,6 +51,7 @@ export function DividendManager() {
     per_share: "",
     payment_date: isoDate(new Date()),
     note: "",
+    account_id: "",
   });
 
   const range = useMemo(() => {
@@ -59,12 +65,14 @@ export function DividendManager() {
   async function load() {
     if (!accessToken) return;
     try {
-      const [divRes, invRes] = await Promise.all([
+      const [divRes, invRes, accRes] = await Promise.all([
         dividendsApi.list(accessToken, range),
         investmentsApi.list(accessToken),
+        accountsApi.list(accessToken),
       ]);
       setDividends(divRes?.data ?? []);
       setInvestments((invRes?.data ?? []).filter((i: Investment) => i.is_active));
+      setAccounts((accRes?.data ?? []).filter((a: Account) => a.is_active));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Temettüler yüklenemedi");
     } finally {
@@ -118,8 +126,9 @@ export function DividendManager() {
         per_share: perShare && perShare > 0 ? perShare : null,
         payment_date: form.payment_date,
         note: form.note.trim() === "" ? null : form.note.trim(),
+        account_id: form.account_id || null,
       });
-      toast.success("Temettü kaydedildi");
+      toast.success(form.account_id ? "Temettü kaydedildi ve kasaya yansıtıldı" : "Temettü kaydedildi");
       setForm((f) => ({ ...f, amount: "", per_share: "", note: "" }));
       await load();
     } catch (err) {
@@ -129,9 +138,31 @@ export function DividendManager() {
     }
   }
 
+  async function onRecordCash(d: Dividend) {
+    if (!accessToken) return;
+    const accountId = recordAccount[d.id];
+    if (!accountId) {
+      toast.error("Önce bir hesap seç");
+      return;
+    }
+    setRecordingId(d.id);
+    try {
+      await dividendsApi.recordCash(accessToken, d.id, accountId);
+      toast.success("Temettü kasaya gelir olarak yansıtıldı");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Kasaya yansıtılamadı");
+    } finally {
+      setRecordingId(null);
+    }
+  }
+
   async function onDelete(d: Dividend) {
     if (!accessToken) return;
-    if (!(await confirm(`${d.investment_name} temettü kaydını silmek istediğine emin misin?`))) return;
+    const msg = d.transaction_id
+      ? `${d.investment_name} temettü kaydı ve kasadaki bağlı gelir işlemi silinecek. Emin misin?`
+      : `${d.investment_name} temettü kaydını silmek istediğine emin misin?`;
+    if (!(await confirm(msg))) return;
     setDeletingId(d.id);
     try {
       await dividendsApi.delete(accessToken, d.id);
@@ -166,7 +197,7 @@ export function DividendManager() {
           )}
         </div>
 
-        <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 sm:items-end">
+        <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7 sm:items-end">
           <div className="space-y-2 lg:col-span-2">
             <Label htmlFor="div-inv">Yatırım</Label>
             <select
@@ -214,11 +245,31 @@ export function DividendManager() {
               onChange={(v) => setForm((f) => ({ ...f, payment_date: v }))}
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="div-account">Kasaya yansıt</Label>
+            <select
+              id="div-account"
+              className={selectClass}
+              value={form.account_id}
+              onChange={(e) => setForm((f) => ({ ...f, account_id: e.target.value }))}
+            >
+              <option value="">Yansıtma</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.currency})
+                </option>
+              ))}
+            </select>
+          </div>
           <Button type="submit" disabled={creating}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Ekle
           </Button>
         </form>
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Kasaya yansıtılan temettü, seçilen hesaba &quot;Temettü&quot; kategorisinde gelir olarak yazılır
+          (ödeme günü gelmemişse &quot;bekliyor&quot;). Temettü silinirse bağlı işlem de silinir.
+        </p>
 
         {loading ? (
           <p className="text-sm text-muted-foreground">Yükleniyor…</p>
@@ -240,6 +291,40 @@ export function DividendManager() {
                   {d.symbol_code && <span className="text-xs text-muted-foreground">{d.symbol_code}</span>}
                   <Badge variant="secondary">{d.source === "finnhub" ? "Otomatik" : "Manuel"}</Badge>
                   {upcoming && <Badge>Yaklaşan</Badge>}
+                  {d.transaction_id ? (
+                    <Badge variant="secondary" className="gap-1">
+                      <Wallet className="h-3 w-3" />
+                      Kasada
+                    </Badge>
+                  ) : (
+                    accounts.length > 0 && (
+                      <span className="flex items-center gap-1">
+                        <select
+                          aria-label="Yansıtılacak hesap"
+                          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                          value={recordAccount[d.id] ?? ""}
+                          onChange={(e) => setRecordAccount((r) => ({ ...r, [d.id]: e.target.value }))}
+                        >
+                          <option value="">Hesap seç</option>
+                          {accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8"
+                          onClick={() => onRecordCash(d)}
+                          disabled={recordingId === d.id || !recordAccount[d.id]}
+                        >
+                          {recordingId === d.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wallet className="h-3 w-3" />}
+                          Kasaya yansıt
+                        </Button>
+                      </span>
+                    )
+                  )}
                   <span className="ml-auto font-medium tabular-nums text-finance-income">
                     +{formatCurrency(d.amount, d.currency)}
                   </span>

@@ -2103,6 +2103,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/dividends/{id}/record-cash": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "\"Temettü\" kategorisinde gelir işlemi oluşturur (yoksa kategori açılır) ve temettüye bağlar. Ödeme tarihi gelecekteyse işlem \"bekliyor\" olarak yazılır.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dividends"
+                ],
+                "summary": "Temettüyü nakit hesaba gelir olarak yansıt",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Temettü ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Hesap",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_modules_dividends.recordCashReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/exchange-rates": {
             "get": {
                 "security": [
@@ -4253,6 +4311,10 @@ const docTemplate = `{
         "internal_modules_dividends.dividendReq": {
             "type": "object",
             "properties": {
+                "account_id": {
+                    "description": "AccountID (opsiyonel): verilirse ödeme bu nakit hesaba gelir olarak da yazılır.",
+                    "type": "string"
+                },
                 "amount": {
                     "description": "alınan toplam tutar",
                     "type": "number"
@@ -4276,6 +4338,14 @@ const docTemplate = `{
                 "per_share": {
                     "description": "opsiyonel",
                     "type": "number"
+                }
+            }
+        },
+        "internal_modules_dividends.recordCashReq": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string"
                 }
             }
         },
