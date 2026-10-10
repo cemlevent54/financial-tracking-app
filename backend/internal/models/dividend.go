@@ -17,7 +17,10 @@ type Dividend struct {
 	ExDate       *time.Time `json:"ex_date"`
 	Source       string     `json:"source"`
 	Note         *string    `json:"note"`
-	CreatedAt    time.Time  `json:"created_at"`
+	// TransactionID links the income transaction created when the payment
+	// was recorded into a cash account ("kasaya yansıt"); nil otherwise.
+	TransactionID *uuid.UUID `json:"transaction_id"`
+	CreatedAt     time.Time  `json:"created_at"`
 
 	// Joined for list views.
 	InvestmentName string  `json:"investment_name"`

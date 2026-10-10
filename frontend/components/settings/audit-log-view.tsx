@@ -28,7 +28,8 @@ function formatDate(value: string) {
   return new Date(value).toLocaleString("tr-TR");
 }
 
-export default function AuditLoglarPage() {
+/** Hesabında yapılan değişikliklerin (create/update/delete) kaydı — Ayarlar > Hesap Geçmişi. */
+export function AuditLogView() {
   const { accessToken } = useAuth();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,18 +60,14 @@ export default function AuditLoglarPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h2 className="font-display text-2xl font-semibold tracking-tight">Audit Loglar</h2>
-        <p className="text-sm text-muted-foreground">
-          Hesabında yapılan değişikliklerin (create/update/delete) işlem kaydı.
-        </p>
-      </div>
+    <div className="space-y-6">
 
       <Card>
         <CardHeader>
-          <CardTitle>Filtrele</CardTitle>
-          <CardDescription>Aktör tipi, tarih aralığı veya endpoint'e göre daralt.</CardDescription>
+          <CardTitle>Hesap Geçmişi</CardTitle>
+          <CardDescription>
+            Hesabında yapılan değişikliklerin kaydı. Aktör tipi, tarih aralığı veya endpoint&apos;e göre daralt.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form

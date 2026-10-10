@@ -168,7 +168,7 @@ export function NotificationSettings() {
               </label>
               <p className="text-xs text-muted-foreground">
                 E-posta/push gönderimi henüz aktif değil (yakında) — şimdilik yalnızca uygulama içi
-                bildirimler (/bildirimler) çalışır.
+                bildirimler (üst bardaki çan) çalışır.
               </p>
             </div>
 

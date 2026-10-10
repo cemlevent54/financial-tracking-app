@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import {
   Loader2,
   Plus,
   Trash2,
-  Repeat,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -209,12 +207,6 @@ export function TransactionManager() {
           <CardDescription>Gelir ve gider kayıtları.</CardDescription>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/islemler/tekrarlayan">
-              <Repeat className="h-4 w-4" />
-              Tekrarlayan Kurallar
-            </Link>
-          </Button>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4" />

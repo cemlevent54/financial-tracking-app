@@ -131,6 +131,10 @@ definitions:
     type: object
   internal_modules_dividends.dividendReq:
     properties:
+      account_id:
+        description: 'AccountID (opsiyonel): verilirse ödeme bu nakit hesaba gelir
+          olarak da yazılır.'
+        type: string
       amount:
         description: alınan toplam tutar
         type: number
@@ -148,6 +152,11 @@ definitions:
       per_share:
         description: opsiyonel
         type: number
+    type: object
+  internal_modules_dividends.recordCashReq:
+    properties:
+      account_id:
+        type: string
     type: object
   internal_modules_exchangerates.exchangeRateReq:
     properties:
@@ -1593,6 +1602,45 @@ paths:
       security:
       - BearerAuth: []
       summary: Temettü kaydını sil
+      tags:
+      - dividends
+  /dividends/{id}/record-cash:
+    post:
+      consumes:
+      - application/json
+      description: '"Temettü" kategorisinde gelir işlemi oluşturur (yoksa kategori
+        açılır) ve temettüye bağlar. Ödeme tarihi gelecekteyse işlem "bekliyor" olarak
+        yazılır.'
+      parameters:
+      - description: Temettü ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Hesap
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_dividends.recordCashReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/finans-app-backend_internal_http_response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Temettüyü nakit hesaba gelir olarak yansıt
       tags:
       - dividends
   /dividends/sync:

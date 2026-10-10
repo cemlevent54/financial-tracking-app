@@ -1,15 +1,38 @@
+"use client";
+
+import { Suspense } from "react";
+import { CalendarDays, List, Repeat } from "lucide-react";
+import { PageHeader, TabBar, useUrlTab, type TabDef } from "@/components/layout/url-tabs";
 import { TransactionManager } from "@/components/transactions/transaction-manager";
+import { CalendarView } from "@/components/calendar/calendar-view";
+import { RecurringRuleManager } from "@/components/transactions/recurring-rule-manager";
+
+const tabs = [
+  { key: "liste", label: "Liste", icon: List },
+  { key: "takvim", label: "Takvim", icon: CalendarDays },
+  { key: "tekrarlayan", label: "Tekrarlayan", icon: Repeat },
+] as const satisfies readonly TabDef[];
+
+function IslemlerInner() {
+  const [tab, setTab] = useUrlTab(tabs, "liste");
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        title="İşlemler"
+        description="Gelir, gider ve transferlerin; liste ya da takvim olarak. Otomatik tekrarlananlar ayrı sekmede."
+      />
+      <TabBar tabs={tabs} active={tab} onChange={setTab} />
+      {tab === "liste" && <TransactionManager />}
+      {tab === "takvim" && <CalendarView />}
+      {tab === "tekrarlayan" && <RecurringRuleManager />}
+    </div>
+  );
+}
 
 export default function IslemlerPage() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h2 className="font-display text-2xl font-semibold tracking-tight">İşlemler</h2>
-        <p className="text-sm text-muted-foreground">
-          Tüm gelir ve gider kayıtlarını gör, filtrele, yeni kayıt ekle.
-        </p>
-      </div>
-      <TransactionManager />
-    </div>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+      <IslemlerInner />
+    </Suspense>
   );
 }

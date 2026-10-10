@@ -162,7 +162,9 @@ func main() {
 
 	// Her gün 23:50 — ABD hisseleri için Finnhub /stock/dividend'den yeni
 	// temettüleri çeker (ex-date öncesi elde tutulan adet × hisse başı tutar).
-	dividendSvc := dividends.NewService(dividends.NewRepository(pool))
+	// Senkronizasyon kasaya yazmaz (hangi hesaba gideceği bilinmiyor); bu
+	// yüzden kasa kaydedicisi gerekmez.
+	dividendSvc := dividends.NewService(dividends.NewRepository(pool), nil)
 	if _, err := c.AddFunc("50 23 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer jobCancel()
@@ -176,10 +178,18 @@ func main() {
 		log.Fatalf("cron: sync_us_dividends kaydı başarısız: %v", err)
 	}
 
+	// Kullanıcı sırlarını (LLM anahtarı, Telegram bot token) çözen anahtar.
+	// Yoksa bu sırlara bağlı job'lar (AI yorumu, Telegram) devre dışı kalır.
+	box, boxErr := secrets.FromEnv()
+	if boxErr != nil {
+		log.Printf("worker: şifreleme anahtarı yok, AI/Telegram job'ları çalışmayacak: %v", boxErr)
+		box = nil
+	}
+
 	// Her ayın 1'i 09:10 — LLM anahtarı tanımlı kullanıcılar için geçen ayın
 	// AI portföy yorumunu üretir (ai_insights + uygulama içi bildirim).
-	if box, err := secrets.FromEnv(); err != nil {
-		log.Printf("worker: AI yorum job'ı devre dışı (şifreleme anahtarı yok): %v", err)
+	if box == nil {
+		log.Println("worker: AI yorum job'ı devre dışı (şifreleme anahtarı yok)")
 	} else {
 		rateSvc := exchangerates.NewService(exchangerates.NewRepository(pool))
 		nwSvc := networth.NewService(networth.NewRepository(pool), rateSvc)
@@ -205,29 +215,30 @@ func main() {
 	}
 
 	tg := telegram.NewClient()
-
-	// Her gün 21:05 — Telegram'ı açık kullanıcılara günlük özet (net varlık +
-	// günün değişimi) gönderir.
-	if _, err := c.AddFunc("5 21 * * *", func() {
-		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer jobCancel()
-		if err := jobs.SendTelegramDailySummaries(jobCtx, pool, tg, time.Now()); err != nil {
-			log.Printf("telegram_daily_summary failed: %v", err)
+	if box != nil {
+		// Her gün 21:05 — Telegram'ı açık kullanıcılara günlük özet (net varlık +
+		// günün değişimi) gönderir.
+		if _, err := c.AddFunc("5 21 * * *", func() {
+			jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			defer jobCancel()
+			if err := jobs.SendTelegramDailySummaries(jobCtx, pool, box, tg, time.Now()); err != nil {
+				log.Printf("telegram_daily_summary failed: %v", err)
+			}
+		}); err != nil {
+			log.Fatalf("cron: telegram_daily_summary kaydı başarısız: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: telegram_daily_summary kaydı başarısız: %v", err)
-	}
 
-	// Her 15 dakikada bir — bekleyen fiyat alarmlarını son fiyatlarla
-	// karşılaştırır, eşik geçildiyse Telegram'a bir kez bildirir.
-	if _, err := c.AddFunc("@every 15m", func() {
-		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer jobCancel()
-		if err := jobs.CheckPriceAlerts(jobCtx, pool, tg); err != nil {
-			log.Printf("check_price_alerts failed: %v", err)
+		// Her 15 dakikada bir — bekleyen fiyat alarmlarını son fiyatlarla
+		// karşılaştırır, eşik geçildiyse Telegram'a bir kez bildirir.
+		if _, err := c.AddFunc("@every 15m", func() {
+			jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer jobCancel()
+			if err := jobs.CheckPriceAlerts(jobCtx, pool, box, tg); err != nil {
+				log.Printf("check_price_alerts failed: %v", err)
+			}
+		}); err != nil {
+			log.Fatalf("cron: check_price_alerts kaydı başarısız: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: check_price_alerts kaydı başarısız: %v", err)
 	}
 
 	log.Println("worker: cron started")

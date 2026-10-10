@@ -152,7 +152,7 @@ func (s *insightService) Generate(ctx context.Context, userID uuid.UUID, from, t
 		return nil, err
 	}
 	if err := s.repo.Notify(ctx, userID, insight.ID, "AI portföy yorumun hazır",
-		"Portföyün için yeni bir yapay zeka değerlendirmesi oluşturuldu. Portföy sayfasından okuyabilirsin."); err != nil {
+		"Portföyün için yeni bir yapay zeka değerlendirmesi oluşturuldu. Varlıklarım > Portföy sekmesinden okuyabilirsin."); err != nil {
 		log.Printf("ai_insights: bildirim yazılamadı: %v", err)
 	}
 	return insight, nil

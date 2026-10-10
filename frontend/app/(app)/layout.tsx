@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import { BottomNav } from "@/components/dashboard/nav-items";
 import { useAuth } from "@/lib/auth-context";
 import { CurrencyDisplayProvider } from "@/lib/currency-display-context";
 
@@ -33,8 +34,10 @@ export default function AppLayout({
         <Sidebar />
         <div className="flex min-h-dvh flex-col lg:pl-64">
           <Topbar />
-          <main className="flex-1 p-4 lg:p-8">{children}</main>
+          {/* pb: mobil alt menünün altında içerik kalmasın */}
+          <main className="flex-1 p-4 pb-24 lg:p-8">{children}</main>
         </div>
+        <BottomNav />
       </div>
     </CurrencyDisplayProvider>
   );

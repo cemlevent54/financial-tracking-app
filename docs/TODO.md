@@ -620,6 +620,28 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 ### 22.12. Veri sıfırlama aracı
 [x] `cmd/resetdb` (`make reset-data`): `users` ve `schema_migrations` dışındaki tüm public tabloları tek `TRUNCATE` ile boşaltır; `--yes` olmadan sadece listeler
 
+## Faz 2.7 — Sadeleştirme ve Eksik Kapatma
+
+### 23.0. Menü / UX sadeleştirme (12 → 5 sayfa)
+[x] Menü: Panel, İşlemler, Varlıklarım, Raporlar, Ayarlar; mobilde alt menü
+[x] İşlemler: Liste / Takvim / Tekrarlayan sekmeleri
+[x] Varlıklarım: Net varlık özeti + Portföy / Nakit (hesaplar Ayarlar'dan taşındı) / Kartlar ve Borçlar sekmeleri
+[x] Raporlar: Aylık Özet / Harcamalar / Net Varlık sekmeleri
+[x] Ayarlar: Kategoriler / Bildirimler / Entegrasyonlar / Hesap Geçmişi (audit log) sekmeleri
+[x] Bildirimler sayfası yerine üst barda çan (okunmamış sayısı, açılır liste, tümünü okundu say)
+[x] Sekmeler URL'de (`?tab=`); eski adresler `next.config.mjs`'te yeni sekmelere yönlendiriliyor
+[x] Düzeltme: henüz snapshot yokken Net Varlık kartının "No net worth snapshot found" hatası göstermesi
+
+### 23.1. Telegram bot token şifreleme
+[x] Migration 000038: `telegram_bot_token` → `telegram_bot_token_encrypted`; eski düz metin token'lar silinip Telegram kapatıldı (yeniden girilmeli)
+[x] Token `internal/secrets` (AES-256-GCM) ile şifrelenip saklanıyor; test mesajı ve worker job'ları (günlük özet, fiyat alarmı) çözerek kullanıyor; anahtar yoksa worker bu job'ları kaydetmiyor
+
+### 23.2. Temettüyü kasaya yansıtma
+[x] Migration 000039: `dividends.transaction_id` (gelir işlemine bağ, işlem silinirse `SET NULL`)
+[x] `POST /dividends/{id}/record-cash` ve manuel girişte opsiyonel `account_id`: "Temettü" gelir kategorisi (yoksa açılır) ile nakit hesaba işlem yazılır; ödeme günü gelmemişse `pending`; USD temettü TRY hesaba kurla çevrilir (işlem servisi); hesap sahipliği doğrulanır
+[x] Temettü silinince bağlı gelir işlemi de silinir (bakiye geri döner)
+[x] Portföy'deki temettü kartı: formda "Kasaya yansıt" seçimi, satırda "Kasada" rozeti veya "Kasaya yansıt" aksiyonu
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

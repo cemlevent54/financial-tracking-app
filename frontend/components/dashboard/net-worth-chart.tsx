@@ -53,7 +53,7 @@ export function NetWorthChart() {
   if (data.length === 0) {
     return (
       <p className="py-8 text-center text-sm text-muted-foreground">
-        Henüz net varlık kaydı yok — /net-varlik sayfasından bir kayıt oluştur.
+        Henüz net varlık kaydı yok — Varlıklarım sayfasındaki "Şimdi Hesapla" ile bir kayıt oluştur.
       </p>
     );
   }

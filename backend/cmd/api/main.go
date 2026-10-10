@@ -71,6 +71,12 @@ func main() {
 	}
 	defer pool.Close()
 
+	// Kullanıcı sırlarını (LLM anahtarları, Telegram bot token) şifreleyen anahtar.
+	secretBox, err := secrets.FromEnv()
+	if err != nil {
+		log.Fatalf("secrets: %v", err)
+	}
+
 	// Init modules
 	authRepo := auth.NewRepository(pool)
 	authSvc := auth.NewService(authRepo)
@@ -145,10 +151,6 @@ func main() {
 	apiKeysSvc := apikeys.NewService(apiKeysRepo)
 	apiKeysHandler := apikeys.NewHandler(apiKeysSvc)
 
-	secretBox, err := secrets.FromEnv()
-	if err != nil {
-		log.Fatalf("secrets: %v", err)
-	}
 	llmKeysSvc := apikeys.NewLLMKeyService(apikeys.NewLLMKeyRepository(pool), secretBox)
 	llmKeysHandler := apikeys.NewLLMHandler(llmKeysSvc)
 	aiInsightsSvc := aiinsights.NewService(aiinsights.NewRepository(pool), llmKeysSvc, analyticsSvc, exchangeRatesSvc, aiinsights.DefaultGenerators())
@@ -158,11 +160,11 @@ func main() {
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
 
-	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool)))
+	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool), transactionsSvc))
 	priceAlertsHandler := pricealerts.NewHandler(pricealerts.NewService(pricealerts.NewRepository(pool)))
 
 	notificationsRepo := notifications.NewRepository(pool)
-	notificationsSvc := notifications.NewService(notificationsRepo, telegram.NewClient())
+	notificationsSvc := notifications.NewService(notificationsRepo, telegram.NewClient(), secretBox)
 	notificationsHandler := notifications.NewHandler(notificationsSvc)
 
 	r := internalhttp.NewRouter(pool, internalhttp.Handlers{

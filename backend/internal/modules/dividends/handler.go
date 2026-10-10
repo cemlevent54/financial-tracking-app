@@ -40,6 +40,26 @@ type dividendReq struct {
 	PaymentDate  string   `json:"payment_date"`
 	ExDate       *string  `json:"ex_date"`
 	Note         *string  `json:"note"`
+	// AccountID (opsiyonel): verilirse ödeme bu nakit hesaba gelir olarak da yazılır.
+	AccountID *string `json:"account_id"`
+}
+
+type recordCashReq struct {
+	AccountID string `json:"account_id"`
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrInvalidAmount), errors.Is(err, ErrInvalidPerShare),
+		errors.Is(err, ErrInvalidCurrency), errors.Is(err, ErrPaymentDateRequired):
+		response.Error(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ErrAlreadyRecorded):
+		response.Error(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ErrInvestmentNotFound), errors.Is(err, ErrDividendNotFound), errors.Is(err, ErrAccountNotFound):
+		response.Error(w, http.StatusNotFound, err.Error())
+	default:
+		response.InternalError(w, err)
+	}
 }
 
 func parseOptionalDate(s string) (*time.Time, error) {
@@ -124,6 +144,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var accountID *uuid.UUID
+	if req.AccountID != nil && *req.AccountID != "" {
+		id, err := uuid.Parse(*req.AccountID)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid account_id")
+			return
+		}
+		accountID = &id
+	}
 	d, err := h.svc.CreateManual(r.Context(), userID, ManualInput{
 		InvestmentID: invID,
 		Amount:       req.Amount,
@@ -132,17 +161,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		PaymentDate:  payDate,
 		ExDate:       exDate,
 		Note:         req.Note,
+		AccountID:    accountID,
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, ErrInvalidAmount), errors.Is(err, ErrInvalidPerShare),
-			errors.Is(err, ErrInvalidCurrency), errors.Is(err, ErrPaymentDateRequired):
-			response.Error(w, http.StatusBadRequest, err.Error())
-		case errors.Is(err, ErrInvestmentNotFound):
-			response.Error(w, http.StatusNotFound, err.Error())
-		default:
-			response.InternalError(w, err)
-		}
+		writeError(w, err)
 		return
 	}
 	response.Created(w, d, "Dividend created")
@@ -169,14 +191,52 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
-		if errors.Is(err, ErrDividendNotFound) {
-			response.Error(w, http.StatusNotFound, err.Error())
-			return
-		}
-		response.InternalError(w, err)
+		writeError(w, err)
 		return
 	}
 	response.OK(w, nil, "Dividend deleted")
+}
+
+// RecordCash godoc
+// @Summary      Temettüyü nakit hesaba gelir olarak yansıt
+// @Description  "Temettü" kategorisinde gelir işlemi oluşturur (yoksa kategori açılır) ve temettüye bağlar. Ödeme tarihi gelecekteyse işlem "bekliyor" olarak yazılır.
+// @Tags         dividends
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Temettü ID"
+// @Param        body body recordCashReq true "Hesap"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Failure      409 {object} response.APIResponse
+// @Router       /dividends/{id}/record-cash [post]
+func (h *Handler) RecordCash(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid dividend id")
+		return
+	}
+	var req recordCashReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	accountID, err := uuid.Parse(req.AccountID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid account_id")
+		return
+	}
+	d, err := h.svc.RecordCash(r.Context(), id, userID, accountID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	response.OK(w, d, "Dividend recorded in cash account")
 }
 
 // SyncUS godoc

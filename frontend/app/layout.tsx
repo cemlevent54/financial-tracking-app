@@ -55,7 +55,8 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>{children}</AuthProvider>
-          <Toaster richColors position="bottom-center" />
+          {/* Mobilde alt menünün (≈64px) üstünde dursun */}
+          <Toaster richColors position="bottom-center" mobileOffset={{ bottom: 80 }} />
           <PwaRegister />
         </ThemeProvider>
       </body>

@@ -1,25 +1,50 @@
+"use client";
+
+import { Suspense } from "react";
+import { Bell, History, Plug, Tags } from "lucide-react";
+import { PageHeader, TabBar, useUrlTab, type TabDef } from "@/components/layout/url-tabs";
 import { CategoryManager } from "@/components/settings/category-manager";
-import { AccountManager } from "@/components/settings/account-manager";
-import { ApiKeyManager } from "@/components/settings/api-key-manager";
-import { LLMKeyManager } from "@/components/settings/llm-key-manager";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { PriceAlertManager } from "@/components/settings/price-alert-manager";
+import { ApiKeyManager } from "@/components/settings/api-key-manager";
+import { LLMKeyManager } from "@/components/settings/llm-key-manager";
+import { AuditLogView } from "@/components/settings/audit-log-view";
+
+const tabs = [
+  { key: "kategoriler", label: "Kategoriler", icon: Tags },
+  { key: "bildirimler", label: "Bildirimler", icon: Bell },
+  { key: "entegrasyonlar", label: "Entegrasyonlar", icon: Plug },
+  { key: "hesap-gecmisi", label: "Hesap Geçmişi", icon: History },
+] as const satisfies readonly TabDef[];
+
+function AyarlarInner() {
+  const [tab, setTab] = useUrlTab(tabs, "kategoriler");
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader title="Ayarlar" description="Kategoriler, bildirimler, entegrasyonlar ve hesap geçmişi." />
+      <TabBar tabs={tabs} active={tab} onChange={setTab} />
+      {tab === "kategoriler" && <CategoryManager />}
+      {tab === "bildirimler" && (
+        <div className="space-y-6">
+          <NotificationSettings />
+          <PriceAlertManager />
+        </div>
+      )}
+      {tab === "entegrasyonlar" && (
+        <div className="space-y-6">
+          <LLMKeyManager />
+          <ApiKeyManager />
+        </div>
+      )}
+      {tab === "hesap-gecmisi" && <AuditLogView />}
+    </div>
+  );
+}
 
 export default function AyarlarPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h2 className="font-display text-2xl font-semibold tracking-tight">Ayarlar</h2>
-        <p className="text-sm text-muted-foreground">
-          Hesap ve uygulama tercihlerini yönet.
-        </p>
-      </div>
-      <CategoryManager />
-      <AccountManager />
-      <NotificationSettings />
-      <PriceAlertManager />
-      <ApiKeyManager />
-      <LLMKeyManager />
-    </div>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+      <AyarlarInner />
+    </Suspense>
   );
 }

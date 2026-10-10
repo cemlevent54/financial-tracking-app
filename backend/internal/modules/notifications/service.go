@@ -5,6 +5,7 @@ import (
 	"errors"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/telegram"
+	"finans-app-backend/internal/secrets"
 	"strings"
 
 	"github.com/google/uuid"
@@ -39,10 +40,12 @@ type Service interface {
 type notificationService struct {
 	repo     Repository
 	telegram telegram.Sender
+	// box encrypts the Telegram bot token at rest.
+	box *secrets.Box
 }
 
-func NewService(repo Repository, tg telegram.Sender) Service {
-	return &notificationService{repo: repo, telegram: tg}
+func NewService(repo Repository, tg telegram.Sender, box *secrets.Box) Service {
+	return &notificationService{repo: repo, telegram: tg, box: box}
 }
 
 func (s *notificationService) List(ctx context.Context, userID uuid.UUID, onlyUnread bool) ([]models.Notification, error) {
@@ -84,10 +87,18 @@ func (s *notificationService) UpdateSettings(ctx context.Context, userID uuid.UU
 		PushEnabled:         in.PushEnabled,
 		TelegramEnabled:     in.TelegramEnabled,
 		TelegramChatID:      trimmedOrNil(in.TelegramChatID),
-		TelegramBotToken:    current.TelegramBotToken,
+		// Token gönderilmediyse mevcut şifreli değer olduğu gibi korunur.
+		TelegramBotTokenEncrypted: current.TelegramBotTokenEncrypted,
 	}
 	if in.TelegramBotToken != nil {
-		next.TelegramBotToken = trimmedOrNil(in.TelegramBotToken)
+		next.TelegramBotTokenEncrypted = nil
+		if token := trimmedOrNil(in.TelegramBotToken); token != nil {
+			enc, err := s.box.Encrypt(*token)
+			if err != nil {
+				return nil, err
+			}
+			next.TelegramBotTokenEncrypted = &enc
+		}
 	}
 	return s.repo.UpsertSettings(ctx, next)
 }
@@ -97,9 +108,14 @@ func (s *notificationService) SendTelegramTest(ctx context.Context, userID uuid.
 	if err != nil {
 		return err
 	}
-	if settings.TelegramBotToken == nil || settings.TelegramChatID == nil {
+	if settings.TelegramBotTokenEncrypted == nil || settings.TelegramChatID == nil {
 		return ErrTelegramNotConfigured
 	}
-	return s.telegram.SendMessage(ctx, *settings.TelegramBotToken, *settings.TelegramChatID,
+	token, err := s.box.Decrypt(*settings.TelegramBotTokenEncrypted)
+	if err != nil {
+		// Şifreleme anahtarı değişmiş olabilir — kullanıcı token'ı yeniden girmeli.
+		return ErrTelegramNotConfigured
+	}
+	return s.telegram.SendMessage(ctx, token, *settings.TelegramChatID,
 		"✅ Finans: Telegram bildirimleri bağlandı. Günlük özetler bu sohbete gelecek.")
 }

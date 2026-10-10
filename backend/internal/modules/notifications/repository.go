@@ -68,15 +68,15 @@ func (r *notificationRepository) MarkRead(ctx context.Context, id, userID uuid.U
 }
 
 const settingsColumns = `id, user_id, notify_days_before_due, email_enabled, push_enabled,
-	telegram_enabled, telegram_bot_token, telegram_chat_id, updated_at`
+	telegram_enabled, telegram_bot_token_encrypted, telegram_chat_id, updated_at`
 
 func scanSettings(row pgx.Row) (*models.NotificationSettings, error) {
 	var s models.NotificationSettings
 	if err := row.Scan(&s.ID, &s.UserID, &s.NotifyDaysBeforeDue, &s.EmailEnabled, &s.PushEnabled,
-		&s.TelegramEnabled, &s.TelegramBotToken, &s.TelegramChatID, &s.UpdatedAt); err != nil {
+		&s.TelegramEnabled, &s.TelegramBotTokenEncrypted, &s.TelegramChatID, &s.UpdatedAt); err != nil {
 		return nil, err
 	}
-	s.TelegramBotTokenSet = s.TelegramBotToken != nil && *s.TelegramBotToken != ""
+	s.TelegramBotTokenSet = s.TelegramBotTokenEncrypted != nil && *s.TelegramBotTokenEncrypted != ""
 	return &s, nil
 }
 
@@ -99,17 +99,17 @@ func (r *notificationRepository) GetSettings(ctx context.Context, userID uuid.UU
 
 func (r *notificationRepository) UpsertSettings(ctx context.Context, in *models.NotificationSettings) (*models.NotificationSettings, error) {
 	q := `INSERT INTO notification_settings (id, user_id, notify_days_before_due, email_enabled, push_enabled,
-	          telegram_enabled, telegram_bot_token, telegram_chat_id)
+	          telegram_enabled, telegram_bot_token_encrypted, telegram_chat_id)
 	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 	      ON CONFLICT (user_id) DO UPDATE SET
 	          notify_days_before_due = EXCLUDED.notify_days_before_due,
 	          email_enabled = EXCLUDED.email_enabled,
 	          push_enabled = EXCLUDED.push_enabled,
 	          telegram_enabled = EXCLUDED.telegram_enabled,
-	          telegram_bot_token = EXCLUDED.telegram_bot_token,
+	          telegram_bot_token_encrypted = EXCLUDED.telegram_bot_token_encrypted,
 	          telegram_chat_id = EXCLUDED.telegram_chat_id,
 	          updated_at = now()
 	      RETURNING ` + settingsColumns
 	return scanSettings(r.db.QueryRow(ctx, q, uuid.New(), in.UserID, in.NotifyDaysBeforeDue, in.EmailEnabled,
-		in.PushEnabled, in.TelegramEnabled, in.TelegramBotToken, in.TelegramChatID))
+		in.PushEnabled, in.TelegramEnabled, in.TelegramBotTokenEncrypted, in.TelegramChatID))
 }

@@ -1,5 +1,26 @@
+// Menü sadeleştirmesiyle kaldırılan sayfaların eski adresleri, yeni
+// sekmeli sayfalara yönlendirilir (yer imleri / PWA kısayolları kırılmasın).
+const legacyRedirects = [
+  ["/portfoy", "/varliklarim"],
+  ["/borclar", "/varliklarim?tab=borclar"],
+  ["/net-varlik", "/varliklarim"],
+  ["/harcamalar", "/raporlar?tab=harcamalar"],
+  ["/aylik-genel-bakis", "/raporlar"],
+  ["/takvim", "/islemler?tab=takvim"],
+  ["/islemler/tekrarlayan", "/islemler?tab=tekrarlayan"],
+  ["/audit-loglar", "/ayarlar?tab=hesap-gecmisi"],
+  ["/bildirimler", "/dashboard"],
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async redirects() {
+    return legacyRedirects.map(([source, destination]) => ({
+      source,
+      destination,
+      permanent: false,
+    }));
+  },
   async headers() {
     return [
       {

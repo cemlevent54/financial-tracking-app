@@ -5,6 +5,7 @@ import (
 	"errors"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/transactions"
 	"log"
 	"math"
 	"strings"
@@ -18,6 +19,7 @@ var (
 	ErrInvalidPerShare     = errors.New("per_share must be greater than zero")
 	ErrInvalidCurrency     = errors.New("currency must be 'TRY' or 'USD'")
 	ErrPaymentDateRequired = errors.New("payment_date is required")
+	ErrAlreadyRecorded     = errors.New("this dividend is already recorded in a cash account")
 )
 
 const dateLayout = "2006-01-02"
@@ -36,12 +38,27 @@ type ManualInput struct {
 	PaymentDate  time.Time
 	ExDate       *time.Time
 	Note         *string
+	// AccountID, if set, also records the payment as income in that cash account.
+	AccountID *uuid.UUID
+}
+
+// CashRecorder writes/removes the income transaction for a dividend
+// (transactions.Service — which also adjusts the cash balance, with
+// cross-currency conversion when the account's currency differs).
+type CashRecorder interface {
+	Create(ctx context.Context, userID uuid.UUID, in transactions.CreateInput) (*models.Transaction, error)
+	Delete(ctx context.Context, id, userID uuid.UUID) error
 }
 
 type Service interface {
 	CreateManual(ctx context.Context, userID uuid.UUID, in ManualInput) (*models.Dividend, error)
 	List(ctx context.Context, userID uuid.UUID, from, to *time.Time) ([]models.Dividend, error)
+	// Delete removes the dividend and, if it was recorded in cash, its income
+	// transaction too (reverting the balance).
 	Delete(ctx context.Context, id, userID uuid.UUID) error
+	// RecordCash writes the dividend as income into the given cash account
+	// ("Temettü" category; pending if the payment date is in the future).
+	RecordCash(ctx context.Context, id, userID, accountID uuid.UUID) (*models.Dividend, error)
 	// SyncUS pulls dividends from Finnhub for US stock investments (of one
 	// user, or everyone when userID is nil) and stores new ones. Returns the
 	// number of inserted rows.
@@ -53,14 +70,15 @@ type FetchFunc func(ctx context.Context, symbol string, from, to time.Time) ([]e
 
 type dividendService struct {
 	repo  Repository
+	cash  CashRecorder
 	fetch FetchFunc
 	now   func() time.Time
 	// delay between Finnhub calls (60 req/min free tier).
 	delay time.Duration
 }
 
-func NewService(repo Repository) Service {
-	return &dividendService{repo: repo, fetch: externalapi.FetchUSDividends, now: time.Now, delay: 1100 * time.Millisecond}
+func NewService(repo Repository, cash CashRecorder) Service {
+	return &dividendService{repo: repo, cash: cash, fetch: externalapi.FetchUSDividends, now: time.Now, delay: 1100 * time.Millisecond}
 }
 
 func (s *dividendService) CreateManual(ctx context.Context, userID uuid.UUID, in ManualInput) (*models.Dividend, error) {
@@ -83,6 +101,12 @@ func (s *dividendService) CreateManual(ctx context.Context, userID uuid.UUID, in
 	if in.Currency != "TRY" && in.Currency != "USD" {
 		return nil, ErrInvalidCurrency
 	}
+	if in.AccountID != nil {
+		// Temettü kaydı oluşmadan önce hesabı doğrula (yarım kayıt kalmasın).
+		if err := s.repo.AccountOwned(ctx, *in.AccountID, userID); err != nil {
+			return nil, err
+		}
+	}
 	d := &models.Dividend{
 		ID:           uuid.New(),
 		InvestmentID: in.InvestmentID,
@@ -97,6 +121,56 @@ func (s *dividendService) CreateManual(ctx context.Context, userID uuid.UUID, in
 	if err := s.repo.Create(ctx, d); err != nil {
 		return nil, err
 	}
+	if in.AccountID != nil {
+		return s.RecordCash(ctx, d.ID, userID, *in.AccountID)
+	}
+	return d, nil
+}
+
+func (s *dividendService) RecordCash(ctx context.Context, id, userID, accountID uuid.UUID) (*models.Dividend, error) {
+	d, err := s.repo.GetOwned(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+	if d.TransactionID != nil {
+		return nil, ErrAlreadyRecorded
+	}
+	if err := s.repo.AccountOwned(ctx, accountID, userID); err != nil {
+		return nil, err
+	}
+	categoryID, err := s.repo.DividendCategory(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Ödeme günü gelmemiş temettü "bekliyor" olarak yazılır; ödendi
+	// işaretlenince bakiyeye yansır (İşlemler'deki normal akış).
+	status := "paid"
+	if d.PaymentDate.After(s.now()) {
+		status = "pending"
+	}
+	note := "Temettü: " + d.InvestmentName
+	tx, err := s.cash.Create(ctx, userID, transactions.CreateInput{
+		Type:            "income",
+		CategoryID:      categoryID,
+		AccountID:       &accountID,
+		Amount:          d.Amount,
+		Currency:        d.Currency,
+		TransactionDate: d.PaymentDate,
+		Status:          status,
+		Note:            &note,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetTransaction(ctx, d.ID, &tx.ID); err != nil {
+		// Bağlanamayan işlemi geri al (bakiye de geri döner).
+		if delErr := s.cash.Delete(ctx, tx.ID, userID); delErr != nil {
+			log.Printf("dividends: bağlanamayan işlem %s geri alınamadı: %v", tx.ID, delErr)
+		}
+		return nil, err
+	}
+	d.TransactionID = &tx.ID
 	return d, nil
 }
 
@@ -105,6 +179,15 @@ func (s *dividendService) List(ctx context.Context, userID uuid.UUID, from, to *
 }
 
 func (s *dividendService) Delete(ctx context.Context, id, userID uuid.UUID) error {
+	d, err := s.repo.GetOwned(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+	if d.TransactionID != nil {
+		if err := s.cash.Delete(ctx, *d.TransactionID, userID); err != nil && !errors.Is(err, transactions.ErrTransactionNotFound) {
+			return err
+		}
+	}
 	return s.repo.Delete(ctx, id, userID)
 }
 

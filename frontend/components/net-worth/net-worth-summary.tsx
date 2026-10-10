@@ -51,7 +51,9 @@ export function NetWorthSummary() {
       const res = await netWorthApi.latest(accessToken);
       setSnapshot(res?.data ?? null);
     } catch (err) {
-      if (err instanceof Error && err.message.toLowerCase().includes("not found")) {
+      // Backend 404 mesajı: "No net worth snapshot found" — henüz kayıt yok, hata değil.
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      if (msg.includes("not found") || msg.includes("no net worth snapshot")) {
         setNotFound(true);
       } else {
         toast.error(err instanceof Error ? err.message : "Net varlık yüklenemedi");
