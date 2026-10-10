@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Çevrimdışı — Finans</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0; min-height: 100dvh; display: grid; place-items: center;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: #080d17; color: #e5ebf3; padding: 16px; text-align: center;
+      }
+      img { width: 72px; height: 72px; border-radius: 16px; }
+      h1 { font-size: 1.25rem; margin: 16px 0 8px; }
+      p { opacity: .75; margin: 0 0 16px; }
+      button {
+        font: inherit; padding: 10px 16px; border-radius: 8px; border: 0;
+        background: #0e7c66; color: #f2fcf8; cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1>Çevrimdışısın</h1>
+      <p>Finansal veriler canlı yüklenir; bağlantı gelince tekrar dene.</p>
+      <button onclick="location.reload()">Tekrar dene</button>
+    </main>
+  </body>
+</html>
