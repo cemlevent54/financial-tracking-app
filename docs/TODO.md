@@ -620,6 +620,12 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 ### 22.12. Veri sıfırlama aracı
 [x] `cmd/resetdb` (`make reset-data`): `users` ve `schema_migrations` dışındaki tüm public tabloları tek `TRUNCATE` ile boşaltır; `--yes` olmadan sadece listeler
 
+## Faz 2.7 — Sadeleştirme ve Eksik Kapatma
+
+### 23.1. Telegram bot token şifreleme
+[x] Migration 000038: `telegram_bot_token` → `telegram_bot_token_encrypted`; eski düz metin token'lar silinip Telegram kapatıldı (yeniden girilmeli)
+[x] Token `internal/secrets` (AES-256-GCM) ile şifrelenip saklanıyor; test mesajı ve worker job'ları (günlük özet, fiyat alarmı) çözerek kullanıyor; anahtar yoksa worker bu job'ları kaydetmiyor
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

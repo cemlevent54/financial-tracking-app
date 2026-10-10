@@ -7,6 +7,7 @@ import (
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/pricealerts"
 	"finans-app-backend/internal/modules/telegram"
+	"finans-app-backend/internal/secrets"
 	"fmt"
 	"log"
 	"math"
@@ -23,14 +24,16 @@ type telegramTarget struct {
 	chatID   string
 }
 
-// telegramTargets returns users whose Telegram channel is enabled and fully configured.
-func telegramTargets(ctx context.Context, db *pgxpool.Pool) ([]telegramTarget, error) {
+// telegramTargets returns users whose Telegram channel is enabled and fully
+// configured, with the bot token decrypted. Rows whose token can't be
+// decrypted (e.g. the encryption key changed) are skipped.
+func telegramTargets(ctx context.Context, db *pgxpool.Pool, box *secrets.Box) ([]telegramTarget, error) {
 	rows, err := db.Query(ctx, `
-		SELECT ns.user_id, ns.telegram_bot_token, ns.telegram_chat_id
+		SELECT ns.user_id, ns.telegram_bot_token_encrypted, ns.telegram_chat_id
 		FROM notification_settings ns
 		JOIN users u ON u.id = ns.user_id AND u.is_active = TRUE
 		WHERE ns.telegram_enabled = TRUE
-		  AND COALESCE(ns.telegram_bot_token, '') <> ''
+		  AND COALESCE(ns.telegram_bot_token_encrypted, '') <> ''
 		  AND COALESCE(ns.telegram_chat_id, '') <> ''
 	`)
 	if err != nil {
@@ -40,8 +43,13 @@ func telegramTargets(ctx context.Context, db *pgxpool.Pool) ([]telegramTarget, e
 	var out []telegramTarget
 	for rows.Next() {
 		var t telegramTarget
-		if err := rows.Scan(&t.userID, &t.botToken, &t.chatID); err != nil {
+		var enc string
+		if err := rows.Scan(&t.userID, &enc, &t.chatID); err != nil {
 			return nil, err
+		}
+		if t.botToken, err = box.Decrypt(enc); err != nil {
+			log.Printf("telegram: %s için bot token çözülemedi, atlanıyor", t.userID)
+			continue
 		}
 		out = append(out, t)
 	}
@@ -97,8 +105,8 @@ func FormatDailySummary(day time.Time, today analytics.PortfolioHistoryPoint, ye
 // worth and its change versus yesterday. Values come from the same
 // ledger-based portfolio history the Portföy Geçmişi chart uses, so today
 // and yesterday are computed with identical formulas.
-func SendTelegramDailySummaries(ctx context.Context, db *pgxpool.Pool, sender telegram.Sender, now time.Time) error {
-	targets, err := telegramTargets(ctx, db)
+func SendTelegramDailySummaries(ctx context.Context, db *pgxpool.Pool, box *secrets.Box, sender telegram.Sender, now time.Time) error {
+	targets, err := telegramTargets(ctx, db, box)
 	if err != nil {
 		return err
 	}
@@ -138,10 +146,10 @@ func SendTelegramDailySummaries(ctx context.Context, db *pgxpool.Pool, sender te
 // instrument_prices row and, when the threshold is crossed, sends a Telegram
 // message once and marks the alert triggered. Alerts of users without a
 // working Telegram setup stay pending.
-func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, sender telegram.Sender) error {
+func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, box *secrets.Box, sender telegram.Sender) error {
 	rows, err := db.Query(ctx, `
 		SELECT pa.id, pa.instrument_code, pa.instrument_type, pa.direction, pa.threshold,
-		       lp.price, lp.currency, ns.telegram_bot_token, ns.telegram_chat_id
+		       lp.price, lp.currency, ns.telegram_bot_token_encrypted, ns.telegram_chat_id
 		FROM price_alerts pa
 		JOIN notification_settings ns ON ns.user_id = pa.user_id
 		JOIN LATERAL (
@@ -151,7 +159,7 @@ func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, sender telegram.Sen
 		) lp ON true
 		WHERE pa.is_active = TRUE AND pa.triggered_at IS NULL
 		  AND ns.telegram_enabled = TRUE
-		  AND COALESCE(ns.telegram_bot_token, '') <> ''
+		  AND COALESCE(ns.telegram_bot_token_encrypted, '') <> ''
 		  AND COALESCE(ns.telegram_chat_id, '') <> ''
 	`)
 	if err != nil {
@@ -161,7 +169,7 @@ func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, sender telegram.Sen
 		id                         uuid.UUID
 		code, itype, dir, currency string
 		threshold, price           float64
-		token, chat                string
+		token, chat                string // token: şifreli (telegram_bot_token_encrypted)
 	}
 	var list []pending
 	for rows.Next() {
@@ -189,7 +197,12 @@ func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, sender telegram.Sen
 		}
 		msg := fmt.Sprintf("🔔 Fiyat alarmı: %s (%s) %.4g %s — eşik %.4g %s %s.",
 			p.code, p.itype, p.price, p.currency, p.threshold, p.currency, verb)
-		if err := sender.SendMessage(ctx, p.token, p.chat, msg); err != nil {
+		token, err := box.Decrypt(p.token)
+		if err != nil {
+			log.Printf("check_price_alerts: %s alarmının bot token'ı çözülemedi, atlanıyor", p.id)
+			continue
+		}
+		if err := sender.SendMessage(ctx, token, p.chat, msg); err != nil {
 			log.Printf("check_price_alerts: %s alarmı gönderilemedi: %v", p.id, err)
 			continue
 		}
