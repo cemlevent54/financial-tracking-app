@@ -23,7 +23,9 @@ import (
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
+	"finans-app-backend/internal/modules/pricealerts"
 	"finans-app-backend/internal/modules/recurringrules"
+	"finans-app-backend/internal/modules/telegram"
 	"finans-app-backend/internal/modules/transactions"
 	"log"
 	"net/http"
@@ -144,8 +146,10 @@ func main() {
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
 
+	priceAlertsHandler := pricealerts.NewHandler(pricealerts.NewService(pricealerts.NewRepository(pool)))
+
 	notificationsRepo := notifications.NewRepository(pool)
-	notificationsSvc := notifications.NewService(notificationsRepo)
+	notificationsSvc := notifications.NewService(notificationsRepo, telegram.NewClient())
 	notificationsHandler := notifications.NewHandler(notificationsSvc)
 
 	r := internalhttp.NewRouter(pool, internalhttp.Handlers{
@@ -167,6 +171,7 @@ func main() {
 		InstrumentPrices: instrumentPricesHandler,
 		Debts:            debtsHandler,
 		Goals:            goalsHandler,
+		PriceAlerts:      priceAlertsHandler,
 	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.

@@ -18,6 +18,7 @@ import (
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
+	"finans-app-backend/internal/modules/pricealerts"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"net/http"
@@ -98,6 +99,7 @@ type Handlers struct {
 	InstrumentPrices *instrumentprices.Handler
 	Debts            *debts.Handler
 	Goals            *goals.Handler
+	PriceAlerts      *pricealerts.Handler
 }
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
@@ -251,6 +253,14 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 			r.Get("/{instrument_type}/{code}", h.InstrumentPrices.Get)
 		})
 
+		r.Route("/price-alerts", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", h.PriceAlerts.List)
+			r.Post("/", h.PriceAlerts.Create)
+			r.Delete("/{id}", h.PriceAlerts.Delete)
+		})
+
 		r.Route("/exchange-rates", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
@@ -313,6 +323,7 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 			r.Use(auditMW)
 			r.Get("/", h.Notifications.GetSettings)
 			r.Put("/", h.Notifications.UpdateSettings)
+			r.Post("/telegram/test", h.Notifications.TestTelegram)
 		})
 	})
 

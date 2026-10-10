@@ -2,6 +2,7 @@ import { CategoryManager } from "@/components/settings/category-manager";
 import { AccountManager } from "@/components/settings/account-manager";
 import { ApiKeyManager } from "@/components/settings/api-key-manager";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { PriceAlertManager } from "@/components/settings/price-alert-manager";
 
 export default function AyarlarPage() {
   return (
@@ -15,6 +16,7 @@ export default function AyarlarPage() {
       <CategoryManager />
       <AccountManager />
       <NotificationSettings />
+      <PriceAlertManager />
       <ApiKeyManager />
     </div>
   );
