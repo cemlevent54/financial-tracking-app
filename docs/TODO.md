@@ -617,6 +617,9 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 [x] `CLAUDE.md`: yeni entegrasyonda `.env.example` güncelleme kuralı
 [x] Swagger dokümanı (`make swagger`) yeniden üretildi
 
+### 22.12. Veri sıfırlama aracı
+[x] `cmd/resetdb` (`make reset-data`): `users` ve `schema_migrations` dışındaki tüm public tabloları tek `TRUNCATE` ile boşaltır; `--yes` olmadan sadece listeler
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim
