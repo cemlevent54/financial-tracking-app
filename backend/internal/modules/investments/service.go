@@ -7,6 +7,7 @@ import (
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/instrumentprices"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -62,20 +63,36 @@ type Service interface {
 	// upserts it as today's source='auto' investment_values row, instead of
 	// waiting for the daily cron.
 	ComputeValue(ctx context.Context, investmentID, userID uuid.UUID) (*models.InvestmentValue, error)
+
+	// StartComputeAll registers a background task owned by userID, starts it
+	// in a goroutine and returns the task immediately.
+	StartComputeAll(ctx context.Context, userID uuid.UUID) (*ComputeTask, error)
+	// GetComputeTask returns the task only if it belongs to userID; otherwise
+	// ErrTaskNotFound (task IDs of other users are never revealed).
+	GetComputeTask(ctx context.Context, taskID string, userID uuid.UUID) (*ComputeTask, error)
 	ProcessComputeAllAsync(ctx context.Context, taskID string, userID uuid.UUID)
 }
 
 type investmentService struct {
-	repo     Repository
-	priceSvc instrumentprices.Service
-	rateSvc  exchangerates.Service
+	repo      Repository
+	priceSvc  instrumentprices.Service
+	rateSvc   exchangerates.Service
+	taskStore TaskStore
+	// computeDelay throttles ProcessComputeAllAsync between instruments to
+	// respect external API rate limits.
+	computeDelay time.Duration
 }
 
 // NewService wires the investments service. rateSvc is the TCMB-backed
 // exchange_rates source — the same one Net Varlık / Portföy Geçmişi use — so
 // US instrument values are converted with a single, consistent USDTRY rate.
-func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service) Service {
-	return &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc}
+// taskStore holds "Tümünü Hesapla" task state; nil falls back to an
+// in-memory store.
+func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service, taskStore TaskStore) Service {
+	if taskStore == nil {
+		taskStore = NewMemoryTaskStore(DefaultTaskTTL)
+	}
+	return &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc, taskStore: taskStore, computeDelay: time.Second}
 }
 
 // ConvertUSDToTRY converts a USD amount to TRY with the given USDTRY rate. It
@@ -503,11 +520,39 @@ func (s *investmentService) fetchLivePrice(ctx context.Context, instrumentType, 
 	}
 }
 
+func (s *investmentService) StartComputeAll(ctx context.Context, userID uuid.UUID) (*ComputeTask, error) {
+	task := NewComputeTask(userID)
+	if err := s.taskStore.Create(ctx, task); err != nil {
+		return nil, err
+	}
+	// İstek bağlamı yanıt dönünce iptal olur; arka plan işi kendi bağlamıyla çalışır.
+	go s.ProcessComputeAllAsync(context.Background(), task.ID, userID)
+	return task, nil
+}
+
+func (s *investmentService) GetComputeTask(ctx context.Context, taskID string, userID uuid.UUID) (*ComputeTask, error) {
+	task, err := s.taskStore.Get(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if task.UserID != userID {
+		return nil, ErrTaskNotFound
+	}
+	return task, nil
+}
+
+func (s *investmentService) updateTask(ctx context.Context, taskID string, fn func(t *ComputeTask)) {
+	if err := s.taskStore.Update(ctx, taskID, fn); err != nil {
+		log.Printf("investments: compute task %s güncellenemedi: %v", taskID, err)
+	}
+}
+
 func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID string, userID uuid.UUID) {
 	// Goroutine içinde çalıştığı için recovery mekanizması
 	defer func() {
 		if r := recover(); r != nil {
-			UpdateComputeTask(taskID, func(t *ComputeTask) {
+			log.Printf("investments: compute task %s panic: %v", taskID, r)
+			s.updateTask(ctx, taskID, func(t *ComputeTask) {
 				t.Status = TaskStatusFailed
 			})
 		}
@@ -515,7 +560,7 @@ func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID s
 
 	investments, err := s.List(ctx, userID)
 	if err != nil {
-		UpdateComputeTask(taskID, func(t *ComputeTask) {
+		s.updateTask(ctx, taskID, func(t *ComputeTask) {
 			t.Status = TaskStatusFailed
 		})
 		return
@@ -528,16 +573,18 @@ func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID s
 		}
 	}
 
-	UpdateComputeTask(taskID, func(t *ComputeTask) {
+	s.updateTask(ctx, taskID, func(t *ComputeTask) {
 		t.Total = len(computeableInvs)
 	})
 
-	for _, inv := range computeableInvs {
+	for i, inv := range computeableInvs {
 		// Hafif bekleme (Rate limit için)
-		time.Sleep(1 * time.Second)
+		if i > 0 && s.computeDelay > 0 {
+			time.Sleep(s.computeDelay)
+		}
 
 		_, err := s.ComputeValue(ctx, inv.ID, userID)
-		UpdateComputeTask(taskID, func(t *ComputeTask) {
+		s.updateTask(ctx, taskID, func(t *ComputeTask) {
 			t.Processed++
 			if err != nil {
 				t.ErrorCount++
@@ -547,7 +594,7 @@ func (s *investmentService) ProcessComputeAllAsync(ctx context.Context, taskID s
 		})
 	}
 
-	UpdateComputeTask(taskID, func(t *ComputeTask) {
+	s.updateTask(ctx, taskID, func(t *ComputeTask) {
 		t.Status = TaskStatusCompleted
 	})
 }

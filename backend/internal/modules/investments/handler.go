@@ -1,8 +1,8 @@
 package investments
 
 import (
-	"context"
 	"encoding/json"
+	"errors"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -709,14 +709,13 @@ func (h *Handler) ComputeAllAsync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	taskID := uuid.New().String()
-	// Toplam sayı arka planda doldurulacak
-	CreateComputeTask(taskID, 0)
+	task, err := h.svc.StartComputeAll(r.Context(), userID)
+	if err != nil {
+		response.InternalError(w, err)
+		return
+	}
 
-	// Goroutine ile arka plan işlemini başlat
-	go h.svc.ProcessComputeAllAsync(context.Background(), taskID, userID)
-
-	response.OK(w, map[string]string{"task_id": taskID}, "Background compute task started")
+	response.OK(w, map[string]string{"task_id": task.ID}, "Background compute task started")
 }
 
 // GetComputeAllStatus godoc
@@ -726,9 +725,10 @@ func (h *Handler) ComputeAllAsync(w http.ResponseWriter, r *http.Request) {
 // @Security     BearerAuth
 // @Param        taskID path string true "Task ID"
 // @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
 // @Router       /investments/compute-all/{taskID} [get]
 func (h *Handler) GetComputeAllStatus(w http.ResponseWriter, r *http.Request) {
-	_, ok := userIDFromContext(r)
+	userID, ok := userIDFromContext(r)
 	if !ok {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
@@ -740,9 +740,14 @@ func (h *Handler) GetComputeAllStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	task, exists := GetComputeTask(taskID)
-	if !exists {
-		response.Error(w, http.StatusNotFound, "Task not found")
+	// Başka kullanıcıya ait task'lar da "bulunamadı" döner (ID sızdırılmaz).
+	task, err := h.svc.GetComputeTask(r.Context(), taskID, userID)
+	if err != nil {
+		if errors.Is(err, ErrTaskNotFound) {
+			response.Error(w, http.StatusNotFound, "Task not found")
+			return
+		}
+		response.InternalError(w, err)
 		return
 	}
 
