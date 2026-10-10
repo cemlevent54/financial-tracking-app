@@ -3,6 +3,7 @@ package http
 import (
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/modules/accounts"
+	"finans-app-backend/internal/modules/aiinsights"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/apikeys"
 	"finans-app-backend/internal/modules/auditlogs"
@@ -102,6 +103,8 @@ type Handlers struct {
 	Goals            *goals.Handler
 	PriceAlerts      *pricealerts.Handler
 	Dividends        *dividends.Handler
+	LLMKeys          *apikeys.LLMHandler
+	AIInsights       *aiinsights.Handler
 }
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
@@ -311,10 +314,20 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 			r.Use(authMW)
 			r.Use(auditMW)
 			r.Get("/", h.ApiKeys.List)
+			r.Get("/llm", h.LLMKeys.List)
+			r.Put("/llm/{provider}", h.LLMKeys.Set)
+			r.Delete("/llm/{provider}", h.LLMKeys.Delete)
 			r.Post("/", h.ApiKeys.Create)
 			r.Put("/{id}", h.ApiKeys.Update)
 			r.Post("/{id}/regenerate", h.ApiKeys.Regenerate)
 			r.Delete("/{id}", h.ApiKeys.Delete)
+		})
+
+		r.Route("/ai-insights", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", h.AIInsights.List)
+			r.Post("/generate", h.AIInsights.Generate)
 		})
 
 		r.Route("/audit-logs", func(r chi.Router) {

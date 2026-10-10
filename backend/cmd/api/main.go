@@ -8,6 +8,7 @@ import (
 	internalhttp "finans-app-backend/internal/http"
 	"finans-app-backend/internal/jobs"
 	"finans-app-backend/internal/modules/accounts"
+	"finans-app-backend/internal/modules/aiinsights"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/apikeys"
 	"finans-app-backend/internal/modules/auditlogs"
@@ -28,6 +29,7 @@ import (
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/telegram"
 	"finans-app-backend/internal/modules/transactions"
+	"finans-app-backend/internal/secrets"
 	"log"
 	"net/http"
 	"os"
@@ -143,6 +145,15 @@ func main() {
 	apiKeysSvc := apikeys.NewService(apiKeysRepo)
 	apiKeysHandler := apikeys.NewHandler(apiKeysSvc)
 
+	secretBox, err := secrets.FromEnv()
+	if err != nil {
+		log.Fatalf("secrets: %v", err)
+	}
+	llmKeysSvc := apikeys.NewLLMKeyService(apikeys.NewLLMKeyRepository(pool), secretBox)
+	llmKeysHandler := apikeys.NewLLMHandler(llmKeysSvc)
+	aiInsightsSvc := aiinsights.NewService(aiinsights.NewRepository(pool), llmKeysSvc, analyticsSvc, exchangeRatesSvc, aiinsights.DefaultGenerators())
+	aiInsightsHandler := aiinsights.NewHandler(aiInsightsSvc)
+
 	auditLogsRepo := auditlogs.NewRepository(pool)
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
@@ -175,6 +186,8 @@ func main() {
 		Goals:            goalsHandler,
 		PriceAlerts:      priceAlertsHandler,
 		Dividends:        dividendsHandler,
+		LLMKeys:          llmKeysHandler,
+		AIInsights:       aiInsightsHandler,
 	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.

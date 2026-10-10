@@ -6,7 +6,7 @@ Tasarım: [docs/SPEC.md](docs/SPEC.md), görev listesi: [docs/TODO.md](docs/TODO
 Monorepo: `frontend/` ve `backend/` bağımsız derlenir/deploy edilir, ortak repoda yönetilir (SPEC §8).
 
 ## Gereksinimler
-- Go 1.22+
+- Go 1.24+
 - Node.js 20+ / npm
 - (Faz 1 DB) Supabase Postgres + [golang-migrate](https://github.com/golang-migrate/migrate) CLI
 

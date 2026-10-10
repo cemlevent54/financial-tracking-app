@@ -243,3 +243,101 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	response.OK(w, nil, "API key revoked")
 }
+
+// LLMHandler serves the user's own LLM provider keys (AI Portföy Yorumcusu).
+type LLMHandler struct {
+	svc LLMKeyService
+}
+
+func NewLLMHandler(svc LLMKeyService) *LLMHandler {
+	return &LLMHandler{svc: svc}
+}
+
+type llmKeyReq struct {
+	APIKey string  `json:"api_key"`
+	Model  *string `json:"model"` // boşsa sağlayıcının varsayılan modeli
+}
+
+// ListLLM godoc
+// @Summary      LLM sağlayıcı anahtarlarını listele (yalnızca son 4 karakter)
+// @Tags         api-keys
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200 {object} response.APIResponse
+// @Router       /api-keys/llm [get]
+func (h *LLMHandler) List(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	list, err := h.svc.List(r.Context(), userID)
+	if err != nil {
+		response.InternalError(w, err)
+		return
+	}
+	response.OK(w, list, "LLM keys fetched")
+}
+
+// SetLLM godoc
+// @Summary      LLM sağlayıcı anahtarını kaydet/değiştir (claude | gemini)
+// @Tags         api-keys
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        provider path string true "claude veya gemini"
+// @Param        body body llmKeyReq true "Anahtar"
+// @Success      200 {object} response.APIResponse
+// @Failure      400 {object} response.APIResponse
+// @Router       /api-keys/llm/{provider} [put]
+func (h *LLMHandler) Set(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	var req llmKeyReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	k, err := h.svc.Set(r.Context(), userID, chi.URLParam(r, "provider"), req.APIKey, req.Model)
+	if err != nil {
+		if err == ErrInvalidProvider || err == ErrLLMKeyRequired {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.InternalError(w, err)
+		return
+	}
+	response.OK(w, k, "LLM key saved")
+}
+
+// DeleteLLM godoc
+// @Summary      LLM sağlayıcı anahtarını sil
+// @Tags         api-keys
+// @Produce      json
+// @Security     BearerAuth
+// @Param        provider path string true "claude veya gemini"
+// @Success      200 {object} response.APIResponse
+// @Failure      404 {object} response.APIResponse
+// @Router       /api-keys/llm/{provider} [delete]
+func (h *LLMHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r)
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	if err := h.svc.Delete(r.Context(), userID, chi.URLParam(r, "provider")); err != nil {
+		switch err {
+		case ErrInvalidProvider:
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrLLMKeyNotFound:
+			response.Error(w, http.StatusNotFound, err.Error())
+		default:
+			response.InternalError(w, err)
+		}
+		return
+	}
+	response.OK(w, nil, "LLM key deleted")
+}

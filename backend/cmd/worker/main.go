@@ -5,8 +5,14 @@ import (
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	"finans-app-backend/internal/jobs"
+	"finans-app-backend/internal/modules/aiinsights"
+	"finans-app-backend/internal/modules/analytics"
+	"finans-app-backend/internal/modules/apikeys"
 	"finans-app-backend/internal/modules/dividends"
+	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/telegram"
+	"finans-app-backend/internal/secrets"
 	"log"
 	"time"
 
@@ -168,6 +174,34 @@ func main() {
 		log.Printf("sync_us_dividends: %d yeni temettü kaydı", n)
 	}); err != nil {
 		log.Fatalf("cron: sync_us_dividends kaydı başarısız: %v", err)
+	}
+
+	// Her ayın 1'i 09:10 — LLM anahtarı tanımlı kullanıcılar için geçen ayın
+	// AI portföy yorumunu üretir (ai_insights + uygulama içi bildirim).
+	if box, err := secrets.FromEnv(); err != nil {
+		log.Printf("worker: AI yorum job'ı devre dışı (şifreleme anahtarı yok): %v", err)
+	} else {
+		rateSvc := exchangerates.NewService(exchangerates.NewRepository(pool))
+		nwSvc := networth.NewService(networth.NewRepository(pool), rateSvc)
+		aiSvc := aiinsights.NewService(
+			aiinsights.NewRepository(pool),
+			apikeys.NewLLMKeyService(apikeys.NewLLMKeyRepository(pool), box),
+			analytics.NewService(analytics.NewRepository(pool), rateSvc, nwSvc),
+			rateSvc,
+			aiinsights.DefaultGenerators(),
+		)
+		if _, err := c.AddFunc("10 9 1 * *", func() {
+			jobCtx, jobCancel := context.WithTimeout(context.Background(), 30*time.Minute)
+			defer jobCancel()
+			n, err := aiSvc.GenerateMonthly(jobCtx, time.Now())
+			if err != nil {
+				log.Printf("ai_monthly_insights failed: %v", err)
+				return
+			}
+			log.Printf("ai_monthly_insights: %d kullanıcı için yorum üretildi", n)
+		}); err != nil {
+			log.Fatalf("cron: ai_monthly_insights kaydı başarısız: %v", err)
+		}
 	}
 
 	tg := telegram.NewClient()
