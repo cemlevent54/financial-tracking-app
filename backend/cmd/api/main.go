@@ -17,6 +17,7 @@ import (
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/debts"
+	"finans-app-backend/internal/modules/dividends"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/goals"
 	"finans-app-backend/internal/modules/instrumentprices"
@@ -146,6 +147,7 @@ func main() {
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
 
+	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool)))
 	priceAlertsHandler := pricealerts.NewHandler(pricealerts.NewService(pricealerts.NewRepository(pool)))
 
 	notificationsRepo := notifications.NewRepository(pool)
@@ -172,6 +174,7 @@ func main() {
 		Debts:            debtsHandler,
 		Goals:            goalsHandler,
 		PriceAlerts:      priceAlertsHandler,
+		Dividends:        dividendsHandler,
 	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.

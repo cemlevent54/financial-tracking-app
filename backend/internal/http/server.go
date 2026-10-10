@@ -12,6 +12,7 @@ import (
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/debts"
+	"finans-app-backend/internal/modules/dividends"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/goals"
 	"finans-app-backend/internal/modules/instrumentprices"
@@ -100,6 +101,7 @@ type Handlers struct {
 	Debts            *debts.Handler
 	Goals            *goals.Handler
 	PriceAlerts      *pricealerts.Handler
+	Dividends        *dividends.Handler
 }
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
@@ -251,6 +253,15 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 		r.Route("/instrument-prices", func(r chi.Router) {
 			r.Use(authMW)
 			r.Get("/{instrument_type}/{code}", h.InstrumentPrices.Get)
+		})
+
+		r.Route("/dividends", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", h.Dividends.List)
+			r.Post("/", h.Dividends.Create)
+			r.Post("/sync", h.Dividends.SyncUS)
+			r.Delete("/{id}", h.Dividends.Delete)
 		})
 
 		r.Route("/price-alerts", func(r chi.Router) {

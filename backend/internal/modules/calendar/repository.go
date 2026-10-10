@@ -12,6 +12,7 @@ type Repository interface {
 	ListTransactions(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]txnRow, error)
 	ListCreditCardDues(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]dueRow, error)
 	ListActiveRecurringRules(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]ruleRow, error)
+	ListDividends(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]dividendRow, error)
 }
 
 type calendarRepository struct {
@@ -24,7 +25,7 @@ func NewRepository(db *pgxpool.Pool) Repository {
 
 func (r *calendarRepository) ListTransactions(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]txnRow, error) {
 	q := `
-		SELECT t.id, t.type, c.name, t.amount, t.currency, t.is_recurring, t.transaction_date, t.recurring_rule_id
+		SELECT t.id, t.type, t.transfer_direction, c.name, t.amount, t.currency, t.is_recurring, t.transaction_date, t.recurring_rule_id
 		FROM transactions t
 		JOIN categories c ON c.id = t.category_id
 		WHERE t.user_id = $1 AND t.transaction_date >= $2 AND t.transaction_date < $3
@@ -39,7 +40,7 @@ func (r *calendarRepository) ListTransactions(ctx context.Context, userID uuid.U
 	list := []txnRow{}
 	for rows.Next() {
 		var t txnRow
-		if err := rows.Scan(&t.ID, &t.Type, &t.CategoryName, &t.Amount, &t.Currency, &t.IsRecurring, &t.Date, &t.RecurringRuleID); err != nil {
+		if err := rows.Scan(&t.ID, &t.Type, &t.TransferDirection, &t.CategoryName, &t.Amount, &t.Currency, &t.IsRecurring, &t.Date, &t.RecurringRuleID); err != nil {
 			return nil, err
 		}
 		list = append(list, t)
@@ -94,6 +95,31 @@ func (r *calendarRepository) ListCreditCardDues(ctx context.Context, userID uuid
 	for rows.Next() {
 		var d dueRow
 		if err := rows.Scan(&d.ID, &d.CardName, &d.Balance, &d.Currency, &d.DueDate); err != nil {
+			return nil, err
+		}
+		list = append(list, d)
+	}
+	return list, rows.Err()
+}
+
+func (r *calendarRepository) ListDividends(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]dividendRow, error) {
+	q := `
+		SELECT d.id, i.name, d.amount, d.currency, d.payment_date
+		FROM dividends d
+		JOIN investments i ON i.id = d.investment_id
+		WHERE i.user_id = $1 AND d.payment_date >= $2 AND d.payment_date < $3
+		ORDER BY d.payment_date ASC
+	`
+	rows, err := r.db.Query(ctx, q, userID, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := []dividendRow{}
+	for rows.Next() {
+		var d dividendRow
+		if err := rows.Scan(&d.ID, &d.InvestmentName, &d.Amount, &d.Currency, &d.PaymentDate); err != nil {
 			return nil, err
 		}
 		list = append(list, d)

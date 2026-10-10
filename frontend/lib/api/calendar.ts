@@ -1,7 +1,9 @@
 import { fetchClient } from "./client";
 
 export interface CalendarEntry {
-  type: "income" | "expense" | "transfer" | "credit_card_due";
+  type: "income" | "expense" | "transfer" | "credit_card_due" | "dividend";
+  /** Sadece transfer kayıtlarında: "in" kasaya giriş, "out" kasadan çıkış. */
+  transfer_direction?: "in" | "out";
   id: string;
   title: string;
   amount: number;

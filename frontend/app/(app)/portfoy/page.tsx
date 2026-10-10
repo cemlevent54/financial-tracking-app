@@ -1,4 +1,5 @@
 import { InvestmentManager } from "@/components/investments/investment-manager";
+import { DividendManager } from "@/components/dividends/dividend-manager";
 
 export default function PortfoyPage() {
   return (
@@ -10,6 +11,7 @@ export default function PortfoyPage() {
         </p>
       </div>
       <InvestmentManager />
+      <DividendManager />
     </div>
   );
 }

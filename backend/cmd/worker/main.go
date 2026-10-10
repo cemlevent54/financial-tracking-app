@@ -5,6 +5,7 @@ import (
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	"finans-app-backend/internal/jobs"
+	"finans-app-backend/internal/modules/dividends"
 	"finans-app-backend/internal/modules/telegram"
 	"log"
 	"time"
@@ -151,6 +152,22 @@ func main() {
 		}
 	}); err != nil {
 		log.Fatalf("cron: compute_instrument_investment_values (US) kaydı başarısız: %v", err)
+	}
+
+	// Her gün 23:50 — ABD hisseleri için Finnhub /stock/dividend'den yeni
+	// temettüleri çeker (ex-date öncesi elde tutulan adet × hisse başı tutar).
+	dividendSvc := dividends.NewService(dividends.NewRepository(pool))
+	if _, err := c.AddFunc("50 23 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer jobCancel()
+		n, err := dividendSvc.SyncUS(jobCtx, nil)
+		if err != nil {
+			log.Printf("sync_us_dividends failed: %v", err)
+			return
+		}
+		log.Printf("sync_us_dividends: %d yeni temettü kaydı", n)
+	}); err != nil {
+		log.Fatalf("cron: sync_us_dividends kaydı başarısız: %v", err)
 	}
 
 	tg := telegram.NewClient()
