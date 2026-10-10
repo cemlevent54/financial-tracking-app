@@ -44,6 +44,17 @@ func main() {
 		log.Fatal("JWT_SECRET ortam değişkeni ayarlanmalı (fallback secret kaldırıldı)")
 	}
 
+	// Prod (https) ortamında refresh token cookie'si Secure olmak zorunda;
+	// yanlış yapılandırmayla açılmak yerine hemen dur.
+	if os.Getenv("APP_ENV") == "production" {
+		if os.Getenv("COOKIE_SECURE") != "true" {
+			log.Fatal("APP_ENV=production iken COOKIE_SECURE=true olmalı")
+		}
+		if os.Getenv("ALLOWED_ORIGINS") == "" {
+			log.Fatal("APP_ENV=production iken ALLOWED_ORIGINS ayarlanmalı")
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

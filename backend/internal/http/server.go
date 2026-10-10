@@ -19,10 +19,14 @@ import (
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"net/http"
+	"os"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/go-chi/httprate"
 	"github.com/jackc/pgx/v5/pgxpool"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
@@ -31,6 +35,46 @@ import (
 // Yeni bir API versiyonu gerektiğinde APIV2BasePath = "/api/v2" eklenip
 // ayrı bir r.Route bloğunda kayıt edilir; v1 değişmeden kalır.
 const APIV1BasePath = "/api/v1"
+
+// defaultAllowedOrigin is used when ALLOWED_ORIGINS is not set (local dev).
+const defaultAllowedOrigin = "http://localhost:8000"
+
+// Rate limit ayarları: genel limit tüm API için IP başına, auth limiti
+// brute-force'a karşı /auth/login ve /auth/register için çok daha sıkı.
+const (
+	generalRateLimit  = 300
+	generalRateWindow = time.Minute
+	authRateLimit     = 10
+	authRateWindow    = time.Minute
+)
+
+// ParseAllowedOrigins splits a comma-separated ALLOWED_ORIGINS value into a
+// clean list (trimmed, empty entries and trailing slashes dropped). An empty
+// input yields the local dev default.
+func ParseAllowedOrigins(raw string) []string {
+	var origins []string
+	for _, o := range strings.Split(raw, ",") {
+		o = strings.TrimRight(strings.TrimSpace(o), "/")
+		if o != "" {
+			origins = append(origins, o)
+		}
+	}
+	if len(origins) == 0 {
+		return []string{defaultAllowedOrigin}
+	}
+	return origins
+}
+
+// rateLimitKey picks the client key for rate limiting. Behind a trusted
+// reverse proxy (TRUST_PROXY_HEADERS=true) the real client IP comes from
+// X-Forwarded-For / X-Real-IP; otherwise those headers are spoofable, so the
+// TCP peer address is used.
+func rateLimitKey() httprate.KeyFunc {
+	if os.Getenv("TRUST_PROXY_HEADERS") == "true" {
+		return httprate.KeyByRealIP
+	}
+	return httprate.KeyByIP
+}
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
 func NewRouter(
@@ -60,7 +104,7 @@ func NewRouter(
 	r.Use(chimiddleware.Logger)
 	r.Use(chimiddleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:8000"}, // Frontend app URL
+		AllowedOrigins:   ParseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS")), // Frontend app URL(leri)
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
@@ -77,9 +121,12 @@ func NewRouter(
 	r.Get("/docs/*", httpSwagger.WrapHandler)
 
 	r.Route(APIV1BasePath, func(r chi.Router) {
+		r.Use(httprate.Limit(generalRateLimit, generalRateWindow, httprate.WithKeyFuncs(rateLimitKey())))
+
 		r.Route("/auth", func(r chi.Router) {
-			r.Post("/register", authHandler.Register)
-			r.Post("/login", authHandler.Login)
+			authLimiter := httprate.Limit(authRateLimit, authRateWindow, httprate.WithKeyFuncs(rateLimitKey()))
+			r.With(authLimiter).Post("/register", authHandler.Register)
+			r.With(authLimiter).Post("/login", authHandler.Login)
 			r.Post("/refresh", authHandler.Refresh)
 			r.Post("/logout", authHandler.Logout)
 
