@@ -5,6 +5,7 @@ import (
 	"errors"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/models"
+	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"time"
 
@@ -19,7 +20,7 @@ var (
 	ErrInvalidValue           = errors.New("value must be greater than zero")
 
 	// Faz 2.5 — symbol_code / instrument_market / unit-transaction errors.
-	ErrInstrumentMarketRequired = errors.New("instrument_market is required when symbol_code is set")
+	ErrInstrumentMarketRequired   = errors.New("instrument_market is required when symbol_code is set")
 	ErrInstrumentMarketNotAllowed = errors.New("instrument_market must be empty when symbol_code is not set")
 	ErrInvalidInstrumentMarket    = errors.New("instrument_market must be 'TR' or 'US'")
 	ErrSymbolCodeRequired         = errors.New("this investment has no symbol_code; unit transactions are only for stock/fund investments")
@@ -27,6 +28,10 @@ var (
 	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing")
 	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
 	ErrPriceNotAvailable          = errors.New("symbol_code was not found in the live CollectAPI price list")
+	// ErrExchangeRateUnavailable is returned for US-market instruments when no
+	// valid USDTRY rate exists in exchange_rates — the USD price must never be
+	// stored as if it were TRY.
+	ErrExchangeRateUnavailable = errors.New("USDTRY exchange rate is not available; US instrument value cannot be converted to TRY")
 )
 
 const defaultCurrency = "TRY"
@@ -63,10 +68,35 @@ type Service interface {
 type investmentService struct {
 	repo     Repository
 	priceSvc instrumentprices.Service
+	rateSvc  exchangerates.Service
 }
 
-func NewService(repo Repository, priceSvc instrumentprices.Service) Service {
-	return &investmentService{repo: repo, priceSvc: priceSvc}
+// NewService wires the investments service. rateSvc is the TCMB-backed
+// exchange_rates source — the same one Net Varlık / Portföy Geçmişi use — so
+// US instrument values are converted with a single, consistent USDTRY rate.
+func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service) Service {
+	return &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc}
+}
+
+// ConvertUSDToTRY converts a USD amount to TRY with the given USDTRY rate. It
+// fails instead of silently returning the USD amount when the rate is unusable.
+func ConvertUSDToTRY(usdAmount, usdTryRate float64) (float64, error) {
+	if usdTryRate <= 0 {
+		return 0, ErrExchangeRateUnavailable
+	}
+	return usdAmount * usdTryRate, nil
+}
+
+// usdTryRate reads the latest USDTRY rate from exchange_rates (TCMB feed).
+func (s *investmentService) usdTryRate(ctx context.Context) (float64, error) {
+	if s.rateSvc == nil {
+		return 0, ErrExchangeRateUnavailable
+	}
+	rate, err := s.rateSvc.Latest(ctx, "USDTRY")
+	if err != nil || rate == nil || rate.Rate <= 0 {
+		return 0, ErrExchangeRateUnavailable
+	}
+	return rate.Rate, nil
 }
 
 func validateCurrency(c string) error {
@@ -367,8 +397,14 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	}
 
 	currency := "TRY"
+	var usdTry float64
 	if market == "US" {
 		currency = "USD"
+		// Kur yoksa hiçbir şey yazma: ham USD fiyatı TRY gibi kaydedilmemeli.
+		usdTry, err = s.usdTryRate(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
@@ -385,9 +421,9 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 
 	autoValue := quantity * price
 	if market == "US" {
-		usdRate, err := externalapi.FetchExchangeRate(ctx, "USD")
-		if err == nil && usdRate != nil && usdRate.Price > 0 {
-			autoValue = quantity * price * usdRate.Price
+		autoValue, err = ConvertUSDToTRY(autoValue, usdTry)
+		if err != nil {
+			return nil, err
 		}
 	}
 

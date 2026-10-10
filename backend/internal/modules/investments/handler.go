@@ -3,7 +3,6 @@ package investments
 import (
 	"context"
 	"encoding/json"
-	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -683,6 +682,8 @@ func (h *Handler) ComputeValue(w http.ResponseWriter, r *http.Request) {
 		switch err {
 		case ErrSymbolCodeRequired, ErrNotInstrumentBacked, ErrNoQuantity, ErrPriceNotAvailable:
 			response.Error(w, http.StatusBadRequest, err.Error())
+		case ErrExchangeRateUnavailable:
+			response.Error(w, http.StatusServiceUnavailable, err.Error())
 		case ErrInvestmentNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
 		default:
@@ -692,30 +693,6 @@ func (h *Handler) ComputeValue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.OK(w, v, "Value computed")
-}
-
-// TestFinnhub godoc
-// @Summary      Test Finnhub US Stock/ETF API
-// @Tags         investments
-// @Produce      json
-// @Param        symbol query string true "Stock symbol"
-// @Success      200 {object} response.APIResponse
-// @Failure      400 {object} response.APIResponse
-// @Router       /investments/test-finnhub [get]
-func (h *Handler) TestFinnhub(w http.ResponseWriter, r *http.Request) {
-	symbol := r.URL.Query().Get("symbol")
-	if symbol == "" {
-		response.Error(w, http.StatusBadRequest, "symbol is required")
-		return
-	}
-
-	quote, err := externalapi.FetchUSStockPrice(r.Context(), symbol)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	response.OK(w, quote, "Finnhub quote fetched successfully")
 }
 
 // ComputeAllAsync godoc

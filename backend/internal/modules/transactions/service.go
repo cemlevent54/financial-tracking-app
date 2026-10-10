@@ -11,11 +11,12 @@ import (
 )
 
 var (
-	ErrInvalidType      = errors.New("type must be 'income', 'expense' or 'transfer'")
-	ErrInvalidStatus    = errors.New("status must be 'pending' or 'paid'")
-	ErrInvalidCurrency  = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidAmount    = errors.New("amount must be greater than zero")
-	ErrCategoryRequired = errors.New("category_id is required")
+	ErrInvalidType              = errors.New("type must be 'income', 'expense' or 'transfer'")
+	ErrInvalidTransferDirection = errors.New("transfer_direction must be 'in' or 'out'")
+	ErrInvalidStatus            = errors.New("status must be 'pending' or 'paid'")
+	ErrInvalidCurrency          = errors.New("currency must be 'TRY' or 'USD'")
+	ErrInvalidAmount            = errors.New("amount must be greater than zero")
+	ErrCategoryRequired         = errors.New("category_id is required")
 )
 
 const (
@@ -26,37 +27,67 @@ const (
 )
 
 // signedAmount returns the amount's effect on a cash balance: positive for
-// income, negative for expense and transfer (a transfer moves money out of
-// cash into another bucket, e.g. an investment — same sign as an expense,
-// but kept as a distinct type so income/expense reports don't count it as
-// real spending).
-func signedAmount(txType string, amount float64) float64 {
-	if txType == "income" {
+// income, negative for expense. A transfer moves money between cash and
+// another bucket (e.g. an investment): direction 'out' leaves cash (same sign
+// as an expense), 'in' comes back into cash (same sign as income). It stays a
+// distinct type so income/expense reports don't count it as real cash flow.
+func signedAmount(txType, transferDirection string, amount float64) float64 {
+	switch txType {
+	case "income":
 		return amount
+	case "transfer":
+		if transferDirection == TransferIn {
+			return amount
+		}
+		return -amount
+	default:
+		return -amount
 	}
-	return -amount
+}
+
+const (
+	TransferIn  = "in"
+	TransferOut = "out"
+)
+
+// normalizeTransferDirection defaults the direction to 'out' and forces it to
+// 'out' for non-transfer types so the column never carries a stray value.
+func normalizeTransferDirection(txType, dir string) (string, error) {
+	if txType != "transfer" {
+		return TransferOut, nil
+	}
+	switch dir {
+	case "":
+		return TransferOut, nil
+	case TransferIn, TransferOut:
+		return dir, nil
+	default:
+		return "", ErrInvalidTransferDirection
+	}
 }
 
 type CreateInput struct {
-	Type            string
-	CategoryID      uuid.UUID
-	AccountID       *uuid.UUID
-	Amount          float64
-	Currency        string
-	TransactionDate time.Time
-	Status          string
-	Note            *string
+	Type              string
+	TransferDirection string
+	CategoryID        uuid.UUID
+	AccountID         *uuid.UUID
+	Amount            float64
+	Currency          string
+	TransactionDate   time.Time
+	Status            string
+	Note              *string
 }
 
 type UpdateInput struct {
-	Type            string
-	CategoryID      uuid.UUID
-	AccountID       *uuid.UUID
-	Amount          float64
-	Currency        string
-	TransactionDate time.Time
-	Status          string
-	Note            *string
+	Type              string
+	TransferDirection string
+	CategoryID        uuid.UUID
+	AccountID         *uuid.UUID
+	Amount            float64
+	Currency          string
+	TransactionDate   time.Time
+	Status            string
+	Note              *string
 }
 
 type Service interface {
@@ -89,7 +120,7 @@ func (s *transactionService) adjustBalanceWithCrossCurrency(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		
+
 		if txCurrency == "USD" && accCurrency == "TRY" {
 			netDelta = deltaSigned * rate.Rate
 		} else if txCurrency == "TRY" && accCurrency == "USD" {
@@ -146,26 +177,31 @@ func (s *transactionService) Create(ctx context.Context, userID uuid.UUID, in Cr
 	if in.TransactionDate.IsZero() {
 		in.TransactionDate = time.Now()
 	}
+	direction, err := normalizeTransferDirection(in.Type, in.TransferDirection)
+	if err != nil {
+		return nil, err
+	}
 
 	t := &models.Transaction{
-		ID:              uuid.New(),
-		UserID:          userID,
-		Type:            in.Type,
-		CategoryID:      in.CategoryID,
-		AccountID:       in.AccountID,
-		Amount:          in.Amount,
-		Currency:        in.Currency,
-		TransactionDate: in.TransactionDate,
-		Status:          in.Status,
-		IsRecurring:     false,
-		Note:            in.Note,
+		ID:                uuid.New(),
+		UserID:            userID,
+		Type:              in.Type,
+		TransferDirection: direction,
+		CategoryID:        in.CategoryID,
+		AccountID:         in.AccountID,
+		Amount:            in.Amount,
+		Currency:          in.Currency,
+		TransactionDate:   in.TransactionDate,
+		Status:            in.Status,
+		IsRecurring:       false,
+		Note:              in.Note,
 	}
 	if err := s.repo.Create(ctx, t); err != nil {
 		return nil, err
 	}
 
 	if t.Status == "paid" && t.AccountID != nil {
-		if err := s.adjustBalanceWithCrossCurrency(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *t.AccountID, signedAmount(t.Type, t.TransferDirection, t.Amount), t.Currency); err != nil {
 			return nil, err
 		}
 	}
@@ -208,22 +244,28 @@ func (s *transactionService) Update(ctx context.Context, id, userID uuid.UUID, i
 		return nil, err
 	}
 
+	direction, err := normalizeTransferDirection(in.Type, in.TransferDirection)
+	if err != nil {
+		return nil, err
+	}
+
 	old, err := s.repo.GetByID(ctx, id, userID)
 	if err != nil {
 		return nil, err
 	}
 
 	t := &models.Transaction{
-		ID:              id,
-		UserID:          userID,
-		Type:            in.Type,
-		CategoryID:      in.CategoryID,
-		AccountID:       in.AccountID,
-		Amount:          in.Amount,
-		Currency:        in.Currency,
-		TransactionDate: in.TransactionDate,
-		Status:          in.Status,
-		Note:            in.Note,
+		ID:                id,
+		UserID:            userID,
+		Type:              in.Type,
+		TransferDirection: direction,
+		CategoryID:        in.CategoryID,
+		AccountID:         in.AccountID,
+		Amount:            in.Amount,
+		Currency:          in.Currency,
+		TransactionDate:   in.TransactionDate,
+		Status:            in.Status,
+		Note:              in.Note,
 	}
 	if err := s.repo.Update(ctx, t); err != nil {
 		return nil, err
@@ -232,12 +274,12 @@ func (s *transactionService) Update(ctx context.Context, id, userID uuid.UUID, i
 	// Undo whatever the old paid state contributed, then (re)apply the new
 	// one — correct even if the account, amount, type or status changed.
 	if old.Status == "paid" && old.AccountID != nil {
-		if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.TransferDirection, old.Amount), old.Currency); err != nil {
 			return nil, err
 		}
 	}
 	if t.Status == "paid" && t.AccountID != nil {
-		if err := s.adjustBalanceWithCrossCurrency(ctx, *t.AccountID, signedAmount(t.Type, t.Amount), t.Currency); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *t.AccountID, signedAmount(t.Type, t.TransferDirection, t.Amount), t.Currency); err != nil {
 			return nil, err
 		}
 	}
@@ -263,11 +305,11 @@ func (s *transactionService) UpdateStatus(ctx context.Context, id, userID uuid.U
 	if old.Status != status && old.AccountID != nil {
 		switch {
 		case old.Status != "paid" && status == "paid":
-			if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, signedAmount(old.Type, old.Amount), old.Currency); err != nil {
+			if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, signedAmount(old.Type, old.TransferDirection, old.Amount), old.Currency); err != nil {
 				return nil, err
 			}
 		case old.Status == "paid" && status != "paid":
-			if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency); err != nil {
+			if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.TransferDirection, old.Amount), old.Currency); err != nil {
 				return nil, err
 			}
 		}
@@ -287,7 +329,7 @@ func (s *transactionService) Delete(ctx context.Context, id, userID uuid.UUID) e
 	}
 
 	if old.Status == "paid" && old.AccountID != nil {
-		if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.Amount), old.Currency); err != nil {
+		if err := s.adjustBalanceWithCrossCurrency(ctx, *old.AccountID, -signedAmount(old.Type, old.TransferDirection, old.Amount), old.Currency); err != nil {
 			return err
 		}
 	}

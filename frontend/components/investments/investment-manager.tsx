@@ -434,7 +434,10 @@ export function InvestmentManager() {
 
       if (unitTxForm.syncCash && totalAmount > 0) {
         await transactionsApi.create(accessToken, {
-          type: isSell ? "income" : "expense", // Satış -> Kasaya para girer (Gelir). Alış -> Kasadan çıkar (Gider)
+          // Portföy <-> kasa arası para hareketi gerçek gelir/gider değildir;
+          // "transfer" tipi gelir/gider raporlarını kirletmez.
+          type: "transfer",
+          transfer_direction: isSell ? "in" : "out", // Satış -> kasaya giriş, Alış -> kasadan çıkış
           category_id: unitTxForm.categoryId,
           account_id: unitTxForm.accountId,
           amount: totalAmount,
@@ -1091,7 +1094,7 @@ export function InvestmentManager() {
                                     }
                                   />
                                   <Label htmlFor={`qty-sync-${inv.id}`}>
-                                    Bu işlemi Nakit Cüzdanıma (Gelir/Gider olarak) yansıt
+                                    Bu işlemi Nakit Cüzdanıma (Transfer olarak) yansıt
                                   </Label>
                                 </div>
                                 {unitTxForm.syncCash && (
@@ -1121,9 +1124,7 @@ export function InvestmentManager() {
                                     >
                                       <option value="" disabled>Kategori Seçin</option>
                                       {categories
-                                        .filter(
-                                          (c) => c.type === (unitTxForm.type === "buy" ? "expense" : "income")
-                                        )
+                                        .filter((c) => c.type === "transfer")
                                         .map((c) => (
                                           <option key={c.id} value={c.id}>
                                             {c.name}
@@ -1137,8 +1138,8 @@ export function InvestmentManager() {
                                         : 0}{" "}
                                       {accounts.find(a => a.id === unitTxForm.accountId)?.currency || "TRY"}
                                       {unitTxForm.type === "buy"
-                                        ? " hesabınızdan çıkacak (Gider)."
-                                        : " hesabınıza eklenecek (Gelir)."}
+                                        ? " hesabınızdan portföye aktarılacak (Transfer)."
+                                        : " portföyden hesabınıza aktarılacak (Transfer)."}
                                     </p>
                                   </div>
                                 )}

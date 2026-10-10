@@ -428,7 +428,9 @@ export function TransactionManager() {
                       <span className="truncate text-sm text-muted-foreground">{t.note}</span>
                     )}
                     <span className={`ml-auto font-medium tabular-nums ${colorClass}`}>
-                      {t.type === "income" ? "+" : "-"}
+                      {t.type === "income" || (t.type === "transfer" && t.transfer_direction === "in")
+                        ? "+"
+                        : "-"}
                       {formatMoney(t.amount, t.currency)}
                     </span>
                     <Button

@@ -15,7 +15,6 @@ import {
   Bell,
   Settings,
   ScrollText,
-  Activity,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,7 +34,6 @@ export const navItems: NavItem[] = [
   { href: "/bildirimler", label: "Bildirimler", icon: Bell },
   { href: "/audit-loglar", label: "Audit Loglar", icon: ScrollText },
   { href: "/ayarlar", label: "Ayarlar", icon: Settings },
-  { href: "/test-finnhub", label: "Finnhub Test", icon: Activity },
 ];
 
 export function NavItems({ onNavigate }: { onNavigate?: () => void }) {

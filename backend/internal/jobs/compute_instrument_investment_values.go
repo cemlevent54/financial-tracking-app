@@ -2,21 +2,25 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ComputeInstrumentInvestmentValues computes today's value (quantity ×
-// latest price) for every symbol_code-backed investment (Hisse or Fon,
-// instrument_market='TR') and appends an investment_values row with
-// source='auto' (SPEC §3.4, Faz 2.5). Skips an investment if it has no unit
-// transactions yet or no price is available — no guess is written.
+// latest price) for every symbol_code-backed investment (TR and US markets)
+// and appends an investment_values row with source='auto' (SPEC §3.4, Faz
+// 2.5). US prices are quoted in USD and converted to TRY with the latest
+// USDTRY row from exchange_rates (TCMB) — the same source Net Varlık uses.
+// Skips an investment if it has no unit transactions yet, no price is
+// available, or (for US) no USDTRY rate exists — no guess is written.
 func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
 	rows, err := db.Query(ctx, `
-		SELECT i.id, i.symbol_code,
+		SELECT i.id, i.symbol_code, i.instrument_market,
 		       CASE
 		           WHEN LOWER(it.name) LIKE '%hisse%' THEN 'hisse'
 		           WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon'
@@ -27,7 +31,7 @@ func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, as
 		JOIN investment_types it ON it.id = i.investment_type_id
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
-		  AND i.instrument_market = 'TR'
+		  AND i.instrument_market IN ('TR', 'US')
 		  AND (
 		      LOWER(it.name) LIKE '%hisse%' OR LOWER(it.name) LIKE '%fon%'
 		      OR LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%'
@@ -41,12 +45,13 @@ func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, as
 	type target struct {
 		investmentID   uuid.UUID
 		symbolCode     string
+		market         string
 		instrumentType string
 	}
 	var targets []target
 	for rows.Next() {
 		var t target
-		if err := rows.Scan(&t.investmentID, &t.symbolCode, &t.instrumentType); err != nil {
+		if err := rows.Scan(&t.investmentID, &t.symbolCode, &t.market, &t.instrumentType); err != nil {
 			rows.Close()
 			return err
 		}
@@ -60,6 +65,16 @@ func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, as
 
 	today := asOf.Truncate(24 * time.Hour)
 	created := 0
+
+	// USDTRY yalnızca US yatırımı varsa gerekir; yoksa US satırları atlanır.
+	var usdTry float64
+	if err := db.QueryRow(ctx, `
+		SELECT rate FROM exchange_rates
+		WHERE currency_pair = 'USDTRY'
+		ORDER BY effective_date DESC, entered_at DESC LIMIT 1
+	`).Scan(&usdTry); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 
 	for _, t := range targets {
 		var quantity float64
@@ -75,15 +90,22 @@ func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, as
 		var price float64
 		err := db.QueryRow(ctx, `
 			SELECT price FROM instrument_prices
-			WHERE instrument_code = $1 AND instrument_type = $2
+			WHERE instrument_code = $1 AND instrument_type = $2 AND market = $3
 			ORDER BY price_date DESC, fetched_at DESC LIMIT 1
-		`, t.symbolCode, t.instrumentType).Scan(&price)
+		`, t.symbolCode, t.instrumentType, t.market).Scan(&price)
 		if err != nil {
 			log.Printf("compute_instrument_investment_values: %s (%s) için fiyat yok, atlanıyor: %v", t.symbolCode, t.instrumentType, err)
 			continue
 		}
 
 		value := quantity * price
+		if t.market == "US" {
+			if usdTry <= 0 {
+				log.Printf("compute_instrument_investment_values: %s (US) için USDTRY kuru yok, atlanıyor", t.symbolCode)
+				continue
+			}
+			value *= usdTry
+		}
 
 		// Upsert instead of plain insert: if this job (or a manual "Şimdi
 		// Hesapla" click) already wrote an auto value for today, update it in

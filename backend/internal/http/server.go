@@ -171,7 +171,6 @@ func NewRouter(
 			r.Post("/{id}/compute-value", investmentsHandler.ComputeValue)
 			r.Post("/compute-all", investmentsHandler.ComputeAllAsync)
 			r.Get("/compute-all/{taskID}", investmentsHandler.GetComputeAllStatus)
-			r.Get("/test-finnhub", investmentsHandler.TestFinnhub)
 		})
 
 		r.Route("/instrument-prices", func(r chi.Router) {

@@ -80,13 +80,13 @@ func main() {
 	instrumentPricesSvc := instrumentprices.NewService(instrumentPricesRepo)
 	instrumentPricesHandler := instrumentprices.NewHandler(instrumentPricesSvc)
 
-	investmentsRepo := investments.NewRepository(pool)
-	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc)
-	investmentsHandler := investments.NewHandler(investmentsSvc)
-
 	exchangeRatesRepo := exchangerates.NewRepository(pool)
 	exchangeRatesSvc := exchangerates.NewService(exchangeRatesRepo)
 	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
+
+	investmentsRepo := investments.NewRepository(pool)
+	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc, exchangeRatesSvc)
+	investmentsHandler := investments.NewHandler(investmentsSvc)
 
 	transactionsSvc := transactions.NewService(transactionsRepo, exchangeRatesSvc)
 	transactionsHandler := transactions.NewHandler(transactionsSvc)

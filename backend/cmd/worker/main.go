@@ -139,6 +139,18 @@ func main() {
 		log.Fatalf("cron: compute_instrument_investment_values kaydı başarısız: %v", err)
 	}
 
+	// Her gün 23:55 — 23:45'teki Finnhub (US) fiyat çekiminden sonra US
+	// yatırımlarının değerini de güncel fiyat + USDTRY ile yeniden hesaplar.
+	if _, err := c.AddFunc("55 23 * * *", func() {
+		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer jobCancel()
+		if err := jobs.ComputeInstrumentInvestmentValues(jobCtx, pool, time.Now()); err != nil {
+			log.Printf("compute_instrument_investment_values (US) failed: %v", err)
+		}
+	}); err != nil {
+		log.Fatalf("cron: compute_instrument_investment_values (US) kaydı başarısız: %v", err)
+	}
+
 	log.Println("worker: cron started")
 	c.Run()
 }

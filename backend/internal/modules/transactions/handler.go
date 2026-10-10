@@ -35,14 +35,16 @@ func userIDFromContext(r *http.Request) (uuid.UUID, bool) {
 const dateLayout = "2006-01-02"
 
 type transactionReq struct {
-	Type            string  `json:"type"`
-	CategoryID      string  `json:"category_id"`
-	AccountID       *string `json:"account_id"`
-	Amount          float64 `json:"amount"`
-	Currency        string  `json:"currency"`
-	TransactionDate string  `json:"transaction_date"`
-	Status          string  `json:"status"`
-	Note            *string `json:"note"`
+	Type string `json:"type"`
+	// TransferDirection: 'out' (varsayılan, kasadan çıkış) veya 'in' (kasaya giriş); sadece type='transfer' için.
+	TransferDirection string  `json:"transfer_direction"`
+	CategoryID        string  `json:"category_id"`
+	AccountID         *string `json:"account_id"`
+	Amount            float64 `json:"amount"`
+	Currency          string  `json:"currency"`
+	TransactionDate   string  `json:"transaction_date"`
+	Status            string  `json:"status"`
+	Note              *string `json:"note"`
 }
 
 func parseTransactionReq(req transactionReq) (categoryID uuid.UUID, accountID *uuid.UUID, txDate time.Time, err error) {
@@ -160,18 +162,19 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	t, err := h.svc.Create(r.Context(), userID, CreateInput{
-		Type:            req.Type,
-		CategoryID:      categoryID,
-		AccountID:       accountID,
-		Amount:          req.Amount,
-		Currency:        req.Currency,
-		TransactionDate: txDate,
-		Status:          req.Status,
-		Note:            req.Note,
+		Type:              req.Type,
+		TransferDirection: req.TransferDirection,
+		CategoryID:        categoryID,
+		AccountID:         accountID,
+		Amount:            req.Amount,
+		Currency:          req.Currency,
+		TransactionDate:   txDate,
+		Status:            req.Status,
+		Note:              req.Note,
 	})
 	if err != nil {
 		switch err {
-		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired:
+		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired, ErrInvalidTransferDirection:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		default:
 			response.InternalError(w, err)
@@ -255,18 +258,19 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	t, err := h.svc.Update(r.Context(), id, userID, UpdateInput{
-		Type:            req.Type,
-		CategoryID:      categoryID,
-		AccountID:       accountID,
-		Amount:          req.Amount,
-		Currency:        req.Currency,
-		TransactionDate: txDate,
-		Status:          req.Status,
-		Note:            req.Note,
+		Type:              req.Type,
+		TransferDirection: req.TransferDirection,
+		CategoryID:        categoryID,
+		AccountID:         accountID,
+		Amount:            req.Amount,
+		Currency:          req.Currency,
+		TransactionDate:   txDate,
+		Status:            req.Status,
+		Note:              req.Note,
 	})
 	if err != nil {
 		switch err {
-		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired:
+		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired, ErrInvalidTransferDirection:
 			response.Error(w, http.StatusBadRequest, err.Error())
 		case ErrTransactionNotFound:
 			response.Error(w, http.StatusNotFound, err.Error())
