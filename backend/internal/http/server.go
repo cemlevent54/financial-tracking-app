@@ -13,6 +13,7 @@ import (
 	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/debts"
 	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/goals"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
@@ -96,6 +97,7 @@ type Handlers struct {
 	Notifications    *notifications.Handler
 	InstrumentPrices *instrumentprices.Handler
 	Debts            *debts.Handler
+	Goals            *goals.Handler
 }
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
@@ -205,6 +207,16 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 			r.Get("/{id}", h.Debts.Get)
 			r.Put("/{id}", h.Debts.Update)
 			r.Delete("/{id}", h.Debts.Delete)
+		})
+
+		r.Route("/financial-goals", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", h.Goals.List)
+			r.Post("/", h.Goals.Create)
+			r.Get("/{id}", h.Goals.Get)
+			r.Put("/{id}", h.Goals.Update)
+			r.Delete("/{id}", h.Goals.Delete)
 		})
 
 		r.Route("/investment-types", func(r chi.Router) {

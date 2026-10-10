@@ -8,6 +8,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
 import { DashboardRangePicker } from "@/components/dashboard/range-picker";
+import { GoalProgress } from "@/components/goals/goal-progress";
 import {
   Card,
   CardContent,
@@ -144,6 +145,9 @@ function DashboardPageInner() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Finansal hedefler */}
+      <GoalProgress />
 
       {/* Yaklaşan ödemeler */}
       <Card>

@@ -18,6 +18,7 @@ import (
 	"finans-app-backend/internal/modules/dashboard"
 	"finans-app-backend/internal/modules/debts"
 	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/goals"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
 	"finans-app-backend/internal/modules/networth"
@@ -119,6 +120,10 @@ func main() {
 	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)
 	netWorthHandler := networth.NewHandler(netWorthSvc)
 
+	goalsRepo := goals.NewRepository(pool)
+	goalsSvc := goals.NewService(goalsRepo, netWorthRepo, exchangeRatesSvc)
+	goalsHandler := goals.NewHandler(goalsSvc)
+
 	dashboardRepo := dashboard.NewRepository(pool)
 	dashboardSvc := dashboard.NewService(dashboardRepo, exchangeRatesSvc, netWorthSvc)
 	dashboardHandler := dashboard.NewHandler(dashboardSvc)
@@ -161,6 +166,7 @@ func main() {
 		Notifications:    notificationsHandler,
 		InstrumentPrices: instrumentPricesHandler,
 		Debts:            debtsHandler,
+		Goals:            goalsHandler,
 	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
