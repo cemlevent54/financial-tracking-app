@@ -168,8 +168,9 @@ func (s *analyticsService) NetWorthHistory(ctx context.Context, userID uuid.UUID
 			continue
 		}
 		filtered = append(filtered, NetWorthPoint{
-			SnapshotDate: snap.SnapshotDate.Format("2006-01-02"),
-			NetWorthTRY:  snap.NetWorthTRY,
+			SnapshotDate:     snap.SnapshotDate.Format("2006-01-02"),
+			NetWorthTRY:      snap.NetWorthTRY,
+			ExchangeRateUsed: snap.ExchangeRateUsed,
 		})
 	}
 

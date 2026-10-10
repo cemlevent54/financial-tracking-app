@@ -2,9 +2,10 @@
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { CategoryBreakdown } from "@/lib/api/dashboard";
-import { formatTRY } from "@/lib/format";
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 
 export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
+  const { formatTRY } = useCurrencyDisplay();
   const total = data.reduce((s, d) => s + d.amount_try, 0);
 
   if (data.length === 0) {
@@ -28,7 +29,7 @@ export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
                 color: "hsl(var(--popover-foreground))",
                 fontSize: 13,
               }}
-              formatter={(v: number, n) => [formatTRY(v), n as string]}
+              formatter={(v: number, n) => [formatTRY(v, false), n as string]}
             />
             <Pie
               data={data}
@@ -48,7 +49,7 @@ export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-xs text-muted-foreground">Toplam</span>
           <span className="font-display text-lg font-semibold tabular-nums">
-            {formatTRY(total)}
+            {formatTRY(total, false)}
           </span>
         </div>
       </div>
@@ -57,7 +58,7 @@ export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
           <li key={d.category_id} className="flex items-center gap-2 text-sm">
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color_hex }} />
             <span className="text-muted-foreground">{d.name}</span>
-            <span className="ml-auto font-medium tabular-nums">{formatTRY(d.amount_try)}</span>
+            <span className="ml-auto font-medium tabular-nums">{formatTRY(d.amount_try, false)}</span>
           </li>
         ))}
       </ul>

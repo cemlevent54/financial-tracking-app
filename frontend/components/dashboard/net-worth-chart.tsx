@@ -10,11 +10,12 @@ import {
   YAxis,
 } from "recharts";
 import { netWorthApi, type NetWorthSnapshot } from "@/lib/api/net-worth";
-import { formatTRY } from "@/lib/format";
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
 
 export function NetWorthChart() {
   const { accessToken } = useAuth();
+  const { fromTRY, formatDisplay } = useCurrencyDisplay();
   const [snapshots, setSnapshots] = useState<NetWorthSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -41,7 +42,8 @@ export function NetWorthChart() {
         month: "short",
         day: "numeric",
       }),
-      value: s.net_worth_try,
+      // Her snapshot kendi tarihindeki kurla çevrilir (exchange_rate_used).
+      value: fromTRY(s.net_worth_try, s.exchange_rate_used),
     }));
 
   if (loading) {
@@ -76,7 +78,9 @@ export function NetWorthChart() {
           tickLine={false}
           axisLine={false}
           tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-          tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+          tickFormatter={(v) =>
+            Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`
+          }
         />
         <Tooltip
           cursor={{ stroke: "hsl(var(--border))" }}
@@ -87,7 +91,7 @@ export function NetWorthChart() {
             color: "hsl(var(--popover-foreground))",
             fontSize: 13,
           }}
-          formatter={(v: number) => [formatTRY(v), "Net varlık"]}
+          formatter={(v: number) => [formatDisplay(v, false), "Net varlık"]}
         />
         <Area
           type="monotone"

@@ -18,20 +18,13 @@ import {
 import { dashboardApi, type DashboardSummary } from "@/lib/api/dashboard";
 import { computeRange, rangeLabel, type RangePreset } from "@/lib/date-range";
 import { useAuth } from "@/lib/auth-context";
-
-function formatMoney(value: number, currency: "TRY" | "USD" = "TRY") {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 
 const DEFAULT_PRESET: RangePreset = "month";
 
 function DashboardPageInner() {
   const { accessToken } = useAuth();
+  const { formatTRY, formatNative, currency } = useCurrencyDisplay();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -102,7 +95,7 @@ function DashboardPageInner() {
           accent="text-finance-income"
           delta={
             summary && summary.pending_income_try > 0
-              ? `+${formatMoney(summary.pending_income_try)} bekliyor`
+              ? `+${formatTRY(summary.pending_income_try)} bekliyor`
               : undefined
           }
           deltaTone="muted"
@@ -114,7 +107,7 @@ function DashboardPageInner() {
           accent="text-finance-expense"
           delta={
             summary && summary.pending_expense_try > 0
-              ? `+${formatMoney(summary.pending_expense_try)} bekliyor`
+              ? `+${formatTRY(summary.pending_expense_try)} bekliyor`
               : undefined
           }
           deltaTone="muted"
@@ -134,7 +127,7 @@ function DashboardPageInner() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Net Varlık Trendi</CardTitle>
-            <CardDescription>Son 6 ay · TRY</CardDescription>
+            <CardDescription>Son 6 kayıt · {currency}</CardDescription>
           </CardHeader>
           <CardContent className="pl-0">
             <NetWorthChart />
@@ -177,7 +170,7 @@ function DashboardPageInner() {
                     </p>
                   </div>
                   <span className="ml-auto font-medium tabular-nums text-finance-debt">
-                    {formatMoney(p.balance, p.currency)}
+                    {formatNative(p.balance, p.currency)}
                   </span>
                 </li>
               ))}

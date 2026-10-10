@@ -41,6 +41,7 @@ import {
 import { categoriesApi, type Category } from "@/lib/api/categories";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { InvestmentTypeDonut } from "./investment-type-donut";
 import { PortfolioHistoryChart } from "./portfolio-history-chart";
@@ -135,6 +136,7 @@ export function InvestmentManager() {
   const [accounts, setAccounts] = useState<Account[]>([]);
 
   const [usdRate, setUsdRate] = useState<number | null>(null);
+  const { formatTRY: formatDisplayTRY, currency: displayCurrency } = useCurrencyDisplay();
 
   useEffect(() => {
     if (!accessToken) return;
@@ -611,7 +613,7 @@ export function InvestmentManager() {
           <CardHeader>
             <CardTitle>Toplam Portföy Değeri</CardTitle>
             <CardDescription>
-              Her yatırımın en son girilen değerinin toplamı (TRY).
+              Her yatırımın en son girilen değerinin toplamı ({displayCurrency}).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -620,7 +622,7 @@ export function InvestmentManager() {
             ) : (
               <div className="space-y-1">
                 <p className="font-display text-3xl font-semibold tabular-nums">
-                  {formatMoney(totalValueTRY, "TRY")}
+                  {formatDisplayTRY(totalValueTRY)}
                 </p>
                 {missingUsdRateForTotal && (
                   <p className="text-xs text-muted-foreground">
@@ -635,7 +637,7 @@ export function InvestmentManager() {
         <Card>
           <CardHeader>
             <CardTitle>Yatırım Türleri Dağılımı</CardTitle>
-            <CardDescription>Portföyünün türlere göre TRY dağılımı.</CardDescription>
+            <CardDescription>Portföyünün türlere göre dağılımı ({displayCurrency}).</CardDescription>
           </CardHeader>
           <CardContent>
             {invLoading ? (

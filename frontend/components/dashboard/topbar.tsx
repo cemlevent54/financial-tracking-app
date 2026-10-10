@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
+import { CurrencyToggle } from "@/components/currency-toggle";
 import { NavItems, navItems } from "@/components/dashboard/nav-items";
 import { UserMenu } from "@/components/dashboard/user-menu";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export function Topbar() {
       <h1 className="font-display text-lg font-semibold tracking-tight">{title}</h1>
 
       <div className="ml-auto flex items-center gap-1">
+        <CurrencyToggle />
         <ModeToggle />
         <UserMenu />
       </div>

@@ -9,16 +9,10 @@ export interface InvestmentTypeSlice {
   value: number;
 }
 
-function formatTRY(v: number) {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(v);
-}
+import { useCurrencyDisplay } from "@/lib/currency-display-context";
 
 export function InvestmentTypeDonut({ data }: { data: InvestmentTypeSlice[] }) {
+  const { formatTRY } = useCurrencyDisplay();
   const total = data.reduce((s, d) => s + d.value, 0);
 
   if (data.length === 0) {
