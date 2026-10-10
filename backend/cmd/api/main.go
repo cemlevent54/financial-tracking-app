@@ -16,6 +16,7 @@ import (
 	"finans-app-backend/internal/modules/categories"
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
+	"finans-app-backend/internal/modules/debts"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
@@ -110,6 +111,10 @@ func main() {
 	transactionsSvc := transactions.NewService(transactionsRepo, exchangeRatesSvc)
 	transactionsHandler := transactions.NewHandler(transactionsSvc)
 
+	debtsRepo := debts.NewRepository(pool)
+	debtsSvc := debts.NewService(debtsRepo)
+	debtsHandler := debts.NewHandler(debtsSvc)
+
 	netWorthRepo := networth.NewRepository(pool)
 	netWorthSvc := networth.NewService(netWorthRepo, exchangeRatesSvc)
 	netWorthHandler := networth.NewHandler(netWorthSvc)
@@ -138,7 +143,25 @@ func main() {
 	notificationsSvc := notifications.NewService(notificationsRepo)
 	notificationsHandler := notifications.NewHandler(notificationsSvc)
 
-	r := internalhttp.NewRouter(pool, authHandler, categoriesHandler, accountsHandler, transactionsHandler, recurringRulesHandler, creditCardsHandler, investmentsHandler, exchangeRatesHandler, netWorthHandler, dashboardHandler, calendarHandler, analyticsHandler, apiKeysHandler, auditLogsHandler, notificationsHandler, instrumentPricesHandler)
+	r := internalhttp.NewRouter(pool, internalhttp.Handlers{
+		Auth:             authHandler,
+		Categories:       categoriesHandler,
+		Accounts:         accountsHandler,
+		Transactions:     transactionsHandler,
+		RecurringRules:   recurringRulesHandler,
+		CreditCards:      creditCardsHandler,
+		Investments:      investmentsHandler,
+		ExchangeRates:    exchangeRatesHandler,
+		NetWorth:         netWorthHandler,
+		Dashboard:        dashboardHandler,
+		Calendar:         calendarHandler,
+		Analytics:        analyticsHandler,
+		ApiKeys:          apiKeysHandler,
+		AuditLogs:        auditLogsHandler,
+		Notifications:    notificationsHandler,
+		InstrumentPrices: instrumentPricesHandler,
+		Debts:            debtsHandler,
+	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
 	go func() {

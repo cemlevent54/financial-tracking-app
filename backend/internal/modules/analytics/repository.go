@@ -110,7 +110,7 @@ func (r *analyticsRepository) IncomeByCategory(ctx context.Context, userID uuid.
 // PortfolioHistory forward-fills, for every day between from and toInclusive,
 // each active investment's latest known TRY value plus that day's cash and
 // debt totals — computed directly from the append-only ledgers
-// (investment_values, cash_balances, credit_card_balances, exchange_rates)
+// (investment_values, cash_balances, credit_card_balances, debts, exchange_rates)
 // rather than from net_worth_snapshots (which is only populated monthly/
 // on-demand and can't answer arbitrary historical dates). Returns one flat
 // row per (day, investment); the service groups these by day.
@@ -189,16 +189,31 @@ func (r *analyticsRepository) PortfolioHistory(ctx context.Context, userID uuid.
 				ORDER BY ccb.snapshot_date DESC, ccb.entered_at DESC LIMIT 1
 			) latest ON true
 			GROUP BY d.day
+		),
+		-- Genel borçlar (debts) geçmiş tutmaz: güncel bakiye, oluşturulduğu
+		-- günden itibaren her güne yansıtılır.
+		general_debt_per_day AS (
+			SELECT d.day,
+				COALESCE(SUM(CASE WHEN db.currency = 'TRY' THEN db.balance
+								  WHEN rpd.usd_rate IS NOT NULL THEN db.balance * rpd.usd_rate
+								  ELSE 0 END), 0) AS debt_try,
+				bool_or(db.currency = 'USD' AND rpd.usd_rate IS NULL) AS rate_missing
+			FROM days d
+			JOIN rate_per_day rpd ON rpd.day = d.day
+			JOIN debts db ON db.user_id = $1 AND db.is_active = TRUE AND db.created_at::date <= d.day
+			GROUP BY d.day
 		)
 		SELECT
 			to_char(d.day, 'YYYY-MM-DD') AS day,
 			ipd.investment_id, ipd.name, ipd.color_hex, ipd.value_try,
-			COALESCE(cpd.cash_try, 0), COALESCE(dpd.debt_try, 0),
+			COALESCE(cpd.cash_try, 0), COALESCE(dpd.debt_try, 0) + COALESCE(gdpd.debt_try, 0),
 			COALESCE(ipd.rate_missing, false) OR COALESCE(cpd.rate_missing, false) OR COALESCE(dpd.rate_missing, false)
+				OR COALESCE(gdpd.rate_missing, false)
 		FROM days d
 		LEFT JOIN inv_per_day ipd ON ipd.day = d.day
 		LEFT JOIN cash_per_day cpd ON cpd.day = d.day
 		LEFT JOIN debt_per_day dpd ON dpd.day = d.day
+		LEFT JOIN general_debt_per_day gdpd ON gdpd.day = d.day
 		ORDER BY d.day, ipd.name
 	`
 	rows, err := r.db.Query(ctx, q, userID, from, toInclusive)

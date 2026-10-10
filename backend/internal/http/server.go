@@ -11,6 +11,7 @@ import (
 	"finans-app-backend/internal/modules/categories"
 	"finans-app-backend/internal/modules/creditcards"
 	"finans-app-backend/internal/modules/dashboard"
+	"finans-app-backend/internal/modules/debts"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"finans-app-backend/internal/modules/investments"
@@ -76,26 +77,29 @@ func rateLimitKey() httprate.KeyFunc {
 	return httprate.KeyByIP
 }
 
+// Handlers groups every module handler the router mounts.
+type Handlers struct {
+	Auth             *auth.Handler
+	Categories       *categories.Handler
+	Accounts         *accounts.Handler
+	Transactions     *transactions.Handler
+	RecurringRules   *recurringrules.Handler
+	CreditCards      *creditcards.Handler
+	Investments      *investments.Handler
+	ExchangeRates    *exchangerates.Handler
+	NetWorth         *networth.Handler
+	Dashboard        *dashboard.Handler
+	Calendar         *calendar.Handler
+	Analytics        *analytics.Handler
+	ApiKeys          *apikeys.Handler
+	AuditLogs        *auditlogs.Handler
+	Notifications    *notifications.Handler
+	InstrumentPrices *instrumentprices.Handler
+	Debts            *debts.Handler
+}
+
 // NewRouter configures and returns the main HTTP router with all routes attached.
-func NewRouter(
-	pool *pgxpool.Pool,
-	authHandler *auth.Handler,
-	categoriesHandler *categories.Handler,
-	accountsHandler *accounts.Handler,
-	transactionsHandler *transactions.Handler,
-	recurringRulesHandler *recurringrules.Handler,
-	creditCardsHandler *creditcards.Handler,
-	investmentsHandler *investments.Handler,
-	exchangeRatesHandler *exchangerates.Handler,
-	netWorthHandler *networth.Handler,
-	dashboardHandler *dashboard.Handler,
-	calendarHandler *calendar.Handler,
-	analyticsHandler *analytics.Handler,
-	apiKeysHandler *apikeys.Handler,
-	auditLogsHandler *auditlogs.Handler,
-	notificationsHandler *notifications.Handler,
-	instrumentPricesHandler *instrumentprices.Handler,
-) http.Handler {
+func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 	authMW := middleware.NewAuth(pool)
 	auditMW := middleware.NewAudit(pool)
 
@@ -125,168 +129,178 @@ func NewRouter(
 
 		r.Route("/auth", func(r chi.Router) {
 			authLimiter := httprate.Limit(authRateLimit, authRateWindow, httprate.WithKeyFuncs(rateLimitKey()))
-			r.With(authLimiter).Post("/register", authHandler.Register)
-			r.With(authLimiter).Post("/login", authHandler.Login)
-			r.Post("/refresh", authHandler.Refresh)
-			r.Post("/logout", authHandler.Logout)
+			r.With(authLimiter).Post("/register", h.Auth.Register)
+			r.With(authLimiter).Post("/login", h.Auth.Login)
+			r.Post("/refresh", h.Auth.Refresh)
+			r.Post("/logout", h.Auth.Logout)
 
 			// Protected auth endpoints
 			r.Group(func(r chi.Router) {
 				r.Use(authMW)
-				r.Get("/me", authHandler.Me)
+				r.Get("/me", h.Auth.Me)
 			})
 		})
 
 		r.Route("/categories", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", categoriesHandler.List)
-			r.Post("/", categoriesHandler.Create)
-			r.Get("/{id}", categoriesHandler.Get)
-			r.Put("/{id}", categoriesHandler.Update)
-			r.Delete("/{id}", categoriesHandler.Delete)
+			r.Get("/", h.Categories.List)
+			r.Post("/", h.Categories.Create)
+			r.Get("/{id}", h.Categories.Get)
+			r.Put("/{id}", h.Categories.Update)
+			r.Delete("/{id}", h.Categories.Delete)
 		})
 
 		r.Route("/accounts", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", accountsHandler.List)
-			r.Post("/", accountsHandler.Create)
-			r.Get("/{id}", accountsHandler.Get)
-			r.Put("/{id}", accountsHandler.Update)
-			r.Delete("/{id}", accountsHandler.Delete)
-			r.Get("/{id}/balances", accountsHandler.ListBalances)
-			r.Post("/{id}/balances", accountsHandler.CreateBalance)
+			r.Get("/", h.Accounts.List)
+			r.Post("/", h.Accounts.Create)
+			r.Get("/{id}", h.Accounts.Get)
+			r.Put("/{id}", h.Accounts.Update)
+			r.Delete("/{id}", h.Accounts.Delete)
+			r.Get("/{id}/balances", h.Accounts.ListBalances)
+			r.Post("/{id}/balances", h.Accounts.CreateBalance)
 		})
 
 		r.Route("/transactions", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", transactionsHandler.List)
-			r.Post("/", transactionsHandler.Create)
-			r.Get("/{id}", transactionsHandler.Get)
-			r.Put("/{id}", transactionsHandler.Update)
-			r.Delete("/{id}", transactionsHandler.Delete)
-			r.Patch("/{id}/status", transactionsHandler.UpdateStatus)
+			r.Get("/", h.Transactions.List)
+			r.Post("/", h.Transactions.Create)
+			r.Get("/{id}", h.Transactions.Get)
+			r.Put("/{id}", h.Transactions.Update)
+			r.Delete("/{id}", h.Transactions.Delete)
+			r.Patch("/{id}/status", h.Transactions.UpdateStatus)
 		})
 
 		r.Route("/recurring-rules", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", recurringRulesHandler.List)
-			r.Post("/", recurringRulesHandler.Create)
-			r.Get("/{id}", recurringRulesHandler.Get)
-			r.Put("/{id}", recurringRulesHandler.Update)
-			r.Delete("/{id}", recurringRulesHandler.Delete)
+			r.Get("/", h.RecurringRules.List)
+			r.Post("/", h.RecurringRules.Create)
+			r.Get("/{id}", h.RecurringRules.Get)
+			r.Put("/{id}", h.RecurringRules.Update)
+			r.Delete("/{id}", h.RecurringRules.Delete)
 		})
 
 		r.Route("/credit-cards", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", creditCardsHandler.List)
-			r.Post("/", creditCardsHandler.Create)
-			r.Get("/{id}", creditCardsHandler.Get)
-			r.Put("/{id}", creditCardsHandler.Update)
-			r.Delete("/{id}", creditCardsHandler.Delete)
-			r.Get("/{id}/balances", creditCardsHandler.ListBalances)
-			r.Post("/{id}/balances", creditCardsHandler.CreateBalance)
-			r.Patch("/{id}/balances/{balanceId}/status", creditCardsHandler.UpdateBalanceStatus)
+			r.Get("/", h.CreditCards.List)
+			r.Post("/", h.CreditCards.Create)
+			r.Get("/{id}", h.CreditCards.Get)
+			r.Put("/{id}", h.CreditCards.Update)
+			r.Delete("/{id}", h.CreditCards.Delete)
+			r.Get("/{id}/balances", h.CreditCards.ListBalances)
+			r.Post("/{id}/balances", h.CreditCards.CreateBalance)
+			r.Patch("/{id}/balances/{balanceId}/status", h.CreditCards.UpdateBalanceStatus)
+		})
+
+		r.Route("/debts", func(r chi.Router) {
+			r.Use(authMW)
+			r.Use(auditMW)
+			r.Get("/", h.Debts.List)
+			r.Post("/", h.Debts.Create)
+			r.Get("/{id}", h.Debts.Get)
+			r.Put("/{id}", h.Debts.Update)
+			r.Delete("/{id}", h.Debts.Delete)
 		})
 
 		r.Route("/investment-types", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", investmentsHandler.ListTypes)
-			r.Post("/", investmentsHandler.CreateType)
-			r.Put("/{id}", investmentsHandler.UpdateType)
+			r.Get("/", h.Investments.ListTypes)
+			r.Post("/", h.Investments.CreateType)
+			r.Put("/{id}", h.Investments.UpdateType)
 		})
 
 		r.Route("/investments", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", investmentsHandler.List)
-			r.Post("/", investmentsHandler.Create)
-			r.Get("/{id}", investmentsHandler.Get)
-			r.Put("/{id}", investmentsHandler.Update)
-			r.Delete("/{id}", investmentsHandler.Delete)
-			r.Get("/{id}/values", investmentsHandler.ListValues)
-			r.Post("/{id}/values", investmentsHandler.CreateValue)
-			r.Put("/{id}/values/{valueId}", investmentsHandler.UpdateValue)
-			r.Delete("/{id}/values/{valueId}", investmentsHandler.DeleteValue)
-			r.Get("/{id}/unit-transactions", investmentsHandler.ListUnitTransactions)
-			r.Post("/{id}/unit-transactions", investmentsHandler.CreateUnitTransaction)
-			r.Post("/{id}/compute-value", investmentsHandler.ComputeValue)
-			r.Post("/compute-all", investmentsHandler.ComputeAllAsync)
-			r.Get("/compute-all/{taskID}", investmentsHandler.GetComputeAllStatus)
+			r.Get("/", h.Investments.List)
+			r.Post("/", h.Investments.Create)
+			r.Get("/{id}", h.Investments.Get)
+			r.Put("/{id}", h.Investments.Update)
+			r.Delete("/{id}", h.Investments.Delete)
+			r.Get("/{id}/values", h.Investments.ListValues)
+			r.Post("/{id}/values", h.Investments.CreateValue)
+			r.Put("/{id}/values/{valueId}", h.Investments.UpdateValue)
+			r.Delete("/{id}/values/{valueId}", h.Investments.DeleteValue)
+			r.Get("/{id}/unit-transactions", h.Investments.ListUnitTransactions)
+			r.Post("/{id}/unit-transactions", h.Investments.CreateUnitTransaction)
+			r.Post("/{id}/compute-value", h.Investments.ComputeValue)
+			r.Post("/compute-all", h.Investments.ComputeAllAsync)
+			r.Get("/compute-all/{taskID}", h.Investments.GetComputeAllStatus)
 		})
 
 		r.Route("/instrument-prices", func(r chi.Router) {
 			r.Use(authMW)
-			r.Get("/{instrument_type}/{code}", instrumentPricesHandler.Get)
+			r.Get("/{instrument_type}/{code}", h.InstrumentPrices.Get)
 		})
 
 		r.Route("/exchange-rates", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", exchangeRatesHandler.List)
-			r.Get("/latest", exchangeRatesHandler.Latest)
-			r.Post("/", exchangeRatesHandler.Create)
+			r.Get("/", h.ExchangeRates.List)
+			r.Get("/latest", h.ExchangeRates.Latest)
+			r.Post("/", h.ExchangeRates.Create)
 		})
 
 		r.Route("/net-worth-snapshots", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", netWorthHandler.List)
-			r.Get("/latest", netWorthHandler.Latest)
-			r.Post("/", netWorthHandler.Create)
+			r.Get("/", h.NetWorth.List)
+			r.Get("/latest", h.NetWorth.Latest)
+			r.Post("/", h.NetWorth.Create)
 		})
 
 		r.Route("/dashboard", func(r chi.Router) {
 			r.Use(authMW)
-			r.Get("/summary", dashboardHandler.Summary)
+			r.Get("/summary", h.Dashboard.Summary)
 		})
 
 		r.Route("/calendar", func(r chi.Router) {
 			r.Use(authMW)
-			r.Get("/", calendarHandler.Get)
+			r.Get("/", h.Calendar.Get)
 		})
 
 		r.Route("/analytics", func(r chi.Router) {
 			r.Use(authMW)
-			r.Get("/expenses-by-category", analyticsHandler.ExpensesByCategory)
-			r.Get("/monthly-overview", analyticsHandler.MonthlyOverview)
-			r.Get("/income-sources", analyticsHandler.IncomeSources)
-			r.Get("/net-worth-history", analyticsHandler.NetWorthHistory)
-			r.Get("/portfolio-history", analyticsHandler.PortfolioHistory)
+			r.Get("/expenses-by-category", h.Analytics.ExpensesByCategory)
+			r.Get("/monthly-overview", h.Analytics.MonthlyOverview)
+			r.Get("/income-sources", h.Analytics.IncomeSources)
+			r.Get("/net-worth-history", h.Analytics.NetWorthHistory)
+			r.Get("/portfolio-history", h.Analytics.PortfolioHistory)
 		})
 
 		r.Route("/api-keys", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", apiKeysHandler.List)
-			r.Post("/", apiKeysHandler.Create)
-			r.Put("/{id}", apiKeysHandler.Update)
-			r.Post("/{id}/regenerate", apiKeysHandler.Regenerate)
-			r.Delete("/{id}", apiKeysHandler.Delete)
+			r.Get("/", h.ApiKeys.List)
+			r.Post("/", h.ApiKeys.Create)
+			r.Put("/{id}", h.ApiKeys.Update)
+			r.Post("/{id}/regenerate", h.ApiKeys.Regenerate)
+			r.Delete("/{id}", h.ApiKeys.Delete)
 		})
 
 		r.Route("/audit-logs", func(r chi.Router) {
 			r.Use(authMW)
-			r.Get("/", auditLogsHandler.List)
+			r.Get("/", h.AuditLogs.List)
 		})
 
 		r.Route("/notifications", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", notificationsHandler.List)
-			r.Patch("/{id}/read", notificationsHandler.MarkRead)
+			r.Get("/", h.Notifications.List)
+			r.Patch("/{id}/read", h.Notifications.MarkRead)
 		})
 
 		r.Route("/settings/notifications", func(r chi.Router) {
 			r.Use(authMW)
 			r.Use(auditMW)
-			r.Get("/", notificationsHandler.GetSettings)
-			r.Put("/", notificationsHandler.UpdateSettings)
+			r.Get("/", h.Notifications.GetSettings)
+			r.Put("/", h.Notifications.UpdateSettings)
 		})
 	})
 
