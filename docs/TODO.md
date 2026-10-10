@@ -622,6 +622,16 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 
 ## Faz 2.7 — Sadeleştirme ve Eksik Kapatma
 
+### 23.0. Menü / UX sadeleştirme (12 → 5 sayfa)
+[x] Menü: Panel, İşlemler, Varlıklarım, Raporlar, Ayarlar; mobilde alt menü
+[x] İşlemler: Liste / Takvim / Tekrarlayan sekmeleri
+[x] Varlıklarım: Net varlık özeti + Portföy / Nakit (hesaplar Ayarlar'dan taşındı) / Kartlar ve Borçlar sekmeleri
+[x] Raporlar: Aylık Özet / Harcamalar / Net Varlık sekmeleri
+[x] Ayarlar: Kategoriler / Bildirimler / Entegrasyonlar / Hesap Geçmişi (audit log) sekmeleri
+[x] Bildirimler sayfası yerine üst barda çan (okunmamış sayısı, açılır liste, tümünü okundu say)
+[x] Sekmeler URL'de (`?tab=`); eski adresler `next.config.mjs`'te yeni sekmelere yönlendiriliyor
+[x] Düzeltme: henüz snapshot yokken Net Varlık kartının "No net worth snapshot found" hatası göstermesi
+
 ### 23.1. Telegram bot token şifreleme
 [x] Migration 000038: `telegram_bot_token` → `telegram_bot_token_encrypted`; eski düz metin token'lar silinip Telegram kapatıldı (yeniden girilmeli)
 [x] Token `internal/secrets` (AES-256-GCM) ile şifrelenip saklanıyor; test mesajı ve worker job'ları (günlük özet, fiyat alarmı) çözerek kullanıyor; anahtar yoksa worker bu job'ları kaydetmiyor

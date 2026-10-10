@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, Moon, Sun, User as UserIcon } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,8 @@ function initials(name?: string) {
 
 export function UserMenu() {
   const { user, logout } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
   const name = user?.name ?? "Misafir";
   const email = user?.email ?? "Giriş yapılmadı";
 
@@ -49,6 +52,11 @@ export function UserMenu() {
         <DropdownMenuItem disabled>
           <UserIcon className="mr-2 h-4 w-4" />
           Hesabım
+        </DropdownMenuItem>
+        {/* Mobilde üst bardaki tema butonu gizli; tema buradan değişir */}
+        <DropdownMenuItem className="sm:hidden" onClick={() => setTheme(isDark ? "light" : "dark")}>
+          {isDark ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+          {isDark ? "Açık tema" : "Koyu tema"}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">
           <LogOut className="mr-2 h-4 w-4" />

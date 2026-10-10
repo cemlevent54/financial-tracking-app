@@ -5,36 +5,28 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   ArrowLeftRight,
-  Repeat,
-  CalendarDays,
-  PieChart,
-  TrendingUp,
-  CreditCard,
   Landmark,
   BarChart3,
-  Bell,
   Settings,
-  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; soon?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon };
 
+// Sade 5 öğeli menü. Eski sayfalar sekme olarak bu sayfaların içinde
+// (eski adresler next.config.mjs'te yönlendiriliyor).
 export const navItems: NavItem[] = [
   { href: "/dashboard", label: "Panel", icon: LayoutDashboard },
   { href: "/islemler", label: "İşlemler", icon: ArrowLeftRight },
-  { href: "/islemler/tekrarlayan", label: "Tekrarlayan Kurallar", icon: Repeat },
-  { href: "/takvim", label: "Takvim", icon: CalendarDays },
-  { href: "/harcamalar", label: "Harcamalar", icon: PieChart },
-  { href: "/aylik-genel-bakis", label: "Aylık Genel Bakış", icon: BarChart3 },
-  { href: "/portfoy", label: "Portföy", icon: TrendingUp },
-  { href: "/borclar", label: "Borçlar", icon: CreditCard },
-  { href: "/net-varlik", label: "Net Varlık", icon: Landmark },
-  { href: "/bildirimler", label: "Bildirimler", icon: Bell },
-  { href: "/audit-loglar", label: "Audit Loglar", icon: ScrollText },
+  { href: "/varliklarim", label: "Varlıklarım", icon: Landmark },
+  { href: "/raporlar", label: "Raporlar", icon: BarChart3 },
   { href: "/ayarlar", label: "Ayarlar", icon: Settings },
 ];
+
+export function isNavActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -42,24 +34,7 @@ export function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex flex-col gap-1">
       {navItems.map((item) => {
-        const active = pathname === item.href;
-
-        if (item.soon) {
-          return (
-            <span
-              key={item.href}
-              className="flex cursor-default items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground/60"
-              title="Yakında"
-            >
-              <item.icon className="h-[18px] w-[18px]" />
-              {item.label}
-              <span className="ml-auto rounded-full border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground/70">
-                yakında
-              </span>
-            </span>
-          );
-        }
-
+        const active = isNavActive(pathname, item.href);
         return (
           <Link
             key={item.href}
@@ -73,6 +48,34 @@ export function NavItems({ onNavigate }: { onNavigate?: () => void }) {
             )}
           >
             <item.icon className="h-[18px] w-[18px]" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Mobil alt menü (lg altı) — aynı 5 öğe, başparmak erişiminde. */
+export function BottomNav() {
+  const pathname = usePathname();
+  return (
+    <nav
+      aria-label="Ana menü"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+    >
+      {navItems.map((item) => {
+        const active = isNavActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={cn(
+              "flex flex-col items-center gap-1 py-2 text-[11px] font-medium",
+              active ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            <item.icon className="h-5 w-5" />
             {item.label}
           </Link>
         );
