@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-Kişisel finans uygulaması — Next.js (`frontend/`) + Go (`backend/`) + PostgreSQL. Tasarım `docs/SPEC.md`, görev listesi `docs/TODO.md`.
+Kişisel finans uygulaması — Next.js (`frontend/`) + Go (`backend/`) + PostgreSQL. Tasarım ve güncel durum `docs/SPEC.md` (açık işler §10).
 
 ## Kurallar
 
 - **Yeni bir dış entegrasyon (API anahtarı, token, URL, servis) eklendiğinde `backend/.env.example` (ve gerekirse `frontend/.env.example`) aynı commit'te güncellenir.** Her değişken için ne işe yaradığını ve nereden alındığını yazan bir yorum satırı eklenir. Gizli değerler örnekte `change-me` olarak kalır.
-- `docs/TODO.md` tek kaynaktır: yeni bir özellik/düzeltme commit'lenirken ilgili madde eklenir veya `[x]` ile işaretlenir.
+- `docs/SPEC.md` tek kaynaktır: yeni bir özellik/düzeltme commit'lenirken ilgili bölüm (şema, API, worker, iş kuralı) aynı commit'te güncellenir; tamamlanan açık iş §10'dan çıkarılır, yenisi oraya eklenir.
 - Şema değişikliği yalnızca yeni migration ile (`backend/infrastructure/db/migrations/0000NN_*.{up,down}.sql`); mevcut migration'lar düzenlenmez.
 - Kullanıcıya ait üçüncü taraf sırlar (bot token, LLM anahtarı) API yanıtlarında asla dönmez; geri çağrılması gerekenler `internal/secrets` ile şifreli saklanır.
 - Para birimleri: hesaplamalar TRY bazlıdır; USD çevrimleri her yerde `exchange_rates` (USDTRY) üzerinden yapılır. Kur yoksa tahmin yazılmaz (hata ya da `missing_usd_rate`).

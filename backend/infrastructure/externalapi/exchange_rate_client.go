@@ -1,6 +1,6 @@
 package externalapi
 
-// Harici döviz kuru sağlayıcı istemcisi (SPEC §3.4). TCMB günlük kur XML
+// Harici döviz kuru sağlayıcı istemcisi (SPEC §6). TCMB günlük kur XML
 // servisinden USDTRY Döviz Satış değerini çeker.
 
 import (

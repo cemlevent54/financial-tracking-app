@@ -14,7 +14,7 @@ import (
 	appdb "finans-app-backend/infrastructure/db"
 )
 
-// Migration runner (SPEC §3.2.5b): migration dosyaları embed.FS ile gömülü,
+// Migration runner (SPEC §3.2): migration dosyaları embed.FS ile gömülü,
 // ayrı `migrate` CLI kurulumu gerekmez. DATABASE_URL (direct connection) kullanılır.
 //
 // Kullanım:

@@ -11,7 +11,7 @@ import (
 )
 
 // ListFilter holds the optional query filters supported by GET /audit-logs
-// (SPEC §3.7): actor_type, api_key_id, from/to date range, endpoint substring.
+// (SPEC §4.4): actor_type, api_key_id, from/to date range, endpoint substring.
 type ListFilter struct {
 	ActorType string
 	APIKeyID  *uuid.UUID

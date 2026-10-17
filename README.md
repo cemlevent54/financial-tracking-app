@@ -1,52 +1,224 @@
-# financial-tracking-app
+# Financial Tracking App
 
-Kişisel finans yönetim uygulaması — Next.js frontend + Go backend + PostgreSQL (Supabase).
-Tasarım: [docs/SPEC.md](docs/SPEC.md), görev listesi: [docs/TODO.md](docs/TODO.md).
+## Table of Contents
 
-Monorepo: `frontend/` ve `backend/` bağımsız derlenir/deploy edilir, ortak repoda yönetilir (SPEC §8).
+- 📖 [Introduction](#introduction)
+- ✨ [Features](#features)
+- 🧭 [How It Works](#how-it-works)
+- 🛠️ [Technologies Used](#technologies-used)
+  - 🎨 [Frontend](#frontend)
+  - ⚙️ [Backend](#backend)
+  - 🔌 [Integrations](#integrations)
+- 🚀 [Installation Instructions](#installation-instructions)
+- 📂 [Complete Folder Structure](#complete-folder-structure)
+- 👥 [Contributors](#contributors)
 
-## Gereksinimler
+---
+
+### Introduction
+
+---
+
+Financial Tracking App is a personal finance "control room". It brings everything you own and owe into one calm screen: cash accounts, income and expenses, credit cards, debts and an investment portfolio.
+
+The app answers one simple question every day: **"What is my net worth right now, and how is it changing?"**
+
+Every record is date-stamped, so your history is never overwritten. Investment prices and exchange rates are fetched automatically, and all totals are calculated in Turkish Lira (TRY) with an optional US Dollar (USD) view.
+
+---
+
+### Features
+
+---
+
+- **Dashboard:** Net worth, income, expenses and cash flow for any date range, with upcoming credit card payments.
+- **Transactions:** Income, expense and transfer records, recurring rules (rent, salary, subscriptions) and a calendar view.
+- **Assets in one place:**
+  - Cash accounts in TRY or USD
+  - Investments: stocks, funds, ETFs, private pension (BES), foreign currency and gold
+  - Credit card statements and general debts (loans, personal debts)
+- **Automatic pricing:** Turkish stocks and funds, US stocks/ETFs, currencies and gold are priced daily; values can also be refreshed instantly.
+- **Passive income:** Dividend tracking per investment, with automatic US dividend import and optional posting to a cash account.
+- **Reports:** Monthly overview, spending by category, net worth history and portfolio history.
+- **Financial goals:** Savings or net worth targets with progress tracking.
+- **Notifications:** In-app alerts for due dates and price alerts, plus a daily Telegram summary.
+- **AI portfolio commentary:** A monthly portfolio review generated with your own Claude or Gemini API key.
+- **Comfort features:** TRY / USD display toggle, Turkish / English interface, dark mode, installable as a mobile app (PWA).
+
+---
+
+### How It Works
+
+---
+
+The idea is simple: you record what you have, the app keeps it up to date and turns it into a single net worth figure.
+
+```mermaid
+flowchart LR
+    A["💵 Cash accounts"] --> N(("🏦 Net Worth"))
+    B["📈 Investments"] --> N
+    C["💳 Credit cards"] -->|subtracted| N
+    D["🧾 Debts"] -->|subtracted| N
+    N --> R["📊 Reports & history"]
+    N --> G["🎯 Goals"]
+```
+
+A typical investment flow looks like this:
+
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant App as Financial Tracking App
+    participant P as Price sources
+
+    U->>App: Add investment (e.g. VOO, US market)
+    U->>App: Record a buy (quantity, price)
+    App->>App: Move the amount out of the cash account
+    App->>P: Fetch latest price
+    P-->>App: Price in USD
+    App->>App: Convert to TRY with the USD/TRY rate
+    App-->>U: Updated portfolio value and net worth
+```
+
+Behind the scenes, the system has three parts: the web app you use, an API that stores your data, and a background worker that keeps prices and rates fresh.
+
+```mermaid
+flowchart TB
+    User(["👤 User (browser / phone)"]) --> Web["🖥️ Web App<br/>Next.js"]
+    Web --> API["⚙️ API<br/>Go"]
+    API --> DB[("🗄️ PostgreSQL")]
+    Worker["⏰ Background Worker<br/>daily & periodic jobs"] --> DB
+    Worker --> Ext["🌐 Price & rate providers"]
+    API --> Ext
+    API --> Notify["📨 Telegram / AI providers"]
+```
+
+> 💡 _The background worker runs on a schedule: exchange rates every 10 minutes, market prices every evening, recurring transactions and due-date reminders every morning, and a net worth snapshot at the start of each month._
+
+---
+
+### Technologies Used
+
+---
+
+#### Frontend
+
+- Next.js (App Router) & React
+- TypeScript
+- Tailwind CSS & Radix UI components
+- Recharts for charts
+
+#### Backend
+
+- Go with the chi router
+- PostgreSQL (hosted on Supabase)
+- golang-migrate for database migrations
+- Swagger for API documentation
+
+#### Integrations
+
+- **CollectAPI:** Turkish stocks, currencies and gold prices
+- **Fonoloji:** Turkish investment fund (TEFAS) prices
+- **Finnhub:** US stock/ETF prices and dividends
+- **TCMB:** USD/TRY exchange rate
+- **Telegram Bot API:** daily summaries and price alerts
+- **Claude / Gemini:** optional AI portfolio commentary (user's own key)
+
+---
+
+### Installation Instructions
+
+---
+
+**0. Requirements**
+
 - Go 1.24+
-- Node.js 20+ / npm
-- (Faz 1 DB) Supabase Postgres + [golang-migrate](https://github.com/golang-migrate/migrate) CLI
+- Node.js 20+ and npm
+- A PostgreSQL database (Supabase works out of the box)
 
-## Backend (port 8080)
-```bash
-cd backend
-cp .env.example .env      # DATABASE_URL, DATABASE_POOL_URL, JWT_SECRET doldur
-go run ./cmd/api          # veya: make run
-```
-Sağlık kontrolü: http://localhost:8080/healthz
+**1. Clone the repository**
 
-### Migration (DB kurulunca)
-```bash
-cd backend
-make migrate-up            # direct connection (DATABASE_URL) ile çalışır
-go run ./cmd/migrate up    # make'siz eşdeğeri
-make migrate-create name=create_users_table
-make seed                 # referans veri (idempotent)
+```git
+git clone https://github.com/cemlevent54/financial-tracking-app.git
+cd financial-tracking-app
 ```
 
-### Prod deploy kontrol listesi (güvenlik)
-- `APP_ENV=production` — API açılışta aşağıdakileri doğrular, eksikse başlamaz.
-- `COOKIE_SECURE=true` — refresh token cookie'si yalnızca https üzerinden gönderilir.
-- `ALLOWED_ORIGINS=https://<frontend-domain>` — CORS izinli origin'ler (virgülle ayrılmış).
-- `TRUST_PROXY_HEADERS=true` — yalnızca API güvenilir bir reverse proxy arkasındaysa (rate limit gerçek istemci IP'sini kullanır).
-- Rate limit: tüm `/api/v1` için IP başına 300 istek/dk, `/auth/login` ve `/auth/register` için 10 istek/dk.
-- Tüm dış API anahtarları (`COLLECTAPI_KEY`, `FONOLOJI_API_KEY`, `FINNHUB_API_KEY`) `.env.example`'da dokümante edilmiştir.
+**2. Configure the backend**
 
-## Frontend (port 8000)
-```bash
+```cmd
+cd backend
+cp .env.example .env
+```
+
+Fill in `.env`. Each variable is explained with a comment in `.env.example`. At minimum you need the database URLs and a JWT secret; the price provider keys are optional but required for automatic pricing.
+
+**3. Create the database tables**
+
+```cmd
+make migrate-up
+```
+
+**4. Start the API and the background worker**
+
+```cmd
+go run ./cmd/api
+go run ./cmd/worker
+```
+
+The API runs on `http://localhost:8080` and its documentation is available at `http://localhost:8080/docs`.
+
+**5. Start the frontend**
+
+```cmd
 cd frontend
-cp .env.example .env.local # NEXT_PUBLIC_API_URL
+cp .env.example .env.local
 npm install
 npm run dev
 ```
-Arayüz: http://localhost:8000
 
-## Klasör yapısı
+Open `http://localhost:8000`, create an account and start adding your accounts and investments.
+
+> 💡 _For investments to be priced automatically, their type name must include "Hisse", "Fon", "Döviz" or "Altın" (e.g. "ABD Hisse/ETF"). You can manage investment types under Settings › Categories._
+
+---
+
+### Complete Folder Structure
+
+---
+
 ```
-frontend/   Next.js (App Router) + Tailwind + Recharts
-backend/    Go — cmd/{api,worker,migrate}, internal/, infrastructure/
-docs/       SPEC.md, TODO.md
+financial-tracking-app/
+├── backend/
+│   ├── cmd/
+│   │   ├── api/              # HTTP API entry point
+│   │   ├── worker/           # Scheduled background jobs
+│   │   ├── migrate/          # Database migration runner
+│   │   └── errcodes/         # Exports error codes to the frontend
+│   ├── internal/
+│   │   ├── modules/          # Features: accounts, transactions, investments, ...
+│   │   ├── jobs/             # Price, rate, reminder and snapshot jobs
+│   │   ├── http/             # Router, middleware, responses
+│   │   └── apperr/           # Error code catalog (TR / EN)
+│   ├── infrastructure/
+│   │   ├── db/migrations/    # SQL migrations
+│   │   └── externalapi/      # Price and rate provider clients
+│   └── docs/                 # Swagger files
+├── frontend/
+│   ├── app/                  # Pages: dashboard, transactions, assets, reports, settings
+│   ├── components/           # UI components
+│   └── lib/                  # API client, i18n, helpers
+└── docs/
+    └── SPEC.md               # Detailed design, current state and open items (Turkish)
 ```
+
+---
+
+### Contributors
+
+---
+
+### 📌 Cem Levent Avcı
+
+- 📧 [cemlevent54@gmail.com](mailto:cemlevent54@gmail.com)
+
+Feel free to reach out for questions, collaboration or feedback.

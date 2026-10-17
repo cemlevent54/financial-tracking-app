@@ -33,7 +33,7 @@ func NewService(repo Repository) Service {
 }
 
 // generateRawKey produces a Bearer-usable secret in the ft_app_{hex} format
-// (SPEC §2.17): 24 random bytes hex-encoded gives 48 chars, well over the
+// (SPEC §2.3): 24 random bytes hex-encoded gives 48 chars, well over the
 // documented 32+ character minimum.
 func generateRawKey() (string, error) {
 	buf := make([]byte, 24)
@@ -85,7 +85,7 @@ func (s *apiKeyService) Update(ctx context.Context, id, userID uuid.UUID, name s
 }
 
 // Regenerate revokes the existing key and issues a brand new secret under a
-// new row, preserving the original name and expiry (SPEC §16: "eskisini
+// new row, preserving the original name and expiry (SPEC §2.3: "eskisini
 // geçersiz kılar, yenisini üretir").
 func (s *apiKeyService) Regenerate(ctx context.Context, id, userID uuid.UUID) (*models.APIKey, string, error) {
 	existing, err := s.repo.GetByID(ctx, id, userID)

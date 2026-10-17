@@ -1,4 +1,4 @@
-# Backend Makefile (SPEC §3.2.5)
+# Backend Makefile (SPEC §3.2)
 # DATABASE_URL .env'den okunur; make komutlarına ortamdan geçirilmeli.
 
 .PHONY: run worker migrate-up migrate-down migrate-create seed build swagger reset-data errcodes
@@ -40,7 +40,7 @@ migrate-version:
 reset-data:
 	go run ./cmd/resetdb --yes
 
-# Seed (referans veri) — idempotent, manuel tetiklenir (SPEC §3.2.6).
+# Seed (referans veri) — idempotent, manuel tetiklenir (SPEC §3.2).
 seed:
 	psql "$(DATABASE_URL)" -f infrastructure/db/seeds/0001_default_categories.sql
 

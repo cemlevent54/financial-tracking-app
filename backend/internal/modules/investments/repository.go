@@ -35,7 +35,7 @@ type Repository interface {
 	UpdateValue(ctx context.Context, v *models.InvestmentValue) error
 	DeleteValue(ctx context.Context, valueID, investmentID uuid.UUID) error
 
-	// CreateUnitTransaction appends a new quantity movement (Faz 2.5, SPEC §2.21).
+	// CreateUnitTransaction appends a new quantity movement (Faz 2.5, SPEC §2.6).
 	CreateUnitTransaction(ctx context.Context, t *models.InvestmentUnitTransaction) error
 	ListUnitTransactions(ctx context.Context, investmentID uuid.UUID) ([]models.InvestmentUnitTransaction, error)
 	// SumQuantity returns the current held quantity: the sum of all

@@ -24,7 +24,7 @@ func (rec *statusRecorder) WriteHeader(status int) {
 }
 
 // NewAudit builds a middleware that records every mutating request
-// (POST/PUT/PATCH/DELETE) to audit_logs (SPEC §2.18). Reads are not logged —
+// (POST/PUT/PATCH/DELETE) to audit_logs (SPEC §2.8). Reads are not logged —
 // only state-changing requests matter for an audit trail. Must be mounted
 // after NewAuth in the same route group so UserIDKey/APIKeyIDKey are already
 // in the request context by the time this runs.

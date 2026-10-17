@@ -19,7 +19,7 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-// Cron / arka plan görevleri giriş noktası (SPEC §3.4).
+// Cron / arka plan görevleri giriş noktası (SPEC §5).
 // generate_recurring, snapshot_net_worth, fetch_exchange_rate, check_due_dates,
 // fiyat çekme/hesaplama job'ları, telegram_daily_summary, check_price_alerts.
 func main() {

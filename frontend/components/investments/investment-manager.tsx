@@ -217,9 +217,10 @@ export function InvestmentManager() {
     }
   }
 
-  async function loadInvestments() {
+  // quiet: liste iskelete dönmeden (açık panel kapanmadan) yenilenir.
+  async function loadInvestments({ quiet = false } = {}) {
     if (!accessToken) return;
-    setInvLoading(true);
+    if (!quiet) setInvLoading(true);
     try {
       const res = await investmentsApi.list(accessToken);
       setInvestmentsList(res?.data ?? []);
@@ -469,8 +470,7 @@ export function InvestmentManager() {
       });
       toast.success("Değer kaydedildi");
       setValueForm({ value: "", value_date: todayISO(), note: "" });
-      const res = await investmentsApi.listValues(accessToken, inv.id);
-      setValuesByInvestment((prev) => ({ ...prev, [inv.id]: res?.data ?? [] }));
+      await refreshValues(inv.id);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Değer kaydedilemedi");
     } finally {
@@ -478,10 +478,12 @@ export function InvestmentManager() {
     }
   }
 
+  // Değer geçmişini ve listedeki son değeri (özet şeridi toplamı buradan gelir) birlikte yeniler.
   async function refreshValues(investmentId: string) {
     if (!accessToken) return;
     const res = await investmentsApi.listValues(accessToken, investmentId);
     setValuesByInvestment((prev) => ({ ...prev, [investmentId]: res?.data ?? [] }));
+    await loadInvestments({ quiet: true });
   }
 
   function startEditValue(v: InvestmentValue) {
@@ -908,9 +910,13 @@ export function InvestmentManager() {
                                         </select>
                                         <p className="sm:col-span-2 text-xs text-muted-foreground mt-1">
                                           Toplam Tutar:{" "}
-                                          {unitTxForm.quantity && unitTxForm.unitPrice
-                                            ? (parseFloat(unitTxForm.quantity) * parseFloat(unitTxForm.unitPrice)).toLocaleString("tr-TR")
-                                            : 0}{" "}
+                                          {/* Kaydederken kullanılan tutarla aynı: girilen toplam, yoksa adet × fiyat. */}
+                                          {(parseFloat(unitTxForm.totalAmount) > 0
+                                            ? parseFloat(unitTxForm.totalAmount)
+                                            : unitTxForm.quantity && unitTxForm.unitPrice
+                                              ? parseFloat(unitTxForm.quantity) * parseFloat(unitTxForm.unitPrice)
+                                              : 0
+                                          ).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}{" "}
                                           {accounts.find(a => a.id === unitTxForm.accountId)?.currency || "TRY"}
                                           {unitTxForm.type === "buy"
                                             ? " hesabınızdan portföye aktarılacak (Transfer)."
