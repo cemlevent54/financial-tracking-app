@@ -6,7 +6,6 @@ import { PageHeader, TabBar, useUrlTab, type TabDef } from "@/components/layout/
 import { NetWorthSummary } from "@/components/net-worth/net-worth-summary";
 import { AIInsightCard } from "@/components/ai/ai-insight-card";
 import { InvestmentManager } from "@/components/investments/investment-manager";
-import { DividendManager } from "@/components/dividends/dividend-manager";
 import { AccountManager } from "@/components/settings/account-manager";
 import { CreditCardManager } from "@/components/credit-cards/credit-card-manager";
 import { DebtManager } from "@/components/debts/debt-manager";
@@ -30,9 +29,8 @@ function VarliklarimInner() {
       <TabBar tabs={tabs} active={tab} onChange={setTab} />
       {tab === "portfoy" && (
         <div className="space-y-6">
-          <AIInsightCard />
           <InvestmentManager />
-          <DividendManager />
+          <AIInsightCard />
         </div>
       )}
       {tab === "nakit" && <AccountManager />}

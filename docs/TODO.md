@@ -662,6 +662,12 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 [x] Tüm "Yükleniyor…" metinleri ve sekmeli sayfaların Suspense yedekleri iskeletle değişti; oturum doğrulanırken boş ekran yerine uygulama kabuğu iskeleti
 [x] `StatCard` `loading` prop'u: Panel ve Aylık Özet kartları yüklenirken yanlış "₺0" göstermiyor; USDTRY kuru yüklenirken "girilmedi" yazmıyor
 
+### 23.6. Portföy sekmesi sadeleştirme
+[x] Üstte tek özet şeridi: toplam portföy değeri, son 12 ay temettü (ABD temettülerini çek), türlere göre dağılım çubuğu
+[x] Yatırımlar listesi öne alındı; ekleme/düzenleme "Yatırım Ekle" diyaloğunda (satır içi sabit form ve sıkışık düzenleme kalktı); boş durum ilk yatırımı eklemeye yönlendirir
+[x] Temettüler ayrı karttan yatırımın açılır paneline taşındı ("Adet ve Değer" / "Temettüler" sekmeleri)
+[x] Yatırım Türleri, Ayarlar > Kategoriler'e taşındı; AI Portföy Yorumcusu en alta indi
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim
