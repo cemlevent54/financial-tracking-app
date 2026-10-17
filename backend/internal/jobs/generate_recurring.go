@@ -24,7 +24,7 @@ type recurringRuleRow struct {
 }
 
 // GenerateRecurring, asOf tarihine göre günü gelmiş (transaction_date <= asOf) tekrarlayan kuralları
-// transactions'a işler (SPEC §3.4). Uygulamanın kapalı kaldığı ay geçişlerini de yakalamak için
+// transactions'a işler (SPEC §5). Uygulamanın kapalı kaldığı ay geçişlerini de yakalamak için
 // asOf'un bulunduğu ay ve bir önceki ay taranır. Aynı kural+ay için tekrar çalıştırıldığında
 // var olan kaydı bulup atlar (idempotent).
 func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {

@@ -1,6 +1,6 @@
 package externalapi
 
-// Fonoloji /v1/funds/{code} istemcisi (Faz 2.5, SPEC §3.4, §Faz 2.5). TEFAS
+// Fonoloji /v1/funds/{code} istemcisi (Faz 2.5, SPEC §6, §Faz 2.5). TEFAS
 // fonlarını kod başına tek tek çağırır (Fonoloji TEFAS'ın bot korumasını
 // kendi tarafında çözüp hosted API olarak sunuyor). 429/503'te Retry-After
 // header'ına göre bir kez bekleyip tekrar dener.

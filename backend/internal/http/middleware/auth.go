@@ -27,7 +27,7 @@ const (
 )
 
 // NewAuth builds the Authorization-header middleware. Bearer tokens starting
-// with "ft_app_" (SPEC §2.17) are validated as API keys against the
+// with "ft_app_" (SPEC §2.3) are validated as API keys against the
 // api_keys table; everything else is parsed as a JWT access token.
 func NewAuth(pool *pgxpool.Pool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {

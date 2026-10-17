@@ -12,7 +12,7 @@ import (
 
 // SnapshotNetWorth, her aktif kullanıcı için nakit+yatırım−borç (kredi kartı +
 // genel borçlar) hesaplayıp net_worth_snapshots'a
-// yeni bir satır ekler (SPEC §3.4). En güncel USDTRY kuru kullanılır; kur hiç girilmemişse
+// yeni bir satır ekler (SPEC §5). En güncel USDTRY kuru kullanılır; kur hiç girilmemişse
 // hesaplama güvenilir olmayacağı için tüm çalıştırma atlanır.
 func SnapshotNetWorth(ctx context.Context, db *pgxpool.Pool, snapshotDate time.Time) error {
 	var rate float64

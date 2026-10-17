@@ -14,7 +14,7 @@ import (
 // call, matches them against active investments whose investment_type name
 // contains "hisse" (case-insensitive — matches "Hisse", "Hisse Senedi",
 // "BIST Hisse" etc.) with a symbol_code + instrument_market='TR', and
-// upserts instrument_prices for the ones that match (SPEC §3.4, Faz 2.5).
+// upserts instrument_prices for the ones that match (SPEC §5, Faz 2.5).
 func FetchStockPrices(ctx context.Context, db *pgxpool.Pool) error {
 	rows, err := db.Query(ctx, `
 		SELECT DISTINCT i.symbol_code

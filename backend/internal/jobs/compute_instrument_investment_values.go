@@ -13,7 +13,7 @@ import (
 
 // ComputeInstrumentInvestmentValues computes today's value (quantity ×
 // latest price) for every symbol_code-backed investment (TR and US markets)
-// and appends an investment_values row with source='auto' (SPEC §3.4, Faz
+// and appends an investment_values row with source='auto' (SPEC §5, Faz
 // 2.5). US prices are quoted in USD and converted to TRY with the latest
 // USDTRY row from exchange_rates (TCMB) — the same source Net Varlık uses.
 // Skips an investment if it has no unit transactions yet, no price is

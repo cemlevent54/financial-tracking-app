@@ -124,7 +124,7 @@ func validateCurrency(c string) error {
 	return nil
 }
 
-// validateSymbolMarket enforces SPEC §2.12: instrument_market is set iff
+// validateSymbolMarket enforces SPEC §2.6: instrument_market is set iff
 // symbol_code is set, and when set must be 'TR' or 'US'.
 func validateSymbolMarket(symbolCode, instrumentMarket *string) error {
 	hasSymbol := symbolCode != nil && *symbolCode != ""

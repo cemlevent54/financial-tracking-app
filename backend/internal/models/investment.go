@@ -45,7 +45,7 @@ type InvestmentValue struct {
 }
 
 // InvestmentUnitTransaction is an append-only quantity ledger entry for
-// symbol_code-backed investments (Hisse/Fon) — SPEC §2.21. Current quantity
+// symbol_code-backed investments (Hisse/Fon) — SPEC §2.6. Current quantity
 // is the sum of QuantityDelta across all rows for an investment.
 type InvestmentUnitTransaction struct {
 	ID              uuid.UUID `json:"id"`
@@ -57,7 +57,7 @@ type InvestmentUnitTransaction struct {
 }
 
 // InstrumentPrice is a shared, user-independent daily price cache for TR
-// stocks (CollectAPI) and funds (Fonoloji) — SPEC §2.22.
+// stocks (CollectAPI) and funds (Fonoloji) — SPEC §2.6.
 type InstrumentPrice struct {
 	ID             uuid.UUID `json:"id"`
 	InstrumentCode string    `json:"instrument_code"`

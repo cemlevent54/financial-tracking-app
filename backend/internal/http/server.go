@@ -38,7 +38,7 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
-// APIV1BasePath, tüm v1 API endpoint'lerinin ortak kök yoludur (SPEC §3.6).
+// APIV1BasePath, tüm v1 API endpoint'lerinin ortak kök yoludur (SPEC §4.1).
 // Yeni bir API versiyonu gerektiğinde APIV2BasePath = "/api/v2" eklenip
 // ayrı bir r.Route bloğunda kayıt edilir; v1 değişmeden kalır.
 const APIV1BasePath = "/api/v1"

@@ -108,7 +108,7 @@ func (r *netWorthRepository) SumDebtTRY(ctx context.Context, userID uuid.UUID, u
 
 // UpsertSnapshot inserts a new snapshot, or — if one already exists for this
 // user+day — overwrites it in place instead of appending a duplicate row
-// (SPEC §2.16: "Şimdi Hesapla" aynı gün için tek kayıt tutar).
+// (SPEC §2.7: "Şimdi Hesapla" aynı gün için tek kayıt tutar).
 func (r *netWorthRepository) UpsertSnapshot(ctx context.Context, s *models.NetWorthSnapshot) error {
 	q := `INSERT INTO net_worth_snapshots
 		(id, user_id, snapshot_date, total_cash_try, total_investment_try, total_debt_try, net_worth_try, exchange_rate_used, source, note)

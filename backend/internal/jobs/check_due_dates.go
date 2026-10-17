@@ -22,7 +22,7 @@ type dueBalance struct {
 // CheckDueDates scans pending credit_card_balances whose due_date falls
 // within each user's notify_days_before_due window (notification_settings,
 // default 3 days) and creates an in-app 'credit_card_due' notification for
-// each one — at most once per balance per day (SPEC §3.4).
+// each one — at most once per balance per day (SPEC §5).
 func CheckDueDates(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
 	today := asOf.Truncate(24 * time.Hour)
 

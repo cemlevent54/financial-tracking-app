@@ -1,6 +1,6 @@
 package externalapi
 
-// CollectAPI /hisseSenedi istemcisi (Faz 2.5, SPEC §3.4, §Faz 2.5). Tüm BIST
+// CollectAPI /hisseSenedi istemcisi (Faz 2.5, SPEC §6, §Faz 2.5). Tüm BIST
 // hisselerini tek çağrıda döner — ücretsiz plan (100 istek/ay) için günde
 // bir kez çağrılması yeterli, kod başına ayrı istek atılmaz.
 
