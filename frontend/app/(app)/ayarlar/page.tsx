@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Bell, History, Plug, Tags } from "lucide-react";
 import { PageHeader, TabBar, useUrlTab, type TabDef } from "@/components/layout/url-tabs";
 import { CategoryManager } from "@/components/settings/category-manager";
+import { InvestmentTypeManager } from "@/components/investments/investment-type-manager";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { PriceAlertManager } from "@/components/settings/price-alert-manager";
 import { ApiKeyManager } from "@/components/settings/api-key-manager";
@@ -22,9 +23,14 @@ function AyarlarInner() {
   const [tab, setTab] = useUrlTab(tabs, "kategoriler");
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title="Ayarlar" description="Kategoriler, bildirimler, entegrasyonlar ve hesap geçmişi." />
+      <PageHeader title="Ayarlar" description="Gelir/gider kategorileri ve yatırım türleri, bildirimler, entegrasyonlar ve hesap geçmişi." />
       <TabBar tabs={tabs} active={tab} onChange={setTab} />
-      {tab === "kategoriler" && <CategoryManager />}
+      {tab === "kategoriler" && (
+        <div className="space-y-6">
+          <CategoryManager />
+          <InvestmentTypeManager />
+        </div>
+      )}
       {tab === "bildirimler" && (
         <div className="space-y-6">
           <NotificationSettings />
