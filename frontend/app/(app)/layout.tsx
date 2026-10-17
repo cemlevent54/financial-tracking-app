@@ -7,6 +7,7 @@ import { Topbar } from "@/components/dashboard/topbar";
 import { BottomNav } from "@/components/dashboard/nav-items";
 import { useAuth } from "@/lib/auth-context";
 import { CurrencyDisplayProvider } from "@/lib/currency-display-context";
+import { AppShellSkeleton } from "@/components/ui/skeletons";
 
 export default function AppLayout({
   children,
@@ -23,9 +24,9 @@ export default function AppLayout({
   }, [isLoading, accessToken, router]);
 
   // Auth durumu netleşene ya da kullanıcı login'e yönlendirilene kadar
-  // korumalı sayfa içeriğini render etme.
+  // korumalı sayfa içeriği yerine uygulama kabuğunun iskeleti gösterilir.
   if (isLoading || !accessToken) {
-    return null;
+    return <AppShellSkeleton />;
   }
 
   return (

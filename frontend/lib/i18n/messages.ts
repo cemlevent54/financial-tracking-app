@@ -2,6 +2,8 @@ import type { Locale } from "./locale";
 
 // Arayüz metinleri. Anahtar eklerken iki dili birlikte doldur; `tr` kaynak sözlüktür.
 const tr = {
+  "common.loading": "Yükleniyor…",
+
   "language.label": "Dil",
   "language.tr": "Türkçe",
   "language.en": "English",
@@ -52,6 +54,8 @@ const tr = {
 export type MessageKey = keyof typeof tr;
 
 const en: Record<MessageKey, string> = {
+  "common.loading": "Loading…",
+
   "language.label": "Language",
   "language.tr": "Türkçe",
   "language.en": "English",

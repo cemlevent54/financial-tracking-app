@@ -6,6 +6,7 @@ import { PageHeader, TabBar, useUrlTab, type TabDef } from "@/components/layout/
 import { MonthlyOverviewView } from "@/components/analytics/monthly-overview";
 import { ExpensesAnalysis } from "@/components/analytics/expenses-analysis";
 import { NetWorthTrend } from "@/components/net-worth/net-worth-trend";
+import { PageSkeleton } from "@/components/ui/skeletons";
 
 const tabs = [
   { key: "aylik", label: "Aylık Özet", icon: BarChart3 },
@@ -28,7 +29,7 @@ function RaporlarInner() {
 
 export default function RaporlarPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+    <Suspense fallback={<PageSkeleton tabs={3} />}>
       <RaporlarInner />
     </Suspense>
   );

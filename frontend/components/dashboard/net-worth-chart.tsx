@@ -12,6 +12,7 @@ import {
 import { netWorthApi, type NetWorthSnapshot } from "@/lib/api/net-worth";
 import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
+import { ChartSkeleton } from "@/components/ui/skeletons";
 
 export function NetWorthChart() {
   const { accessToken } = useAuth();
@@ -47,7 +48,7 @@ export function NetWorthChart() {
     }));
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Yükleniyor…</p>;
+    return <ChartSkeleton height={260} />;
   }
 
   if (data.length === 0) {

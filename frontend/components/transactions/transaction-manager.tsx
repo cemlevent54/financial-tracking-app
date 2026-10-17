@@ -37,6 +37,7 @@ import { categoriesApi, type Category } from "@/lib/api/categories";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -374,7 +375,7 @@ export function TransactionManager() {
 
         <div className="overflow-x-auto">
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={6} />
           ) : transactions.length === 0 ? (
             <p className="text-sm text-muted-foreground">Kayıt bulunamadı.</p>
           ) : (

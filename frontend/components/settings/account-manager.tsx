@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 const typeLabels: Record<Account["account_type"], string> = {
   cash: "Nakit",
@@ -248,7 +249,7 @@ export function AccountManager() {
         </form>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ListSkeleton rows={3} />
         ) : accounts.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz hesap eklenmedi.</p>
         ) : (
@@ -407,7 +408,7 @@ export function AccountManager() {
                       </form>
 
                       {balancesLoading ? (
-                        <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+                        <ListSkeleton rows={2} icon={false} />
                       ) : !balances || balances.length === 0 ? (
                         <p className="text-sm text-muted-foreground">Henüz bakiye girişi yok.</p>
                       ) : (

@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/analytics";
 import { formatTRY } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
+import { ChartSkeleton, TableSkeleton } from "@/components/ui/skeletons";
 
 const monthNames = [
   "Ocak",
@@ -121,18 +122,21 @@ export function MonthlyOverviewView() {
         <CardContent className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
+              loading={loading}
               label="Toplam Gelir"
               value={overview?.total_income_try ?? 0}
               icon={<ArrowUpRight className="h-4 w-4" />}
               accent="text-finance-income"
             />
             <StatCard
+              loading={loading}
               label="Toplam Gider"
               value={overview?.total_expense_try ?? 0}
               icon={<ArrowDownRight className="h-4 w-4" />}
               accent="text-finance-expense"
             />
             <StatCard
+              loading={loading}
               label="Net Akış"
               value={overview?.net_try ?? 0}
               icon={<Wallet className="h-4 w-4" />}
@@ -141,7 +145,7 @@ export function MonthlyOverviewView() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ChartSkeleton height={260} />
           ) : chartData.length === 0 ? (
             <p className="text-sm text-muted-foreground">Bu ayda kayıt yok.</p>
           ) : (
@@ -208,7 +212,7 @@ export function MonthlyOverviewView() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <TableSkeleton rows={4} cols={3} />
           ) : !incomeSources || incomeSources.sources.length === 0 ? (
             <p className="text-sm text-muted-foreground">Bu ay gelir kaydı yok.</p>
           ) : (

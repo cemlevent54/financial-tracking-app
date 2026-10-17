@@ -25,6 +25,7 @@ import {
 import { apiKeysApi, type ApiKey } from "@/lib/api/api-keys";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 function formatDate(value: string | null) {
   if (!value) return "—";
@@ -192,7 +193,7 @@ export function ApiKeyManager() {
           </form>
 
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={2} />
           ) : keys.length === 0 ? (
             <p className="text-sm text-muted-foreground">Henüz API anahtarı oluşturulmadı.</p>
           ) : (

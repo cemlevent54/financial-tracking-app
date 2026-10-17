@@ -19,6 +19,7 @@ import { debtsApi, debtTypeLabels, type Debt, type DebtInput } from "@/lib/api/d
 import type { Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -252,7 +253,7 @@ export function DebtManager() {
         </form>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ListSkeleton rows={3} />
         ) : debts.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz genel borç eklenmedi.</p>
         ) : (

@@ -32,6 +32,7 @@ import {
 import type { Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -318,7 +319,7 @@ export function CreditCardManager() {
         </form>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ListSkeleton rows={3} />
         ) : cards.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz kart eklenmedi.</p>
         ) : (
@@ -517,7 +518,7 @@ export function CreditCardManager() {
                       </form>
 
                       {balancesLoading ? (
-                        <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+                        <ListSkeleton rows={2} icon={false} />
                       ) : !balances || balances.length === 0 ? (
                         <p className="text-sm text-muted-foreground">Henüz ekstre girişi yok.</p>
                       ) : (

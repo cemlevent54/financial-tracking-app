@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { auditLogsApi, type AuditLog, type AuditLogFilter } from "@/lib/api/audit-logs";
 import { useAuth } from "@/lib/auth-context";
+import { TableSkeleton } from "@/components/ui/skeletons";
 
 const actorTypeLabels: Record<string, string> = {
   user: "Kullanıcı",
@@ -123,7 +124,7 @@ export function AuditLogView() {
       <Card>
         <CardContent className="pt-6">
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <TableSkeleton rows={6} cols={4} />
           ) : logs.length === 0 ? (
             <p className="text-sm text-muted-foreground">Kayıt bulunamadı.</p>
           ) : (

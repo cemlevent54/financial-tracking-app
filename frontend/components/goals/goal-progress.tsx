@@ -24,6 +24,7 @@ import { formatCurrency, type DisplayCurrency } from "@/lib/currency";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { cn } from "@/lib/utils";
+import { ProgressListSkeleton } from "@/components/ui/skeletons";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -287,7 +288,7 @@ export function GoalProgress() {
         )}
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ProgressListSkeleton rows={2} />
         ) : goals.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
             <Target className="h-6 w-6" />

@@ -657,6 +657,11 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 [x] `make errcodes` → `frontend/lib/i18n/error-codes.ts`; frontend çeviriyi koda göre yapar, `ApiError` `code/module/requestId/details` taşır, konsola `[api:<modül>]` log düşer; 5xx mesajına `(Ref: <request_id>)` eklenir
 [x] `cmd/errcodes` testleri: üretilmiş TS dosyası güncel mi, kod biçimi, tr/en yer tutucu eşliği, `.Field()` alanlarının etiketi var mı
 
+### 23.5. Skeleton yükleme durumları
+[x] `components/ui/skeletons.tsx`: içerik şeklini taklit eden iskeletler (liste, tablo, grafik, donut, stat kartı, form, takvim, metin, ilerleme listesi, sayfa, uygulama kabuğu); shimmer efekti `prefers-reduced-motion`'a uyar; `role="status"` ile tek "Yükleniyor" duyurusu
+[x] Tüm "Yükleniyor…" metinleri ve sekmeli sayfaların Suspense yedekleri iskeletle değişti; oturum doğrulanırken boş ekran yerine uygulama kabuğu iskeleti
+[x] `StatCard` `loading` prop'u: Panel ve Aylık Özet kartları yüklenirken yanlış "₺0" göstermiyor; USDTRY kuru yüklenirken "girilmedi" yazmıyor
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

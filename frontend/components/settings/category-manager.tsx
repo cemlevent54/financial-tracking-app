@@ -17,6 +17,7 @@ import {
 import { categoriesApi, type Category, type CategoryInput } from "@/lib/api/categories";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 const typeLabels: Record<Category["type"], string> = {
   income: "Gelir",
@@ -186,7 +187,7 @@ export function CategoryManager() {
         </form>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ListSkeleton rows={4} />
         ) : categories.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz kategori eklenmedi.</p>
         ) : (
