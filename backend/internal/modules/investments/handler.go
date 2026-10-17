@@ -3,6 +3,7 @@ package investments
 import (
 	"encoding/json"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -49,13 +50,13 @@ type investmentTypeReq struct {
 func (h *Handler) ListTypes(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	list, err := h.svc.ListTypes(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Investment types fetched")
@@ -74,13 +75,13 @@ func (h *Handler) ListTypes(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateType(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req investmentTypeReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -88,9 +89,9 @@ func (h *Handler) CreateType(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrNameRequired, ErrColorHexRequired:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -113,19 +114,19 @@ func (h *Handler) CreateType(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UpdateType(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment type id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req investmentTypeReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -133,11 +134,11 @@ func (h *Handler) UpdateType(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrNameRequired, ErrColorHexRequired:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrInvestmentTypeNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -172,13 +173,13 @@ func normalizeOptional(s *string) *string {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Investments fetched")
@@ -197,19 +198,19 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req investmentReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	typeID, err := uuid.Parse(req.InvestmentTypeID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment_type_id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("investment_type_id"))
 		return
 	}
 
@@ -219,9 +220,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		switch err {
 		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency,
 			ErrInstrumentMarketRequired, ErrInstrumentMarketNotAllowed, ErrInvalidInstrumentMarket:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -241,23 +242,23 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	inv, err := h.svc.Get(r.Context(), id, userID)
 	if err != nil {
 		if err == ErrInvestmentNotFound {
-			response.Error(w, http.StatusNotFound, "Investment not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -279,25 +280,25 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req investmentReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	typeID, err := uuid.Parse(req.InvestmentTypeID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment_type_id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("investment_type_id"))
 		return
 	}
 
@@ -307,11 +308,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		switch err {
 		case ErrNameRequired, ErrInvestmentTypeRequired, ErrInvalidCurrency,
 			ErrInstrumentMarketRequired, ErrInstrumentMarketNotAllowed, ErrInvalidInstrumentMarket:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrInvestmentNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -331,22 +332,22 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
 		if err == ErrInvestmentNotFound {
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -371,23 +372,23 @@ type investmentValueReq struct {
 func (h *Handler) ListValues(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	list, err := h.svc.ListValues(r.Context(), investmentID, userID)
 	if err != nil {
 		if err == ErrInvestmentNotFound {
-			response.Error(w, http.StatusNotFound, "Investment not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -409,19 +410,19 @@ func (h *Handler) ListValues(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req investmentValueReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -429,7 +430,7 @@ func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
 	if req.ValueDate != "" {
 		valueDate, err = time.Parse(dateLayout, req.ValueDate)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid value_date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("value_date"))
 			return
 		}
 	} else {
@@ -440,11 +441,11 @@ func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidValue:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrInvestmentNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -468,24 +469,24 @@ func (h *Handler) CreateValue(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UpdateValue(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 	valueID, err := uuid.Parse(chi.URLParam(r, "valueId"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid value id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req investmentValueReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -493,7 +494,7 @@ func (h *Handler) UpdateValue(w http.ResponseWriter, r *http.Request) {
 	if req.ValueDate != "" {
 		valueDate, err = time.Parse(dateLayout, req.ValueDate)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid value_date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("value_date"))
 			return
 		}
 	}
@@ -502,11 +503,11 @@ func (h *Handler) UpdateValue(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidValue:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrInvestmentNotFound, ErrInvestmentValueNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -527,27 +528,27 @@ func (h *Handler) UpdateValue(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) DeleteValue(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 	valueID, err := uuid.Parse(chi.URLParam(r, "valueId"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid value id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	if err := h.svc.DeleteValue(r.Context(), investmentID, valueID, userID); err != nil {
 		switch err {
 		case ErrInvestmentNotFound, ErrInvestmentValueNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -573,23 +574,23 @@ type unitTransactionReq struct {
 func (h *Handler) ListUnitTransactions(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	list, err := h.svc.ListUnitTransactions(r.Context(), investmentID, userID)
 	if err != nil {
 		if err == ErrInvestmentNotFound {
-			response.Error(w, http.StatusNotFound, "Investment not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -611,19 +612,19 @@ func (h *Handler) ListUnitTransactions(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateUnitTransaction(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req unitTransactionReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -631,7 +632,7 @@ func (h *Handler) CreateUnitTransaction(w http.ResponseWriter, r *http.Request) 
 	if req.TransactionDate != "" {
 		transactionDate, err = time.Parse(dateLayout, req.TransactionDate)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid transaction_date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("transaction_date"))
 			return
 		}
 	} else {
@@ -642,11 +643,11 @@ func (h *Handler) CreateUnitTransaction(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		switch err {
 		case ErrInvalidQuantityDelta, ErrSymbolCodeRequired:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrInvestmentNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -667,13 +668,13 @@ func (h *Handler) CreateUnitTransaction(w http.ResponseWriter, r *http.Request) 
 func (h *Handler) ComputeValue(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	investmentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
@@ -681,13 +682,13 @@ func (h *Handler) ComputeValue(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrSymbolCodeRequired, ErrNotInstrumentBacked, ErrNoQuantity, ErrPriceNotAvailable:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrExchangeRateUnavailable:
-			response.Error(w, http.StatusServiceUnavailable, err.Error())
+			response.Error(w, http.StatusServiceUnavailable, err)
 		case ErrInvestmentNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -705,13 +706,13 @@ func (h *Handler) ComputeValue(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ComputeAllAsync(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	task, err := h.svc.StartComputeAll(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -730,13 +731,13 @@ func (h *Handler) ComputeAllAsync(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetComputeAllStatus(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	taskID := chi.URLParam(r, "taskID")
 	if taskID == "" {
-		response.Error(w, http.StatusBadRequest, "taskID is required")
+		response.Error(w, http.StatusBadRequest, apperr.Required.Field("task_id"))
 		return
 	}
 
@@ -744,10 +745,10 @@ func (h *Handler) GetComputeAllStatus(w http.ResponseWriter, r *http.Request) {
 	task, err := h.svc.GetComputeTask(r.Context(), taskID, userID)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
-			response.Error(w, http.StatusNotFound, "Task not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

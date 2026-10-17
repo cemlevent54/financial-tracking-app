@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -23,7 +24,7 @@ const (
 	DefaultGeminiModel = "gemini-2.5-flash"
 )
 
-var ErrRefused = errors.New("model declined to produce a portfolio commentary")
+var ErrRefused = apperr.Define("aiinsights.refused", http.StatusBadGateway, "model declined to produce a portfolio commentary", "Model portföy yorumu üretmeyi reddetti.")
 
 // Generator produces a single text completion.
 type Generator interface {

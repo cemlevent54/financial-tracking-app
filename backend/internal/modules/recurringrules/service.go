@@ -2,7 +2,7 @@ package recurringrules
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"time"
 
@@ -10,13 +10,13 @@ import (
 )
 
 var (
-	ErrInvalidType       = errors.New("type must be 'income', 'expense' or 'transfer'")
-	ErrInvalidCurrency   = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidFrequency  = errors.New("frequency must be 'monthly' or 'yearly'")
-	ErrInvalidDayOfMonth = errors.New("day_of_month must be between 1 and 31")
-	ErrInvalidAmount     = errors.New("amount must be greater than zero")
-	ErrCategoryRequired  = errors.New("category_id is required")
-	ErrStartDateRequired = errors.New("start_date is required")
+	ErrInvalidType       = apperr.InvalidEnum.Field("type").With("allowed", "income, expense, transfer")
+	ErrInvalidCurrency   = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidFrequency  = apperr.InvalidEnum.Field("frequency").With("allowed", "monthly, yearly")
+	ErrInvalidDayOfMonth = apperr.OutOfRange.Field("day_of_month").With("min", 1).With("max", 31)
+	ErrInvalidAmount     = apperr.MustBePositive.Field("amount")
+	ErrCategoryRequired  = apperr.Required.Field("category_id")
+	ErrStartDateRequired = apperr.Required.Field("start_date")
 )
 
 const (

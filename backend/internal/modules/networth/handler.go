@@ -2,6 +2,7 @@ package networth
 
 import (
 	"encoding/json"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"io"
@@ -44,13 +45,13 @@ const manualSource = "manual"
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Net worth snapshots fetched")
@@ -67,17 +68,17 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Latest(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	s, err := h.svc.Latest(r.Context(), userID)
 	if err != nil {
 		if err == ErrSnapshotNotFound {
-			response.Error(w, http.StatusNotFound, "No net worth snapshot found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, s, "Latest net worth snapshot fetched")
@@ -101,13 +102,13 @@ type createReq struct {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req createReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -116,7 +117,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		var err error
 		snapshotDate, err = time.Parse(dateLayout, req.SnapshotDate)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid snapshot_date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("snapshot_date"))
 			return
 		}
 	} else {
@@ -126,10 +127,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	s, err := h.svc.Compute(r.Context(), userID, snapshotDate, manualSource, req.Note)
 	if err != nil {
 		if err == ErrExchangeRateRequired {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

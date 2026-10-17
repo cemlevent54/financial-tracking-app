@@ -642,6 +642,21 @@ Notion'daki 11 aşamalı yol haritası; her aşama ayrı bir commit olarak geli�
 [x] Temettü silinince bağlı gelir işlemi de silinir (bakiye geri döner)
 [x] Portföy'deki temettü kartı: formda "Kasaya yansıt" seçimi, satırda "Kasada" rozeti veya "Kasaya yansıt" aksiyonu
 
+### 23.3. Hata düzeltmeleri ve TR/EN dil desteği
+[x] Giriş/kayıt: başarılı istekten sonra buton yönlendirme bitene kadar loading durumunda kilitli kalır (çift gönderim engellenir)
+[x] `/varliklarim` ve `/ayarlar` 500 hatası: DB'de 000038/000039 migration'ları uygulanmamıştı (`/dividends`, `/settings/notifications`); `make migrate-up` ile giderildi
+[x] Frontend i18n altyapısı (`lib/i18n`): tr/en sözlük, `I18nProvider`, dil tercihi localStorage'da (yoksa tarayıcı dili); topbar, kullanıcı menüsü ve giriş ekranında TR/EN anahtarı
+[x] API hata mesajları seçili dilde: `fetchClient` backend'in İngilizce mesajlarını `localizeApiError` ile çevirir (5xx ayrıntısı gizlenir, ağ hatası ve JSON olmayan 429 yanıtı ele alınır); `ApiError` `status` ve `rawMessage` taşır
+[x] Menü, topbar, kullanıcı menüsü, giriş/kayıt ekranları çevrildi
+[ ] Kalan sayfa/bileşen metinlerinin (yöneticiler, raporlar, toast'lar) `t()` ile çevrilmesi
+
+### 23.4. Hata kodları (backend kaynaklı katalog)
+[x] `internal/apperr`: `<modül>.<neden>` / `common.<neden>` kodları, status + en/tr metin; modül sentinel'leri `apperr.Define` / `apperr.Required.Field(...)` vb.
+[x] Hata yanıtı `error: { code, module, request_id, details }` (SPEC §3.5); `RequestMeta` middleware'i `X-Request-ID` ve modül atar; 500 logları `[modül] req=<id> code=<kod>`
+[x] Handler'lar kodlu hata döner; `response.Fail` kodun katalog status'unu kullanır (kayıtta mevcut e-posta artık 500 değil 409 `auth.email_exists`); rate limit 429 da JSON
+[x] `make errcodes` → `frontend/lib/i18n/error-codes.ts`; frontend çeviriyi koda göre yapar, `ApiError` `code/module/requestId/details` taşır, konsola `[api:<modül>]` log düşer; 5xx mesajına `(Ref: <request_id>)` eklenir
+[x] `cmd/errcodes` testleri: üretilmiş TS dosyası güncel mi, kod biçimi, tr/en yer tutucu eşliği, `.Field()` alanlarının etiketi var mı
+
 ---
 
 ## Faz 3 — Bildirim Gönderimi ve Gelişmiş Harici Erişim

@@ -1,6 +1,7 @@
 package auditlogs
 
 import (
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -46,7 +47,7 @@ const auditDateLayout = "2006-01-02"
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
@@ -59,7 +60,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if raw := q.Get("api_key_id"); raw != "" {
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid api_key_id")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("api_key_id"))
 			return
 		}
 		filter.APIKeyID = &id
@@ -68,7 +69,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if raw := q.Get("from"); raw != "" {
 		t, err := time.Parse(auditDateLayout, raw)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid from date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 			return
 		}
 		filter.From = &t
@@ -77,7 +78,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if raw := q.Get("to"); raw != "" {
 		t, err := time.Parse(auditDateLayout, raw)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid to date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("to"))
 			return
 		}
 		filter.To = &t
@@ -85,7 +86,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.svc.List(r.Context(), userID, filter)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Audit logs fetched")

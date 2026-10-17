@@ -2,6 +2,7 @@ package categories
 
 import (
 	"encoding/json"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -48,7 +49,7 @@ type categoryReq struct {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
@@ -56,10 +57,10 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	list, err := h.svc.List(r.Context(), userID, categoryType)
 	if err != nil {
 		if err == ErrInvalidType {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -79,13 +80,13 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req categoryReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -93,9 +94,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrNameRequired, ErrInvalidType:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -115,23 +116,23 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid category id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	c, err := h.svc.Get(r.Context(), id, userID)
 	if err != nil {
 		if err == ErrCategoryNotFound {
-			response.Error(w, http.StatusNotFound, "Category not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -153,19 +154,19 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid category id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req categoryReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -173,11 +174,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrNameRequired, ErrInvalidType:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrCategoryNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -197,22 +198,22 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid category id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
 		if err == ErrCategoryNotFound {
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

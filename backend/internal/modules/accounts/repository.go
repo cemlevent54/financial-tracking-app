@@ -3,14 +3,16 @@ package accounts
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrAccountNotFound = errors.New("account not found")
+var ErrAccountNotFound = apperr.Define("accounts.not_found", http.StatusNotFound, "account not found", "Hesap bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, a *models.Account) error

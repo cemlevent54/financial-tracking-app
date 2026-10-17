@@ -1,7 +1,9 @@
 package http
 
 import (
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
+	"finans-app-backend/internal/http/response"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/aiinsights"
 	"finans-app-backend/internal/modules/analytics"
@@ -81,6 +83,17 @@ func rateLimitKey() httprate.KeyFunc {
 	return httprate.KeyByIP
 }
 
+// rateLimitOptions keys by client IP and answers with the standard JSON error
+// body (common.rate_limited) instead of httprate's plain-text default.
+func rateLimitOptions() []httprate.Option {
+	return []httprate.Option{
+		httprate.WithKeyFuncs(rateLimitKey()),
+		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
+			response.Error(w, http.StatusTooManyRequests, apperr.RateLimited)
+		}),
+	}
+}
+
 // Handlers groups every module handler the router mounts.
 type Handlers struct {
 	Auth             *auth.Handler
@@ -120,7 +133,7 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 		AllowedOrigins:   ParseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS")), // Frontend app URL(leri)
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
-		ExposedHeaders:   []string{"Link"},
+		ExposedHeaders:   []string{"Link", response.HeaderRequestID},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
@@ -134,10 +147,11 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 	r.Get("/docs/*", httpSwagger.WrapHandler)
 
 	r.Route(APIV1BasePath, func(r chi.Router) {
-		r.Use(httprate.Limit(generalRateLimit, generalRateWindow, httprate.WithKeyFuncs(rateLimitKey())))
+		r.Use(middleware.NewRequestMeta(APIV1BasePath))
+		r.Use(httprate.Limit(generalRateLimit, generalRateWindow, rateLimitOptions()...))
 
 		r.Route("/auth", func(r chi.Router) {
-			authLimiter := httprate.Limit(authRateLimit, authRateWindow, httprate.WithKeyFuncs(rateLimitKey()))
+			authLimiter := httprate.Limit(authRateLimit, authRateWindow, rateLimitOptions()...)
 			r.With(authLimiter).Post("/register", h.Auth.Register)
 			r.With(authLimiter).Post("/login", h.Auth.Login)
 			r.Post("/refresh", h.Auth.Refresh)

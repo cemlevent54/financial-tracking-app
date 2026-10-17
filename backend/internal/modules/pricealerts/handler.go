@@ -3,6 +3,7 @@ package pricealerts
 import (
 	"encoding/json"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -48,12 +49,12 @@ type priceAlertReq struct {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Price alerts fetched")
@@ -72,12 +73,12 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	var req priceAlertReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 	a, err := h.svc.Create(r.Context(), userID, req.InstrumentCode, req.InstrumentType, req.Direction, req.Threshold)
@@ -85,9 +86,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, ErrCodeRequired), errors.Is(err, ErrInvalidType),
 			errors.Is(err, ErrInvalidDirection), errors.Is(err, ErrInvalidThreshold):
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -106,20 +107,20 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid alert id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
 		if errors.Is(err, ErrAlertNotFound) {
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, nil, "Price alert deleted")

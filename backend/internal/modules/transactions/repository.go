@@ -3,8 +3,10 @@ package transactions
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrTransactionNotFound = errors.New("transaction not found")
+var ErrTransactionNotFound = apperr.Define("transactions.not_found", http.StatusNotFound, "transaction not found", "İşlem bulunamadı.")
+
+var ErrCurrencyMismatch = apperr.Define("transactions.currency_mismatch", http.StatusBadRequest, "currency mismatch: adjust account balance expects the exact account currency", "Para birimi uyuşmuyor; bakiye düzeltmesi hesabın kendi para biriminde olmalı.")
 
 type ListFilter struct {
 	Type       string
@@ -178,7 +182,7 @@ func (r *transactionRepository) AdjustAccountBalance(ctx context.Context, accoun
 	}
 
 	if latestCurrency != currency {
-		return errors.New("currency mismatch: adjust account balance expects the exact account currency")
+		return ErrCurrencyMismatch
 	}
 
 	_, err = r.db.Exec(ctx, `

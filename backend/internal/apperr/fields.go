@@ -1,0 +1,68 @@
+package apperr
+
+// FieldLabel is the human-readable name of a request field used in {field}.
+type FieldLabel struct {
+	EN string
+	TR string
+}
+
+// Fields maps request field names (as sent in details.field) to labels.
+// Frontend'e cmd/errcodes ile aktarılır; yeni bir alan hatası eklerken buraya da ekle.
+var Fields = map[string]FieldLabel{
+	"id":                     {"ID", "Kimlik"},
+	"account_id":             {"Account", "Hesap"},
+	"account_type":           {"Account type", "Hesap türü"},
+	"alert_id":               {"Alert", "Alarm"},
+	"amount":                 {"Amount", "Tutar"},
+	"api_key":                {"API key", "API anahtarı"},
+	"api_key_id":             {"API key", "API anahtarı"},
+	"balance":                {"Balance", "Bakiye"},
+	"balance_date":           {"Balance date", "Bakiye tarihi"},
+	"balance_id":             {"Balance", "Bakiye kaydı"},
+	"category_id":            {"Category", "Kategori"},
+	"color_hex":              {"Color", "Renk"},
+	"currency":               {"Currency", "Para birimi"},
+	"current_amount":         {"Current amount", "Mevcut tutar"},
+	"date":                   {"Date", "Tarih"},
+	"day":                    {"Day", "Gün"},
+	"day_of_month":           {"Day of month", "Ayın günü"},
+	"debt_type":              {"Debt type", "Borç türü"},
+	"direction":              {"Direction", "Yön"},
+	"due_date":               {"Due date", "Son ödeme tarihi"},
+	"effective_date":         {"Effective date", "Geçerlilik tarihi"},
+	"end_date":               {"End date", "Bitiş tarihi"},
+	"ex_date":                {"Ex-dividend date", "Hak kullanım tarihi"},
+	"expires_at":             {"Expiry", "Geçerlilik sonu"},
+	"frequency":              {"Frequency", "Sıklık"},
+	"from":                   {"Start date", "Başlangıç tarihi"},
+	"group_by":               {"Grouping", "Gruplama"},
+	"instrument_code":        {"Instrument code", "Enstrüman kodu"},
+	"instrument_market":      {"Market", "Piyasa"},
+	"instrument_type":        {"Instrument type", "Enstrüman türü"},
+	"investment_id":          {"Investment", "Yatırım"},
+	"investment_type_id":     {"Investment type", "Yatırım türü"},
+	"month":                  {"Month", "Ay"},
+	"name":                   {"Name", "Ad"},
+	"notify_days_before_due": {"Reminder days", "Hatırlatma günü"},
+	"payment_date":           {"Payment date", "Ödeme tarihi"},
+	"per_share":              {"Per-share amount", "Hisse başı tutar"},
+	"provider":               {"Provider", "Sağlayıcı"},
+	"quantity_delta":         {"Quantity change", "Adet değişimi"},
+	"rate":                   {"Rate", "Kur"},
+	"snapshot_date":          {"Snapshot date", "Kayıt tarihi"},
+	"start_date":             {"Start date", "Başlangıç tarihi"},
+	"status":                 {"Status", "Durum"},
+	"target_amount":          {"Target amount", "Hedef tutar"},
+	"target_date":            {"Target date", "Hedef tarih"},
+	"task_id":                {"Task", "Görev"},
+	"threshold":              {"Threshold", "Eşik değer"},
+	"to":                     {"End date", "Bitiş tarihi"},
+	"tracking_mode":          {"Tracking mode", "Takip modu"},
+	"transaction_date":       {"Transaction date", "İşlem tarihi"},
+	"transfer_direction":     {"Transfer direction", "Transfer yönü"},
+	"type":                   {"Type", "Tür"},
+	"user_id":                {"User", "Kullanıcı"},
+	"value":                  {"Value", "Değer"},
+	"value_date":             {"Value date", "Değer tarihi"},
+	"year":                   {"Year", "Yıl"},
+}

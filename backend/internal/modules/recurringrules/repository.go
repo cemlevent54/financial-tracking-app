@@ -3,14 +3,16 @@ package recurringrules
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrRecurringRuleNotFound = errors.New("recurring rule not found")
+var ErrRecurringRuleNotFound = apperr.Define("recurringrules.not_found", http.StatusNotFound, "recurring rule not found", "Tekrarlayan kural bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, rr *models.RecurringRule) error

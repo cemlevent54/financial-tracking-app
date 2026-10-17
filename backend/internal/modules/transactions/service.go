@@ -2,7 +2,7 @@ package transactions
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/exchangerates"
 	"time"
@@ -11,12 +11,12 @@ import (
 )
 
 var (
-	ErrInvalidType              = errors.New("type must be 'income', 'expense' or 'transfer'")
-	ErrInvalidTransferDirection = errors.New("transfer_direction must be 'in' or 'out'")
-	ErrInvalidStatus            = errors.New("status must be 'pending' or 'paid'")
-	ErrInvalidCurrency          = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidAmount            = errors.New("amount must be greater than zero")
-	ErrCategoryRequired         = errors.New("category_id is required")
+	ErrInvalidType              = apperr.InvalidEnum.Field("type").With("allowed", "income, expense, transfer")
+	ErrInvalidTransferDirection = apperr.InvalidEnum.Field("transfer_direction").With("allowed", "in, out")
+	ErrInvalidStatus            = apperr.InvalidEnum.Field("status").With("allowed", "pending, paid")
+	ErrInvalidCurrency          = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidAmount            = apperr.MustBePositive.Field("amount")
+	ErrCategoryRequired         = apperr.Required.Field("category_id")
 )
 
 const (

@@ -3,14 +3,16 @@ package notifications
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrNotificationNotFound = errors.New("notification not found")
+var ErrNotificationNotFound = apperr.Define("notifications.not_found", http.StatusNotFound, "notification not found", "Bildirim bulunamadı.")
 
 type Repository interface {
 	ListByUser(ctx context.Context, userID uuid.UUID, onlyUnread bool) ([]models.Notification, error)

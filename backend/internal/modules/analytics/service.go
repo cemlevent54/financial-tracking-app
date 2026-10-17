@@ -3,6 +3,7 @@ package analytics
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/networth"
 	"time"
@@ -11,9 +12,9 @@ import (
 )
 
 var (
-	ErrInvalidGroupBy = errors.New("group_by must be 'week' or 'month'")
-	ErrInvalidRange   = errors.New("from must be before to")
-	ErrInvalidMonth   = errors.New("month must be between 1 and 12")
+	ErrInvalidGroupBy = apperr.InvalidEnum.Field("group_by").With("allowed", "week, month")
+	ErrInvalidRange   = apperr.InvalidRange
+	ErrInvalidMonth   = apperr.OutOfRange.Field("month").With("min", 1).With("max", 12)
 )
 
 const usdtryPair = "USDTRY"

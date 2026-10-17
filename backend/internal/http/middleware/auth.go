@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/response"
 	"fmt"
 	"net/http"
@@ -33,7 +34,7 @@ func NewAuth(pool *pgxpool.Pool) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-				response.Error(w, http.StatusUnauthorized, "Missing or invalid Authorization header")
+				response.Error(w, http.StatusUnauthorized, apperr.MissingAuthHeader)
 				return
 			}
 
@@ -42,7 +43,7 @@ func NewAuth(pool *pgxpool.Pool) func(http.Handler) http.Handler {
 			if strings.HasPrefix(tokenString, "ft_app_") {
 				userID, apiKeyID, err := authenticateAPIKey(r.Context(), pool, tokenString)
 				if err != nil {
-					response.Error(w, http.StatusUnauthorized, "Invalid or expired API key")
+					response.Error(w, http.StatusUnauthorized, apperr.APIKeyInvalid)
 					return
 				}
 				ctx := context.WithValue(r.Context(), UserIDKey, userID)
@@ -63,22 +64,22 @@ func NewAuth(pool *pgxpool.Pool) func(http.Handler) http.Handler {
 
 			if err != nil || !token.Valid {
 				if errors.Is(err, jwt.ErrTokenExpired) {
-					response.Error(w, http.StatusUnauthorized, "Token expired")
+					response.Error(w, http.StatusUnauthorized, apperr.TokenExpired)
 					return
 				}
-				response.Error(w, http.StatusUnauthorized, "Invalid token")
+				response.Error(w, http.StatusUnauthorized, apperr.TokenInvalid)
 				return
 			}
 
 			claims, ok := token.Claims.(jwt.MapClaims)
 			if !ok {
-				response.Error(w, http.StatusUnauthorized, "Invalid token claims")
+				response.Error(w, http.StatusUnauthorized, apperr.TokenInvalid)
 				return
 			}
 
 			sub, err := claims.GetSubject()
 			if err != nil || sub == "" {
-				response.Error(w, http.StatusUnauthorized, "Token subject missing")
+				response.Error(w, http.StatusUnauthorized, apperr.TokenInvalid)
 				return
 			}
 

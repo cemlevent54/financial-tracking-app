@@ -538,6 +538,32 @@ migrate-create:
 }
 ```
 
+**Hata yanıtı** — her hata makine-okunur bir kod taşır:
+```json
+{
+  "success": false,
+  "message": "Invalid payment_date, expected YYYY-MM-DD",
+  "error": {
+    "code": "common.invalid_date",
+    "module": "dividends",
+    "request_id": "9f2c1a7e04b1",
+    "details": { "field": "payment_date" }
+  }
+}
+```
+
+| Alan | Açıklama |
+|---|---|
+| `message` | İngilizce, geliştirici odaklı metin (5xx'te her zaman genel `Internal server error`) |
+| `error.code` | `<modül>.<neden>` (ör. `dividends.not_found`) veya modüller arası `common.<neden>` (ör. `common.required`) |
+| `error.module` | Hatanın oluştuğu backend modülü (route'tan türetilir) |
+| `error.request_id` | İsteğin kimliği; `X-Request-ID` header'ında da döner, 500 loglarında `[modül] req=<id> code=<kod>` olarak geçer |
+| `error.details` | Koda özel ayrıntılar (`field`, `min`/`max`, `allowed`, `reason`) veya `null` |
+
+- Katalog `backend/internal/apperr`'dedir: ortak kodlar `common.go`, modül kodları her modülde `apperr.Define(kod, status, en, tr)` ile tanımlanır. Alan etiketleri `apperr/fields.go`'dadır.
+- `make errcodes` kataloğu `frontend/lib/i18n/error-codes.ts`'e üretir; frontend çeviriyi koda göre yapar (mesaj metnine göre dallanma yapılmaz). Üretilmiş dosya eskiyse `cmd/errcodes` testi düşer.
+- Rate limit (429) de aynı JSON gövdesiyle (`common.rate_limited`) döner.
+
 ### 3.6 Endpoint URL Standartları
 - `/api/v1/` öneki, çoğul-küçük harf-tire, fiil yok, en fazla 1 seviye nesting, filtreleme query param ile.
 - Tüm ID'ler artık **UUID** (URL'de `{id}` string olarak UUID formatında, ör. `/api/v1/transactions/9b1c2e2e-...`).

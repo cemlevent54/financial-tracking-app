@@ -1,6 +1,7 @@
 package analytics
 
 import (
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -73,13 +74,13 @@ func parseRange(r *http.Request) (from, to time.Time, err error) {
 func (h *Handler) ExpensesByCategory(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	from, to, err := parseRange(r)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid from/to, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 		return
 	}
 
@@ -88,9 +89,9 @@ func (h *Handler) ExpensesByCategory(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidGroupBy, ErrInvalidRange:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -111,29 +112,29 @@ func (h *Handler) ExpensesByCategory(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) MonthlyOverview(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	q := r.URL.Query()
 	year, err := strconv.Atoi(q.Get("year"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid year")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidValue.Field("year"))
 		return
 	}
 	month, err := strconv.Atoi(q.Get("month"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid month")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidValue.Field("month"))
 		return
 	}
 
 	result, err := h.svc.MonthlyOverview(r.Context(), userID, year, month)
 	if err != nil {
 		if err == ErrInvalidMonth {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -153,23 +154,23 @@ func (h *Handler) MonthlyOverview(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) IncomeSources(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	from, to, err := parseRange(r)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid from/to, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 		return
 	}
 
 	result, err := h.svc.IncomeSources(r.Context(), userID, from, to)
 	if err != nil {
 		if err == ErrInvalidRange {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -189,23 +190,23 @@ func (h *Handler) IncomeSources(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) NetWorthHistory(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	from, to, err := parseRange(r)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid from/to, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 		return
 	}
 
 	result, err := h.svc.NetWorthHistory(r.Context(), userID, from, to)
 	if err != nil {
 		if err == ErrInvalidRange {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -224,23 +225,23 @@ func (h *Handler) NetWorthHistory(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) PortfolioHistory(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	from, to, err := parseRange(r)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid from/to, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 		return
 	}
 
 	result, err := h.svc.PortfolioHistory(r.Context(), userID, from, to)
 	if err != nil {
 		if err == ErrInvalidRange {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

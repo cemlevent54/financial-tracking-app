@@ -3,14 +3,16 @@ package networth
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/exchangerates"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-var ErrExchangeRateRequired = errors.New("no exchange rate available; add a USDTRY rate first")
+var ErrExchangeRateRequired = apperr.Define("networth.usd_rate_required", http.StatusBadRequest, "no exchange rate available; add a USDTRY rate first", "USD/TRY kuru bulunamadı; önce bir kur ekle.")
 
 const usdtryPair = "USDTRY"
 

@@ -1,6 +1,7 @@
 package instrumentprices
 
 import (
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/response"
 	"net/http"
 	"time"
@@ -38,7 +39,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("date"); raw != "" {
 		d, err := time.Parse(dateLayout, raw)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("date"))
 			return
 		}
 		date = &d
@@ -48,11 +49,11 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidInstrumentType:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrInstrumentPriceNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}

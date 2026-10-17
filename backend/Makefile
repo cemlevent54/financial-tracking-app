@@ -1,7 +1,7 @@
 # Backend Makefile (SPEC §3.2.5)
 # DATABASE_URL .env'den okunur; make komutlarına ortamdan geçirilmeli.
 
-.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger reset-data
+.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger reset-data errcodes
 
 run:
 	go run ./cmd/api
@@ -10,6 +10,12 @@ run:
 # değiştikten sonra docs/ altındaki dosyaları yeniden üretmek için çalıştır.
 swagger:
 	swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal
+
+# Hata kodu kataloğunu (internal/apperr + modüllerdeki apperr.Define) frontend'e
+# TypeScript olarak aktarır. Kod eklenince/değişince çalıştır; cmd/errcodes testi
+# üretilmiş dosya eskiyse düşer.
+errcodes:
+	go run ./cmd/errcodes
 
 worker:
 	go run ./cmd/worker

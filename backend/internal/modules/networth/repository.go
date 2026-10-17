@@ -3,14 +3,16 @@ package networth
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrSnapshotNotFound = errors.New("net worth snapshot not found")
+var ErrSnapshotNotFound = apperr.Define("networth.snapshot_not_found", http.StatusNotFound, "net worth snapshot not found", "Henüz net varlık kaydı yok.")
 
 type Repository interface {
 	SumCashTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error)
