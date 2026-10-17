@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -72,19 +73,19 @@ func parseRange(r *http.Request) (from, to time.Time, err error) {
 func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	from, to, err := parseRange(r)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid from/to, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 		return
 	}
 
 	s, err := h.svc.Summary(r.Context(), userID, from, to)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

@@ -2,7 +2,7 @@ package pricealerts
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"strings"
 
@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	ErrCodeRequired     = errors.New("instrument_code is required")
-	ErrInvalidType      = errors.New("instrument_type must be 'hisse', 'fon', 'doviz' or 'altin'")
-	ErrInvalidDirection = errors.New("direction must be 'above' or 'below'")
-	ErrInvalidThreshold = errors.New("threshold must be greater than zero")
+	ErrCodeRequired     = apperr.Required.Field("instrument_code")
+	ErrInvalidType      = apperr.InvalidEnum.Field("instrument_type").With("allowed", "hisse, fon, doviz, altin")
+	ErrInvalidDirection = apperr.InvalidEnum.Field("direction").With("allowed", "above, below")
+	ErrInvalidThreshold = apperr.MustBePositive.Field("threshold")
 )
 
 type Service interface {

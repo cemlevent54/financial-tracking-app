@@ -3,8 +3,10 @@ package dividends
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,9 +15,9 @@ import (
 )
 
 var (
-	ErrDividendNotFound   = errors.New("dividend not found")
-	ErrInvestmentNotFound = errors.New("investment not found")
-	ErrAccountNotFound    = errors.New("account not found")
+	ErrDividendNotFound   = apperr.Define("dividends.not_found", http.StatusNotFound, "dividend not found", "Temettü bulunamadı.")
+	ErrInvestmentNotFound = apperr.Define("dividends.investment_not_found", http.StatusNotFound, "investment not found", "Yatırım bulunamadı.")
+	ErrAccountNotFound    = apperr.Define("dividends.account_not_found", http.StatusNotFound, "account not found", "Nakit hesap bulunamadı.")
 )
 
 // dividendCategoryName is the income category auto-created for dividend cash entries.

@@ -3,7 +3,9 @@ package instrumentprices
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrInstrumentPriceNotFound = errors.New("instrument price not found")
+var ErrInstrumentPriceNotFound = apperr.Define("instrumentprices.not_found", http.StatusNotFound, "instrument price not found", "Enstrüman fiyatı bulunamadı.")
 
 type Repository interface {
 	Latest(ctx context.Context, instrumentType, code string) (*models.InstrumentPrice, error)

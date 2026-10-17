@@ -16,13 +16,12 @@ import {
 } from "@/components/ui/card";
 import { netWorthApi, type NetWorthSnapshot } from "@/lib/api/net-worth";
 import { exchangeRatesApi, type ExchangeRate } from "@/lib/api/exchange-rates";
+import { ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth-context";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
-
-const MISSING_RATE_MESSAGE = "no exchange rate available; add a usdtry rate first";
 
 export function NetWorthSummary() {
   const { accessToken } = useAuth();
@@ -51,9 +50,8 @@ export function NetWorthSummary() {
       const res = await netWorthApi.latest(accessToken);
       setSnapshot(res?.data ?? null);
     } catch (err) {
-      // Backend 404 mesajı: "No net worth snapshot found" — henüz kayıt yok, hata değil.
-      const msg = err instanceof Error ? err.message.toLowerCase() : "";
-      if (msg.includes("not found") || msg.includes("no net worth snapshot")) {
+      // Henüz kayıt yok: hata değil, boş durum.
+      if (err instanceof ApiError && err.code === "networth.snapshot_not_found") {
         setNotFound(true);
       } else {
         toast.error(err instanceof Error ? err.message : "Net varlık yüklenemedi");
@@ -82,7 +80,7 @@ export function NetWorthSummary() {
       await load();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Hesaplanamadı";
-      if (message.toLowerCase().includes(MISSING_RATE_MESSAGE)) {
+      if (err instanceof ApiError && err.code === "networth.usd_rate_required") {
         setShowRateForm(true);
         toast.error("Önce USDTRY kuru gir");
       } else {

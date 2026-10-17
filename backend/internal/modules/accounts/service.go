@@ -2,7 +2,7 @@ package accounts
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"time"
 
@@ -10,9 +10,9 @@ import (
 )
 
 var (
-	ErrNameRequired       = errors.New("name is required")
-	ErrInvalidCurrency    = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidAccountType = errors.New("account_type must be 'cash' or 'other'")
+	ErrNameRequired       = apperr.Required.Field("name")
+	ErrInvalidCurrency    = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidAccountType = apperr.InvalidEnum.Field("account_type").With("allowed", "cash, other")
 )
 
 const (

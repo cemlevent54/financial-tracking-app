@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"encoding/json"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -47,13 +48,13 @@ type accountReq struct {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Accounts fetched")
@@ -72,13 +73,13 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req accountReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -86,9 +87,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrNameRequired, ErrInvalidCurrency, ErrInvalidAccountType:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -108,23 +109,23 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid account id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	a, err := h.svc.Get(r.Context(), id, userID)
 	if err != nil {
 		if err == ErrAccountNotFound {
-			response.Error(w, http.StatusNotFound, "Account not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -146,19 +147,19 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid account id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req accountReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -166,11 +167,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrNameRequired, ErrInvalidCurrency, ErrInvalidAccountType:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrAccountNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -190,22 +191,22 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid account id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
 		if err == ErrAccountNotFound {
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -231,23 +232,23 @@ type balanceReq struct {
 func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	accountID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid account id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	list, err := h.svc.ListBalances(r.Context(), accountID, userID)
 	if err != nil {
 		if err == ErrAccountNotFound {
-			response.Error(w, http.StatusNotFound, "Account not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -269,19 +270,19 @@ func (h *Handler) ListBalances(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateBalance(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	accountID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid account id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req balanceReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -289,7 +290,7 @@ func (h *Handler) CreateBalance(w http.ResponseWriter, r *http.Request) {
 	if req.BalanceDate != "" {
 		balanceDate, err = time.Parse("2006-01-02", req.BalanceDate)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid balance_date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("balance_date"))
 			return
 		}
 	} else {
@@ -300,11 +301,11 @@ func (h *Handler) CreateBalance(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidCurrency:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrAccountNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}

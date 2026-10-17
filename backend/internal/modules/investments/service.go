@@ -2,37 +2,38 @@ package investments
 
 import (
 	"context"
-	"errors"
 	"finans-app-backend/infrastructure/externalapi"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/exchangerates"
 	"finans-app-backend/internal/modules/instrumentprices"
 	"log"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 var (
-	ErrNameRequired           = errors.New("name is required")
-	ErrColorHexRequired       = errors.New("color_hex is required")
-	ErrInvalidCurrency        = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvestmentTypeRequired = errors.New("investment_type_id is required")
-	ErrInvalidValue           = errors.New("value must be greater than zero")
+	ErrNameRequired           = apperr.Required.Field("name")
+	ErrColorHexRequired       = apperr.Required.Field("color_hex")
+	ErrInvalidCurrency        = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvestmentTypeRequired = apperr.Required.Field("investment_type_id")
+	ErrInvalidValue           = apperr.MustBePositive.Field("value")
 
 	// Faz 2.5 — symbol_code / instrument_market / unit-transaction errors.
-	ErrInstrumentMarketRequired   = errors.New("instrument_market is required when symbol_code is set")
-	ErrInstrumentMarketNotAllowed = errors.New("instrument_market must be empty when symbol_code is not set")
-	ErrInvalidInstrumentMarket    = errors.New("instrument_market must be 'TR' or 'US'")
-	ErrSymbolCodeRequired         = errors.New("this investment has no symbol_code; unit transactions are only for stock/fund investments")
-	ErrInvalidQuantityDelta       = errors.New("quantity_delta must not be zero")
-	ErrNotInstrumentBacked        = errors.New("investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing")
-	ErrNoQuantity                 = errors.New("no unit transactions recorded yet for this investment")
-	ErrPriceNotAvailable          = errors.New("symbol_code was not found in the live CollectAPI price list")
+	ErrInstrumentMarketRequired   = apperr.Define("investments.market_required", http.StatusBadRequest, "instrument_market is required when symbol_code is set", "Sembol kodu girildiğinde piyasa (TR/US) zorunlu.")
+	ErrInstrumentMarketNotAllowed = apperr.Define("investments.market_not_allowed", http.StatusBadRequest, "instrument_market must be empty when symbol_code is not set", "Sembol kodu yoksa piyasa boş bırakılmalı.")
+	ErrInvalidInstrumentMarket    = apperr.InvalidEnum.Field("instrument_market").With("allowed", "TR, US")
+	ErrSymbolCodeRequired         = apperr.Define("investments.symbol_code_required", http.StatusBadRequest, "this investment has no symbol_code; unit transactions are only for stock/fund investments", "Bu yatırımın sembol kodu yok; adet hareketi yalnızca hisse/fon yatırımlarında kullanılır.")
+	ErrInvalidQuantityDelta       = apperr.MustNotBeZero.Field("quantity_delta")
+	ErrNotInstrumentBacked        = apperr.Define("investments.not_instrument_backed", http.StatusBadRequest, "investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing", "Otomatik fiyatlama için yatırım türü Hisse, Fon, Döviz veya Altın olmalı.")
+	ErrNoQuantity                 = apperr.Define("investments.no_quantity", http.StatusBadRequest, "no unit transactions recorded yet for this investment", "Bu yatırım için henüz adet hareketi yok.")
+	ErrPriceNotAvailable          = apperr.Define("investments.price_not_available", http.StatusBadRequest, "symbol_code was not found in the live CollectAPI price list", "Sembol kodu canlı fiyat listesinde bulunamadı.")
 	// ErrExchangeRateUnavailable is returned for US-market instruments when no
 	// valid USDTRY rate exists in exchange_rates — the USD price must never be
 	// stored as if it were TRY.
-	ErrExchangeRateUnavailable = errors.New("USDTRY exchange rate is not available; US instrument value cannot be converted to TRY")
+	ErrExchangeRateUnavailable = apperr.Define("investments.usd_rate_unavailable", http.StatusBadRequest, "USDTRY exchange rate is not available; US instrument value cannot be converted to TRY", "USD/TRY kuru olmadığı için ABD varlığının değeri TL'ye çevrilemedi.")
 )
 
 const defaultCurrency = "TRY"

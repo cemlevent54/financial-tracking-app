@@ -1,8 +1,9 @@
 "use client";
 
-import { LogOut, Moon, Sun, User as UserIcon } from "lucide-react";
+import { Languages, LogOut, Moon, Sun, User as UserIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,9 +28,11 @@ function initials(name?: string) {
 export function UserMenu() {
   const { user, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
+  const { locale, setLocale, t } = useI18n();
   const isDark = resolvedTheme === "dark";
-  const name = user?.name ?? "Misafir";
-  const email = user?.email ?? "Giriş yapılmadı";
+  const name = user?.name ?? t("user.guest");
+  const email = user?.email ?? t("user.notSignedIn");
+  const otherLocale = locale === "tr" ? "en" : "tr";
 
   return (
     <DropdownMenu>
@@ -51,16 +54,21 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>
           <UserIcon className="mr-2 h-4 w-4" />
-          Hesabım
+          {t("user.account")}
         </DropdownMenuItem>
         {/* Mobilde üst bardaki tema butonu gizli; tema buradan değişir */}
         <DropdownMenuItem className="sm:hidden" onClick={() => setTheme(isDark ? "light" : "dark")}>
           {isDark ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
-          {isDark ? "Açık tema" : "Koyu tema"}
+          {isDark ? t("user.lightTheme") : t("user.darkTheme")}
+        </DropdownMenuItem>
+        {/* Mobilde üst bardaki dil anahtarı gizli; dil buradan değişir */}
+        <DropdownMenuItem className="sm:hidden" onClick={() => setLocale(otherLocale)}>
+          <Languages className="mr-2 h-4 w-4" />
+          {t(`language.${otherLocale}`)}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">
           <LogOut className="mr-2 h-4 w-4" />
-          Çıkış yap
+          {t("user.logout")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

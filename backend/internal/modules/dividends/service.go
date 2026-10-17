@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/infrastructure/externalapi"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/transactions"
 	"log"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 
@@ -15,11 +17,11 @@ import (
 )
 
 var (
-	ErrInvalidAmount       = errors.New("amount must be greater than zero")
-	ErrInvalidPerShare     = errors.New("per_share must be greater than zero")
-	ErrInvalidCurrency     = errors.New("currency must be 'TRY' or 'USD'")
-	ErrPaymentDateRequired = errors.New("payment_date is required")
-	ErrAlreadyRecorded     = errors.New("this dividend is already recorded in a cash account")
+	ErrInvalidAmount       = apperr.MustBePositive.Field("amount")
+	ErrInvalidPerShare     = apperr.MustBePositive.Field("per_share")
+	ErrInvalidCurrency     = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrPaymentDateRequired = apperr.Required.Field("payment_date")
+	ErrAlreadyRecorded     = apperr.Define("dividends.already_recorded", http.StatusConflict, "this dividend is already recorded in a cash account", "Bu temettü zaten bir nakit hesaba yansıtılmış.")
 )
 
 const dateLayout = "2006-01-02"

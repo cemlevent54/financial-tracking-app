@@ -3,7 +3,9 @@ package apikeys
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrAPIKeyNotFound = errors.New("api key not found")
+var ErrAPIKeyNotFound = apperr.Define("apikeys.not_found", http.StatusNotFound, "api key not found", "API anahtarı bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, k *models.APIKey) error

@@ -2,14 +2,15 @@ package pricealerts
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrAlertNotFound = errors.New("price alert not found")
+var ErrAlertNotFound = apperr.Define("pricealerts.not_found", http.StatusNotFound, "price alert not found", "Fiyat alarmı bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, a *models.PriceAlert) error

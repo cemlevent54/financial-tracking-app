@@ -2,12 +2,12 @@ package instrumentprices
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"time"
 )
 
-var ErrInvalidInstrumentType = errors.New("instrument_type must be 'hisse' or 'fon'")
+var ErrInvalidInstrumentType = apperr.InvalidEnum.Field("instrument_type").With("allowed", "hisse, fon")
 
 type Service interface {
 	Get(ctx context.Context, instrumentType, code string, date *time.Time) (*models.InstrumentPrice, error)

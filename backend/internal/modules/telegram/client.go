@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -17,7 +18,7 @@ import (
 
 const defaultBaseURL = "https://api.telegram.org"
 
-var ErrNotConfigured = errors.New("telegram bot token and chat id are required")
+var ErrNotConfigured = apperr.Define("telegram.not_configured", http.StatusBadRequest, "telegram bot token and chat id are required", "Telegram için bot token ve chat ID zorunlu.")
 
 // Sender sends a plain-text message to a chat with the given bot token.
 type Sender interface {

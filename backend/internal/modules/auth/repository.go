@@ -3,15 +3,20 @@ package auth
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrUserNotFound = errors.New("user not found")
-var ErrEmailExists = errors.New("email already exists")
+var ErrUserNotFound = apperr.UserNotFound
+var ErrEmailExists = apperr.EmailExists
+
+// uniqueViolation is the PostgreSQL SQLSTATE for a unique constraint violation.
+const uniqueViolation = "23505"
 
 type Repository interface {
 	CreateUser(ctx context.Context, user *models.User) error
@@ -38,7 +43,11 @@ func (r *authRepository) CreateUser(ctx context.Context, user *models.User) erro
 		Scan(&user.CreatedAt, &user.UpdatedAt)
 
 	if err != nil {
-		return err // TODO: duplicate key error handling
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+			return ErrEmailExists
+		}
+		return err
 	}
 	return nil
 }

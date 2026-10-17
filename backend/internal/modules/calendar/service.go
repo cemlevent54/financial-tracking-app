@@ -2,14 +2,14 @@ package calendar
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-var ErrInvalidMonth = errors.New("month must be between 1 and 12")
+var ErrInvalidMonth = apperr.OutOfRange.Field("month").With("min", 1).With("max", 12)
 
 const dateKeyLayout = "2006-01-02"
 

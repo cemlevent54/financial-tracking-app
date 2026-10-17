@@ -2,7 +2,7 @@ package transactions
 
 import (
 	"encoding/json"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -50,19 +50,19 @@ type transactionReq struct {
 func parseTransactionReq(req transactionReq) (categoryID uuid.UUID, accountID *uuid.UUID, txDate time.Time, err error) {
 	categoryID, err = uuid.Parse(req.CategoryID)
 	if err != nil {
-		return uuid.UUID{}, nil, time.Time{}, errors.New("invalid category_id")
+		return uuid.UUID{}, nil, time.Time{}, apperr.InvalidID.Field("category_id")
 	}
 	if req.AccountID != nil && *req.AccountID != "" {
 		id, aerr := uuid.Parse(*req.AccountID)
 		if aerr != nil {
-			return uuid.UUID{}, nil, time.Time{}, errors.New("invalid account_id")
+			return uuid.UUID{}, nil, time.Time{}, apperr.InvalidID.Field("account_id")
 		}
 		accountID = &id
 	}
 	if req.TransactionDate != "" {
 		txDate, err = time.Parse(dateLayout, req.TransactionDate)
 		if err != nil {
-			return uuid.UUID{}, nil, time.Time{}, errors.New("invalid transaction_date, expected YYYY-MM-DD")
+			return uuid.UUID{}, nil, time.Time{}, apperr.InvalidDate.Field("transaction_date")
 		}
 	} else {
 		txDate = time.Now()
@@ -85,7 +85,7 @@ func parseTransactionReq(req transactionReq) (categoryID uuid.UUID, accountID *u
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
@@ -97,7 +97,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if catStr := q.Get("category_id"); catStr != "" {
 		catID, err := uuid.Parse(catStr)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid category_id")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("category_id"))
 			return
 		}
 		filter.CategoryID = &catID
@@ -105,7 +105,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if fromStr := q.Get("from"); fromStr != "" {
 		from, err := time.Parse(dateLayout, fromStr)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid from date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 			return
 		}
 		filter.From = &from
@@ -113,7 +113,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if toStr := q.Get("to"); toStr != "" {
 		to, err := time.Parse(dateLayout, toStr)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid to date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("to"))
 			return
 		}
 		filter.To = &to
@@ -122,10 +122,10 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	list, err := h.svc.List(r.Context(), userID, filter)
 	if err != nil {
 		if err == ErrInvalidType || err == ErrInvalidStatus {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -145,19 +145,19 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req transactionReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	categoryID, accountID, txDate, err := parseTransactionReq(req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err)
 		return
 	}
 
@@ -175,9 +175,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired, ErrInvalidTransferDirection:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -197,23 +197,23 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid transaction id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	t, err := h.svc.Get(r.Context(), id, userID)
 	if err != nil {
 		if err == ErrTransactionNotFound {
-			response.Error(w, http.StatusNotFound, "Transaction not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -235,25 +235,25 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid transaction id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req transactionReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	categoryID, accountID, txDate, err := parseTransactionReq(req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err)
 		return
 	}
 
@@ -271,11 +271,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidType, ErrInvalidStatus, ErrInvalidCurrency, ErrInvalidAmount, ErrCategoryRequired, ErrInvalidTransferDirection:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrTransactionNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -302,19 +302,19 @@ type statusReq struct {
 func (h *Handler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid transaction id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req statusReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -322,11 +322,11 @@ func (h *Handler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidStatus:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrTransactionNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -346,22 +346,22 @@ func (h *Handler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid transaction id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
 		if err == ErrTransactionNotFound {
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

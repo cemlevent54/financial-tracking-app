@@ -2,10 +2,11 @@ package goals
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/exchangerates"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 
@@ -13,12 +14,12 @@ import (
 )
 
 var (
-	ErrNameRequired          = errors.New("name is required")
-	ErrInvalidTarget         = errors.New("target_amount must be greater than zero")
-	ErrInvalidCurrent        = errors.New("current_amount must be zero or greater")
-	ErrInvalidCurrency       = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidTrackingMode   = errors.New("tracking_mode must be 'manual', 'net_worth', 'portfolio' or 'cash'")
-	ErrCurrentAmountRequired = errors.New("current_amount is required for manual goals")
+	ErrNameRequired          = apperr.Required.Field("name")
+	ErrInvalidTarget         = apperr.MustBePositive.Field("target_amount")
+	ErrInvalidCurrent        = apperr.MustBeNonNeg.Field("current_amount")
+	ErrInvalidCurrency       = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidTrackingMode   = apperr.InvalidEnum.Field("tracking_mode").With("allowed", "manual, net_worth, portfolio, cash")
+	ErrCurrentAmountRequired = apperr.Define("goals.current_amount_required", http.StatusBadRequest, "current_amount is required for manual goals", "Manuel hedeflerde mevcut tutar zorunlu.")
 )
 
 const (

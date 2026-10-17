@@ -3,14 +3,16 @@ package goals
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrGoalNotFound = errors.New("financial goal not found")
+var ErrGoalNotFound = apperr.Define("goals.not_found", http.StatusNotFound, "financial goal not found", "Finansal hedef bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, g *models.FinancialGoal) error

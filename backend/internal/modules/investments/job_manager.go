@@ -3,6 +3,8 @@ package investments
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
+	"net/http"
 	"sync"
 	"time"
 
@@ -30,7 +32,7 @@ const DefaultTaskTTL = 30 * time.Minute
 // process died mid-run) so they don't live forever.
 const staleRunningTTL = 24 * time.Hour
 
-var ErrTaskNotFound = errors.New("task not found")
+var ErrTaskNotFound = apperr.Define("investments.task_not_found", http.StatusNotFound, "task not found", "Görev bulunamadı.")
 
 type ComputeTask struct {
 	ID           string            `json:"id"`

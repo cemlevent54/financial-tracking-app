@@ -3,19 +3,23 @@ package aiinsights
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/apikeys"
 	"finans-app-backend/internal/modules/exchangerates"
 	"log"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 var (
-	ErrNoLLMKey = errors.New("no LLM API key configured; add a Claude or Gemini key in Ayarlar")
-	ErrTooSoon  = errors.New("a commentary was generated recently; please wait a few minutes")
+	ErrNoLLMKey = apperr.Define("aiinsights.no_llm_key", http.StatusBadRequest, "no LLM API key configured; add a Claude or Gemini key in Ayarlar", "Yapay zeka anahtarı tanımlı değil; Ayarlar > Entegrasyonlar'dan Claude veya Gemini anahtarı ekle.")
+	// ErrGenerationFailed wraps LLM provider errors (invalid key, quota, ...) shown to the user via {reason}.
+	ErrGenerationFailed = apperr.Define("aiinsights.generation_failed", http.StatusBadGateway, "AI commentary could not be generated: {reason}", "AI yorumu üretilemedi: {reason}")
+	ErrTooSoon          = apperr.Define("aiinsights.too_soon", http.StatusTooManyRequests, "a commentary was generated recently; please wait a few minutes", "Kısa süre önce bir yorum üretildi; birkaç dakika bekleyip tekrar dene.")
 )
 
 // minRegenerateInterval throttles on-demand generation (each call costs the

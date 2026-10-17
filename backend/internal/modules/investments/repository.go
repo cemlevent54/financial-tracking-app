@@ -3,7 +3,9 @@ package investments
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,9 +14,9 @@ import (
 )
 
 var (
-	ErrInvestmentTypeNotFound  = errors.New("investment type not found")
-	ErrInvestmentNotFound      = errors.New("investment not found")
-	ErrInvestmentValueNotFound = errors.New("investment value not found")
+	ErrInvestmentTypeNotFound  = apperr.Define("investments.type_not_found", http.StatusNotFound, "investment type not found", "Yatırım türü bulunamadı.")
+	ErrInvestmentNotFound      = apperr.Define("investments.not_found", http.StatusNotFound, "investment not found", "Yatırım bulunamadı.")
+	ErrInvestmentValueNotFound = apperr.Define("investments.value_not_found", http.StatusNotFound, "investment value not found", "Yatırım değeri bulunamadı.")
 )
 
 type Repository interface {

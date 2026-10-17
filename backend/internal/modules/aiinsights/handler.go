@@ -2,6 +2,7 @@ package aiinsights
 
 import (
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"log"
@@ -41,12 +42,12 @@ func userIDFromContext(r *http.Request) (uuid.UUID, bool) {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "AI insights fetched")
@@ -65,7 +66,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	now := time.Now().UTC()
@@ -76,15 +77,15 @@ func (h *Handler) Generate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrNoLLMKey):
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case errors.Is(err, ErrTooSoon):
-			response.Error(w, http.StatusTooManyRequests, err.Error())
+			response.Error(w, http.StatusTooManyRequests, err)
 		case errors.Is(err, ErrRefused):
-			response.Error(w, http.StatusBadGateway, err.Error())
+			response.Error(w, http.StatusBadGateway, err)
 		default:
 			// LLM sağlayıcı hataları (geçersiz anahtar, kota vb.) kullanıcıya gösterilir.
 			log.Printf("ai_insights: generate failed: %v", err)
-			response.Error(w, http.StatusBadGateway, "AI yorumu üretilemedi: "+err.Error())
+			response.Error(w, http.StatusBadGateway, ErrGenerationFailed.With("reason", err.Error()))
 		}
 		return
 	}

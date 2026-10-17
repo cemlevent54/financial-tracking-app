@@ -2,7 +2,7 @@ package recurringrules
 
 import (
 	"encoding/json"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -50,26 +50,26 @@ type recurringRuleReq struct {
 func parseRecurringRuleReq(req recurringRuleReq) (categoryID uuid.UUID, accountID *uuid.UUID, startDate time.Time, endDate *time.Time, err error) {
 	categoryID, err = uuid.Parse(req.CategoryID)
 	if err != nil {
-		return uuid.UUID{}, nil, time.Time{}, nil, errors.New("invalid category_id")
+		return uuid.UUID{}, nil, time.Time{}, nil, apperr.InvalidID.Field("category_id")
 	}
 	if req.AccountID != nil && *req.AccountID != "" {
 		id, aerr := uuid.Parse(*req.AccountID)
 		if aerr != nil {
-			return uuid.UUID{}, nil, time.Time{}, nil, errors.New("invalid account_id")
+			return uuid.UUID{}, nil, time.Time{}, nil, apperr.InvalidID.Field("account_id")
 		}
 		accountID = &id
 	}
 	if req.StartDate == "" {
-		return uuid.UUID{}, nil, time.Time{}, nil, errors.New("start_date is required")
+		return uuid.UUID{}, nil, time.Time{}, nil, apperr.Required.Field("start_date")
 	}
 	startDate, err = time.Parse(dateLayout, req.StartDate)
 	if err != nil {
-		return uuid.UUID{}, nil, time.Time{}, nil, errors.New("invalid start_date, expected YYYY-MM-DD")
+		return uuid.UUID{}, nil, time.Time{}, nil, apperr.InvalidDate.Field("start_date")
 	}
 	if req.EndDate != nil && *req.EndDate != "" {
 		ed, eerr := time.Parse(dateLayout, *req.EndDate)
 		if eerr != nil {
-			return uuid.UUID{}, nil, time.Time{}, nil, errors.New("invalid end_date, expected YYYY-MM-DD")
+			return uuid.UUID{}, nil, time.Time{}, nil, apperr.InvalidDate.Field("end_date")
 		}
 		endDate = &ed
 	}
@@ -86,13 +86,13 @@ func parseRecurringRuleReq(req recurringRuleReq) (categoryID uuid.UUID, accountI
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	list, err := h.svc.List(r.Context(), userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Recurring rules fetched")
@@ -111,19 +111,19 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	var req recurringRuleReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	categoryID, accountID, startDate, endDate, err := parseRecurringRuleReq(req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err)
 		return
 	}
 
@@ -142,9 +142,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidType, ErrInvalidCurrency, ErrInvalidFrequency, ErrInvalidDayOfMonth, ErrInvalidAmount, ErrCategoryRequired, ErrStartDateRequired:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -164,23 +164,23 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid recurring rule id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	rr, err := h.svc.Get(r.Context(), id, userID)
 	if err != nil {
 		if err == ErrRecurringRuleNotFound {
-			response.Error(w, http.StatusNotFound, "Recurring rule not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -202,25 +202,25 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid recurring rule id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	var req recurringRuleReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	categoryID, accountID, startDate, endDate, err := parseRecurringRuleReq(req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err)
 		return
 	}
 
@@ -239,11 +239,11 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidType, ErrInvalidCurrency, ErrInvalidFrequency, ErrInvalidDayOfMonth, ErrInvalidAmount, ErrCategoryRequired, ErrStartDateRequired:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		case ErrRecurringRuleNotFound:
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -263,22 +263,22 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid recurring rule id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
 		if err == ErrRecurringRuleNotFound {
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

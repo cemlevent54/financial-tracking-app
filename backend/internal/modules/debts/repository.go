@@ -3,14 +3,16 @@ package debts
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrDebtNotFound = errors.New("debt not found")
+var ErrDebtNotFound = apperr.Define("debts.not_found", http.StatusNotFound, "debt not found", "Borç bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, d *models.Debt) error

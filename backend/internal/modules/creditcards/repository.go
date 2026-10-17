@@ -3,7 +3,9 @@ package creditcards
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -11,8 +13,8 @@ import (
 )
 
 var (
-	ErrCreditCardNotFound        = errors.New("credit card not found")
-	ErrCreditCardBalanceNotFound = errors.New("credit card balance not found")
+	ErrCreditCardNotFound        = apperr.Define("creditcards.not_found", http.StatusNotFound, "credit card not found", "Kredi kartı bulunamadı.")
+	ErrCreditCardBalanceNotFound = apperr.Define("creditcards.balance_not_found", http.StatusNotFound, "credit card balance not found", "Kart ekstresi bulunamadı.")
 )
 
 type Repository interface {

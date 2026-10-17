@@ -2,7 +2,7 @@ package exchangerates
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"time"
 
@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrInvalidRate           = errors.New("rate must be greater than zero")
-	ErrEffectiveDateRequired = errors.New("effective_date is required")
+	ErrInvalidRate           = apperr.MustBePositive.Field("rate")
+	ErrEffectiveDateRequired = apperr.Required.Field("effective_date")
 )
 
 const (
