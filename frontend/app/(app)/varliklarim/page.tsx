@@ -10,6 +10,7 @@ import { DividendManager } from "@/components/dividends/dividend-manager";
 import { AccountManager } from "@/components/settings/account-manager";
 import { CreditCardManager } from "@/components/credit-cards/credit-card-manager";
 import { DebtManager } from "@/components/debts/debt-manager";
+import { PageSkeleton } from "@/components/ui/skeletons";
 
 const tabs = [
   { key: "portfoy", label: "Portföy", icon: TrendingUp },
@@ -47,7 +48,7 @@ function VarliklarimInner() {
 
 export default function VarliklarimPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+    <Suspense fallback={<PageSkeleton tabs={3} />}>
       <VarliklarimInner />
     </Suspense>
   );

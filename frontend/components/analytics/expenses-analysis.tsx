@@ -18,6 +18,7 @@ import {
 } from "@/lib/api/analytics";
 import { formatTRY } from "@/lib/format";
 import { useAuth } from "@/lib/auth-context";
+import { ChartSkeleton, TableSkeleton } from "@/components/ui/skeletons";
 
 export function ExpensesAnalysis() {
   const { accessToken } = useAuth();
@@ -102,7 +103,7 @@ export function ExpensesAnalysis() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ChartSkeleton height={280} variant="bar" />
           ) : chartData.length === 0 ? (
             <p className="text-sm text-muted-foreground">Bu aralıkta gider kaydı yok.</p>
           ) : (
@@ -146,7 +147,7 @@ export function ExpensesAnalysis() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <TableSkeleton rows={5} cols={3} />
           ) : categoryTotals.length === 0 ? (
             <p className="text-sm text-muted-foreground">Kayıt yok.</p>
           ) : (

@@ -46,6 +46,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { InvestmentTypeDonut } from "./investment-type-donut";
 import { PortfolioHistoryChart } from "./portfolio-history-chart";
 import { exchangeRatesApi } from "@/lib/api/exchange-rates";
+import { DonutSkeleton, ListSkeleton, ValueSkeleton } from "@/components/ui/skeletons";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -618,7 +619,7 @@ export function InvestmentManager() {
           </CardHeader>
           <CardContent>
             {invLoading ? (
-              <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+              <ValueSkeleton />
             ) : (
               <div className="space-y-1">
                 <p className="font-display text-3xl font-semibold tabular-nums">
@@ -641,7 +642,7 @@ export function InvestmentManager() {
           </CardHeader>
           <CardContent>
             {invLoading ? (
-              <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+              <DonutSkeleton />
             ) : (
               <InvestmentTypeDonut data={typeBreakdown} />
             )}
@@ -771,7 +772,7 @@ export function InvestmentManager() {
           </form>
 
           {invLoading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={4} />
           ) : investmentsList.length === 0 ? (
             <p className="text-sm text-muted-foreground">Henüz yatırım eklenmedi.</p>
           ) : (
@@ -1214,7 +1215,7 @@ export function InvestmentManager() {
                         )}
 
                         {valuesLoading ? (
-                          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+                          <ListSkeleton rows={2} icon={false} />
                         ) : !values || values.length === 0 ? (
                           <p className="text-sm text-muted-foreground">Henüz değer girişi yok.</p>
                         ) : (
@@ -1358,7 +1359,7 @@ export function InvestmentManager() {
           </form>
 
           {typesLoading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={3} trailing={false} />
           ) : types.length === 0 ? (
             <p className="text-sm text-muted-foreground">Henüz tür eklenmedi.</p>
           ) : (

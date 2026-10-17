@@ -6,6 +6,7 @@ import { PageHeader, TabBar, useUrlTab, type TabDef } from "@/components/layout/
 import { TransactionManager } from "@/components/transactions/transaction-manager";
 import { CalendarView } from "@/components/calendar/calendar-view";
 import { RecurringRuleManager } from "@/components/transactions/recurring-rule-manager";
+import { PageSkeleton } from "@/components/ui/skeletons";
 
 const tabs = [
   { key: "liste", label: "Liste", icon: List },
@@ -31,7 +32,7 @@ function IslemlerInner() {
 
 export default function IslemlerPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+    <Suspense fallback={<PageSkeleton tabs={3} />}>
       <IslemlerInner />
     </Suspense>
   );

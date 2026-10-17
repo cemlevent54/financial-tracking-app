@@ -20,6 +20,7 @@ import {
   type PriceAlertInstrumentType,
 } from "@/lib/api/price-alerts";
 import { useAuth } from "@/lib/auth-context";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -168,7 +169,7 @@ export function PriceAlertManager() {
         </form>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ListSkeleton rows={2} />
         ) : alerts.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz alarm yok.</p>
         ) : (

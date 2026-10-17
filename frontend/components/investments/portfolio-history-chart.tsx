@@ -15,6 +15,7 @@ import { computeRange, type RangePreset } from "@/lib/date-range";
 import { analyticsApi, type PortfolioHistoryPoint } from "@/lib/api/analytics";
 import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
+import { ChartSkeleton } from "@/components/ui/skeletons";
 
 const TOTAL_KEY = "__total__";
 const NET_WORTH_KEY = "__net_worth__";
@@ -89,7 +90,7 @@ export function PortfolioHistoryChart() {
       </CardHeader>
       <CardContent className="space-y-3">
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ChartSkeleton height={320} />
         ) : chartData.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Bu aralıkta gösterilecek veri yok.

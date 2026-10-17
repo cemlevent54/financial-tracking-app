@@ -22,6 +22,7 @@ import { analyticsApi, type NetWorthPoint } from "@/lib/api/analytics";
 import { formatPct } from "@/lib/format";
 import { useCurrencyDisplay } from "@/lib/currency-display-context";
 import { useAuth } from "@/lib/auth-context";
+import { ChartSkeleton } from "@/components/ui/skeletons";
 
 export function NetWorthTrend() {
   const { accessToken } = useAuth();
@@ -58,7 +59,7 @@ export function NetWorthTrend() {
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ChartSkeleton height={220} />
         ) : chartData.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Trend göstermek için en az bir net varlık kaydı gerekli.

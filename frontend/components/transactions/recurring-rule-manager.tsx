@@ -31,6 +31,7 @@ import { categoriesApi, type Category } from "@/lib/api/categories";
 import { useConfirm } from "@/hooks/use-confirm";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -383,7 +384,7 @@ export function RecurringRuleManager() {
       <CardContent>
         <div className="overflow-x-auto">
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={3} />
           ) : rules.length === 0 ? (
             <p className="text-sm text-muted-foreground">Henüz tekrarlayan kural eklenmedi.</p>
           ) : (

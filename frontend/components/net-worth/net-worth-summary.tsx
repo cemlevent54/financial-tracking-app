@@ -18,6 +18,8 @@ import { netWorthApi, type NetWorthSnapshot } from "@/lib/api/net-worth";
 import { exchangeRatesApi, type ExchangeRate } from "@/lib/api/exchange-rates";
 import { ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth-context";
+import { StatGridSkeleton } from "@/components/ui/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -31,6 +33,7 @@ export function NetWorthSummary() {
   const [notFound, setNotFound] = useState(false);
 
   const [latestRate, setLatestRate] = useState<ExchangeRate | null>(null);
+  const [rateLoading, setRateLoading] = useState(true);
   const [rateForm, setRateForm] = useState({ rate: "", effective_date: todayISO() });
   const [savingRate, setSavingRate] = useState(false);
   const [showRateForm, setShowRateForm] = useState(false);
@@ -68,6 +71,8 @@ export function NetWorthSummary() {
       setLatestRate(res?.data ?? null);
     } catch {
       setLatestRate(null);
+    } finally {
+      setRateLoading(false);
     }
   }
 
@@ -141,7 +146,9 @@ export function NetWorthSummary() {
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-3 text-sm">
           <span className="text-muted-foreground">USDTRY kuru:</span>
-          {latestRate ? (
+          {rateLoading ? (
+            <Skeleton className="h-4 w-28" />
+          ) : latestRate ? (
             <span className="font-medium tabular-nums">
               {latestRate.rate.toLocaleString("tr-TR", { minimumFractionDigits: 2 })}
               <span className="ml-1 text-xs text-muted-foreground">
@@ -155,6 +162,7 @@ export function NetWorthSummary() {
             size="sm"
             variant="ghost"
             className="ml-auto"
+            disabled={rateLoading}
             onClick={() => setShowRateForm((v) => !v)}
           >
             {latestRate ? "Kuru Güncelle" : "Kur Gir"}
@@ -200,7 +208,7 @@ export function NetWorthSummary() {
         )}
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <StatGridSkeleton count={4} />
         ) : notFound || !snapshot ? (
           <p className="text-sm text-muted-foreground">
             Henüz net varlık hesaplanmadı. Önce bir USDTRY döviz kuru gir, sonra &quot;Şimdi

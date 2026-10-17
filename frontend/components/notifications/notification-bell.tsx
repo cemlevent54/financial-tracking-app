@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { notificationsApi, type Notification } from "@/lib/api/notifications";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 const typeIcons: Record<Notification["type"], typeof Bell> = {
   credit_card_due: CreditCard,
@@ -112,7 +113,7 @@ export function NotificationBell() {
         </div>
         <div className="max-h-[60vh] overflow-y-auto">
           {loading ? (
-            <p className="px-4 py-6 text-center text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={3} trailing={false} className="px-4" />
           ) : items.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">Henüz bildirim yok.</p>
           ) : (

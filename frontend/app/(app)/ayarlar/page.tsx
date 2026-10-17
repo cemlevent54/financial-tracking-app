@@ -9,6 +9,7 @@ import { PriceAlertManager } from "@/components/settings/price-alert-manager";
 import { ApiKeyManager } from "@/components/settings/api-key-manager";
 import { LLMKeyManager } from "@/components/settings/llm-key-manager";
 import { AuditLogView } from "@/components/settings/audit-log-view";
+import { PageSkeleton } from "@/components/ui/skeletons";
 
 const tabs = [
   { key: "kategoriler", label: "Kategoriler", icon: Tags },
@@ -43,7 +44,7 @@ function AyarlarInner() {
 
 export default function AyarlarPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+    <Suspense fallback={<PageSkeleton tabs={4} />}>
       <AyarlarInner />
     </Suspense>
   );

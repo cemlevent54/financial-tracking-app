@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { notificationsApi, type NotificationSettingsInput } from "@/lib/api/notifications";
 import { useAuth } from "@/lib/auth-context";
+import { FormSkeleton } from "@/components/ui/skeletons";
 
 const emptyForm: NotificationSettingsInput = {
   notify_days_before_due: 3,
@@ -123,7 +124,7 @@ export function NotificationSettings() {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <FormSkeleton fields={3} />
         ) : (
           <form onSubmit={onSave} className="space-y-4">
             <div className="space-y-2 sm:max-w-xs">

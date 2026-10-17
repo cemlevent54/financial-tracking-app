@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { calendarApi, type CalendarDays, type CalendarEntry } from "@/lib/api/calendar";
 import { useAuth } from "@/lib/auth-context";
+import { CalendarSkeleton } from "@/components/ui/skeletons";
 
 const monthNames = [
   "Ocak",
@@ -135,7 +136,7 @@ export function CalendarView() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <CalendarSkeleton />
           ) : (
             <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
               {weekDays.map((w) => (

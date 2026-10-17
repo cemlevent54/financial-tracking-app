@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { llmKeysApi, llmProviderLabels, type LLMKey, type LLMProvider } from "@/lib/api/ai-insights";
 import { useAuth } from "@/lib/auth-context";
+import { ListSkeleton } from "@/components/ui/skeletons";
 
 const selectClass =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -138,7 +139,7 @@ export function LLMKeyManager() {
         </form>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <ListSkeleton rows={2} />
         ) : keys.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz LLM anahtarı eklenmedi.</p>
         ) : (

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { aiInsightsApi, llmProviderLabels, type AIInsight } from "@/lib/api/ai-insights";
 import { useAuth } from "@/lib/auth-context";
+import { TextSkeleton } from "@/components/ui/skeletons";
 
 function fmtDate(s: string) {
   return new Date(s).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
@@ -80,7 +81,7 @@ export function AIInsightCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <TextSkeleton lines={5} />
         ) : !current ? (
           <p className="text-sm text-muted-foreground">
             Henüz yorum yok. Önce{" "}

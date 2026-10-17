@@ -20,6 +20,7 @@ import { dashboardApi, type DashboardSummary } from "@/lib/api/dashboard";
 import { computeRange, rangeLabel, type RangePreset } from "@/lib/date-range";
 import { useAuth } from "@/lib/auth-context";
 import { useCurrencyDisplay } from "@/lib/currency-display-context";
+import { DonutSkeleton, ListSkeleton, PageSkeleton } from "@/components/ui/skeletons";
 
 const DEFAULT_PRESET: RangePreset = "month";
 
@@ -84,12 +85,14 @@ function DashboardPageInner() {
       {/* İstatistik kartları */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
+          loading={loading}
           label="Net Varlık"
           value={summary?.current_net_worth_try ?? 0}
           icon={<Landmark className="h-4 w-4" />}
           accent="text-primary"
         />
         <StatCard
+          loading={loading}
           label="Gelir"
           value={summary?.total_income_try ?? 0}
           icon={<ArrowUpRight className="h-4 w-4" />}
@@ -102,6 +105,7 @@ function DashboardPageInner() {
           deltaTone="muted"
         />
         <StatCard
+          loading={loading}
           label="Gider"
           value={summary?.total_expense_try ?? 0}
           icon={<ArrowDownRight className="h-4 w-4" />}
@@ -114,6 +118,7 @@ function DashboardPageInner() {
           deltaTone="muted"
         />
         <StatCard
+          loading={loading}
           label="Net Nakit Akışı"
           value={summary?.net_cash_flow_try ?? 0}
           icon={<Wallet className="h-4 w-4" />}
@@ -141,7 +146,7 @@ function DashboardPageInner() {
             <CardDescription>{label} · kategoriye göre</CardDescription>
           </CardHeader>
           <CardContent>
-            <CategoryDonut data={summary?.expense_by_category ?? []} />
+            {loading ? <DonutSkeleton /> : <CategoryDonut data={summary?.expense_by_category ?? []} />}
           </CardContent>
         </Card>
       </div>
@@ -157,7 +162,7 @@ function DashboardPageInner() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+            <ListSkeleton rows={2} />
           ) : !summary || summary.upcoming_payments.length === 0 ? (
             <p className="text-sm text-muted-foreground">Yaklaşan ödeme yok.</p>
           ) : (
@@ -188,7 +193,7 @@ function DashboardPageInner() {
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Yükleniyor…</p>}>
+    <Suspense fallback={<PageSkeleton tabs={0} />}>
       <DashboardPageInner />
     </Suspense>
   );
