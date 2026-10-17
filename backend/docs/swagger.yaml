@@ -3,10 +3,24 @@ definitions:
   finans-app-backend_internal_http_response.APIResponse:
     properties:
       data: {}
+      error:
+        $ref: '#/definitions/finans-app-backend_internal_http_response.ErrorBody'
       message:
         type: string
       success:
         type: boolean
+    type: object
+  finans-app-backend_internal_http_response.ErrorBody:
+    properties:
+      code:
+        type: string
+      details:
+        additionalProperties: {}
+        type: object
+      module:
+        type: string
+      request_id:
+        type: string
     type: object
   internal_modules_accounts.accountReq:
     properties:

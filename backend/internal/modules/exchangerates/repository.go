@@ -3,13 +3,15 @@ package exchangerates
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrExchangeRateNotFound = errors.New("exchange rate not found")
+var ErrExchangeRateNotFound = apperr.Define("exchangerates.not_found", http.StatusNotFound, "exchange rate not found", "Döviz kuru bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, e *models.ExchangeRate) error

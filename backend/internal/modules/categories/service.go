@@ -2,15 +2,15 @@ package categories
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 
 	"github.com/google/uuid"
 )
 
 var (
-	ErrInvalidType  = errors.New("type must be 'income', 'expense' or 'transfer'")
-	ErrNameRequired = errors.New("name is required")
+	ErrInvalidType  = apperr.InvalidEnum.Field("type").With("allowed", "income, expense, transfer")
+	ErrNameRequired = apperr.Required.Field("name")
 )
 
 const defaultColorHex = "#94A3B8"

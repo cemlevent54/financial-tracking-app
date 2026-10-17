@@ -3,6 +3,7 @@ package dividends
 import (
 	"encoding/json"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -52,13 +53,13 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidAmount), errors.Is(err, ErrInvalidPerShare),
 		errors.Is(err, ErrInvalidCurrency), errors.Is(err, ErrPaymentDateRequired):
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err)
 	case errors.Is(err, ErrAlreadyRecorded):
-		response.Error(w, http.StatusConflict, err.Error())
+		response.Error(w, http.StatusConflict, err)
 	case errors.Is(err, ErrInvestmentNotFound), errors.Is(err, ErrDividendNotFound), errors.Is(err, ErrAccountNotFound):
-		response.Error(w, http.StatusNotFound, err.Error())
+		response.Error(w, http.StatusNotFound, err)
 	default:
-		response.InternalError(w, err)
+		response.Fail(w, err)
 	}
 }
 
@@ -85,22 +86,22 @@ func parseOptionalDate(s string) (*time.Time, error) {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	from, err := parseOptionalDate(r.URL.Query().Get("from"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid from, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("from"))
 		return
 	}
 	to, err := parseOptionalDate(r.URL.Query().Get("to"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid to, expected YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("to"))
 		return
 	}
 	list, err := h.svc.List(r.Context(), userID, from, to)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Dividends fetched")
@@ -119,28 +120,28 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	var req dividendReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 	invID, err := uuid.Parse(req.InvestmentID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid investment_id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("investment_id"))
 		return
 	}
 	payDate, err := time.Parse(dateLayout, req.PaymentDate)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "payment_date must be YYYY-MM-DD")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("payment_date"))
 		return
 	}
 	var exDate *time.Time
 	if req.ExDate != nil {
 		if exDate, err = parseOptionalDate(*req.ExDate); err != nil {
-			response.Error(w, http.StatusBadRequest, "ex_date must be YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("ex_date"))
 			return
 		}
 	}
@@ -148,7 +149,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if req.AccountID != nil && *req.AccountID != "" {
 		id, err := uuid.Parse(*req.AccountID)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid account_id")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("account_id"))
 			return
 		}
 		accountID = &id
@@ -182,12 +183,12 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid dividend id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 	if err := h.svc.Delete(r.Context(), id, userID); err != nil {
@@ -213,22 +214,22 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RecordCash(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid dividend id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("id"))
 		return
 	}
 	var req recordCashReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 	accountID, err := uuid.Parse(req.AccountID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid account_id")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidID.Field("account_id"))
 		return
 	}
 	d, err := h.svc.RecordCash(r.Context(), id, userID, accountID)
@@ -249,12 +250,12 @@ func (h *Handler) RecordCash(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) SyncUS(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 	n, err := h.svc.SyncUS(r.Context(), &userID)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, map[string]int{"inserted": n}, "Dividends synced")

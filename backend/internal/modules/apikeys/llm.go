@@ -2,9 +2,10 @@ package apikeys
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/secrets"
+	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
@@ -19,9 +20,9 @@ const (
 )
 
 var (
-	ErrInvalidProvider = errors.New("provider must be 'claude' or 'gemini'")
-	ErrLLMKeyRequired  = errors.New("api_key is required")
-	ErrLLMKeyNotFound  = errors.New("llm api key not found")
+	ErrInvalidProvider = apperr.InvalidEnum.Field("provider").With("allowed", "claude, gemini")
+	ErrLLMKeyRequired  = apperr.Required.Field("api_key")
+	ErrLLMKeyNotFound  = apperr.Define("apikeys.llm_key_not_found", http.StatusNotFound, "llm api key not found", "Yapay zeka anahtarı bulunamadı.")
 )
 
 func ValidProvider(p string) bool { return p == ProviderClaude || p == ProviderGemini }

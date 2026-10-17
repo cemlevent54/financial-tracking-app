@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"os"
 	"time"
@@ -16,9 +17,9 @@ import (
 )
 
 var (
-	ErrInvalidCredentials = errors.New("invalid email or password")
-	ErrTokenExpired       = errors.New("token expired")
-	ErrTokenInvalid       = errors.New("invalid token")
+	ErrInvalidCredentials = apperr.InvalidCredentials
+	ErrTokenExpired       = apperr.TokenExpired
+	ErrTokenInvalid       = apperr.TokenInvalid
 )
 
 type Service interface {

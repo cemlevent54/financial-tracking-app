@@ -2,18 +2,19 @@ package notifications
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/telegram"
 	"finans-app-backend/internal/secrets"
+	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
 )
 
 var (
-	ErrInvalidNotifyDays     = errors.New("notify_days_before_due must be zero or greater")
-	ErrTelegramNotConfigured = errors.New("telegram is not configured: set bot token and chat id first")
+	ErrInvalidNotifyDays     = apperr.MustBeNonNeg.Field("notify_days_before_due")
+	ErrTelegramNotConfigured = apperr.Define("notifications.telegram_not_configured", http.StatusBadRequest, "telegram is not configured: set bot token and chat id first", "Telegram ayarlı değil; önce bot token ve chat ID gir.")
 )
 
 // SettingsUpdate is a full update of the user's notification settings.

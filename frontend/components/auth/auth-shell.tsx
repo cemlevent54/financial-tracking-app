@@ -1,13 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
+import { LanguageToggle } from "@/components/language-toggle";
+import { useI18n } from "@/lib/i18n/i18n-context";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const points = [
-  "Gelir, gider, kredi kartı ve yatırım tek panelde",
-  "Her kayıt tarih damgalı — geçmişin hep korunur",
-  "Net varlığın zaman içinde nasıl büyüdüğünü gör",
-];
+const points: MessageKey[] = ["auth.point1", "auth.point2", "auth.point3"];
 
 export function AuthShell({
   title,
@@ -18,6 +19,7 @@ export function AuthShell({
   subtitle: string;
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       {/* Marka paneli */}
@@ -33,7 +35,7 @@ export function AuthShell({
           </Link>
           <div>
             <h2 className="max-w-sm font-display text-4xl font-semibold leading-tight tracking-tight">
-              Paranın tamamı, tek bir sakin ekranda.
+              {t("auth.tagline")}
             </h2>
             <ul className="mt-8 space-y-3">
               {points.map((p) => (
@@ -41,7 +43,7 @@ export function AuthShell({
                   <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                     <Check className="h-3 w-3" />
                   </span>
-                  {p}
+                  {t(p)}
                 </li>
               ))}
             </ul>
@@ -54,7 +56,8 @@ export function AuthShell({
 
       {/* Form paneli */}
       <div className="relative flex items-center justify-center p-6">
-        <div className="absolute right-6 top-6">
+        <div className="absolute right-6 top-6 flex items-center gap-1">
+          <LanguageToggle />
           <ModeToggle />
         </div>
         <div className="w-full max-w-sm">

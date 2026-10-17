@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -44,13 +45,13 @@ type registerReq struct {
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	var req registerReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
 	user, err := h.svc.Register(r.Context(), req.Email, req.Password, req.Name)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
@@ -74,7 +75,7 @@ type loginReq struct {
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -84,9 +85,9 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	accessToken, refreshToken, err := h.svc.Login(r.Context(), req.Email, req.Password, userAgent, ip)
 	if err != nil {
 		if err == ErrInvalidCredentials {
-			response.Error(w, http.StatusUnauthorized, "Invalid credentials")
+			response.Error(w, http.StatusUnauthorized, apperr.InvalidCredentials)
 		} else {
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}
@@ -114,7 +115,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("refresh_token")
 	if err != nil {
-		response.Error(w, http.StatusUnauthorized, "Refresh token missing")
+		response.Error(w, http.StatusUnauthorized, apperr.RefreshTokenMissing)
 		return
 	}
 
@@ -123,7 +124,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 	accessToken, newRefreshToken, err := h.svc.Refresh(r.Context(), cookie.Value, userAgent, ip)
 	if err != nil {
-		response.Error(w, http.StatusUnauthorized, "Invalid or expired refresh token")
+		response.Error(w, http.StatusUnauthorized, apperr.RefreshTokenInvalid)
 		return
 	}
 
@@ -175,19 +176,19 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	userIDStr, ok := r.Context().Value(middleware.UserIDKey).(string)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	uid, err := uuid.Parse(userIDStr)
 	if err != nil {
-		response.Error(w, http.StatusUnauthorized, "Invalid user ID")
+		response.Error(w, http.StatusUnauthorized, apperr.TokenInvalid)
 		return
 	}
 
 	user, err := h.svc.Me(r.Context(), uid)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 

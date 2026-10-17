@@ -2,7 +2,7 @@ package debts
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"strings"
 	"time"
@@ -11,10 +11,10 @@ import (
 )
 
 var (
-	ErrNameRequired    = errors.New("name is required")
-	ErrInvalidType     = errors.New("debt_type must be 'loan' or 'personal'")
-	ErrInvalidCurrency = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidBalance  = errors.New("balance must be zero or greater")
+	ErrNameRequired    = apperr.Required.Field("name")
+	ErrInvalidType     = apperr.InvalidEnum.Field("debt_type").With("allowed", "loan, personal")
+	ErrInvalidCurrency = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidBalance  = apperr.MustBeNonNeg.Field("balance")
 )
 
 const defaultCurrency = "TRY"

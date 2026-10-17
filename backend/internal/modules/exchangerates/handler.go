@@ -2,6 +2,7 @@ package exchangerates
 
 import (
 	"encoding/json"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/response"
 	"net/http"
 	"time"
@@ -29,7 +30,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	currencyPair := r.URL.Query().Get("currency_pair")
 	list, err := h.svc.List(r.Context(), currencyPair)
 	if err != nil {
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, list, "Exchange rates fetched")
@@ -49,10 +50,10 @@ func (h *Handler) Latest(w http.ResponseWriter, r *http.Request) {
 	e, err := h.svc.Latest(r.Context(), currencyPair)
 	if err != nil {
 		if err == ErrExchangeRateNotFound {
-			response.Error(w, http.StatusNotFound, "Exchange rate not found")
+			response.Error(w, http.StatusNotFound, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 	response.OK(w, e, "Latest exchange rate fetched")
@@ -77,7 +78,7 @@ type exchangeRateReq struct {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var req exchangeRateReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidJSON)
 		return
 	}
 
@@ -86,7 +87,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		var err error
 		effectiveDate, err = time.Parse(dateLayout, req.EffectiveDate)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid effective_date, expected YYYY-MM-DD")
+			response.Error(w, http.StatusBadRequest, apperr.InvalidDate.Field("effective_date"))
 			return
 		}
 	}
@@ -95,9 +96,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err {
 		case ErrInvalidRate, ErrEffectiveDateRequired:
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 		default:
-			response.InternalError(w, err)
+			response.Fail(w, err)
 		}
 		return
 	}

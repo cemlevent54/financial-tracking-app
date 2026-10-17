@@ -5,14 +5,14 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-var ErrNameRequired = errors.New("name is required")
+var ErrNameRequired = apperr.Required.Field("name")
 
 const keyPrefixLen = 14
 

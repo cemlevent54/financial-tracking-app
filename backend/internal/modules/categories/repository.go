@@ -3,14 +3,16 @@ package categories
 import (
 	"context"
 	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrCategoryNotFound = errors.New("category not found")
+var ErrCategoryNotFound = apperr.Define("categories.not_found", http.StatusNotFound, "category not found", "Kategori bulunamadı.")
 
 type Repository interface {
 	Create(ctx context.Context, c *models.Category) error

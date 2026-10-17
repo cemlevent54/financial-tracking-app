@@ -2,7 +2,7 @@ package creditcards
 
 import (
 	"context"
-	"errors"
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"time"
 
@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	ErrNameRequired    = errors.New("name is required")
-	ErrInvalidCurrency = errors.New("currency must be 'TRY' or 'USD'")
-	ErrInvalidStatus   = errors.New("status must be 'pending' or 'paid'")
-	ErrInvalidDay      = errors.New("day must be between 1 and 31")
+	ErrNameRequired    = apperr.Required.Field("name")
+	ErrInvalidCurrency = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidStatus   = apperr.InvalidEnum.Field("status").With("allowed", "pending, paid")
+	ErrInvalidDay      = apperr.OutOfRange.Field("day").With("min", 1).With("max", 31)
 )
 
 const (

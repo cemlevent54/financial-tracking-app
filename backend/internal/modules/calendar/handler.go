@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/http/middleware"
 	"finans-app-backend/internal/http/response"
 	"net/http"
@@ -42,29 +43,29 @@ func userIDFromContext(r *http.Request) (uuid.UUID, bool) {
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r)
 	if !ok {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, apperr.Unauthorized)
 		return
 	}
 
 	q := r.URL.Query()
 	year, err := strconv.Atoi(q.Get("year"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid year")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidValue.Field("year"))
 		return
 	}
 	month, err := strconv.Atoi(q.Get("month"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid month")
+		response.Error(w, http.StatusBadRequest, apperr.InvalidValue.Field("month"))
 		return
 	}
 
 	days, err := h.svc.Build(r.Context(), userID, year, month)
 	if err != nil {
 		if err == ErrInvalidMonth {
-			response.Error(w, http.StatusBadRequest, err.Error())
+			response.Error(w, http.StatusBadRequest, err)
 			return
 		}
-		response.InternalError(w, err)
+		response.Fail(w, err)
 		return
 	}
 
