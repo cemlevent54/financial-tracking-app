@@ -9,6 +9,7 @@ Kişisel finans uygulaması — Next.js (`frontend/`) + Go (`backend/`) + Postgr
 - Şema değişikliği yalnızca yeni migration ile (`backend/infrastructure/db/migrations/0000NN_*.{up,down}.sql`); mevcut migration'lar düzenlenmez.
 - Kullanıcıya ait üçüncü taraf sırlar (bot token, LLM anahtarı) API yanıtlarında asla dönmez; geri çağrılması gerekenler `internal/secrets` ile şifreli saklanır.
 - Para birimleri: hesaplamalar TRY bazlıdır; USD çevrimleri her yerde `exchange_rates` (USDTRY) üzerinden yapılır. Kur yoksa tahmin yazılmaz (hata ya da `missing_usd_rate`).
+- Commit mesajları ve branch adları `git-conventions` yeteneğine uyar (kısa İngilizce, scope'suz, task kodsuz). Geçmişteki `feat(scope): Türkçe` biçimi artık kullanılmaz; geçmiş desenine bakılmaz.
 
 ## Komutlar
 
