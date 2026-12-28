@@ -140,12 +140,13 @@ export function InvestmentList({
 
               return (
                 <li key={inv.id} className="py-3">
-                  <div className="flex flex-wrap items-center gap-3">
+                  {/* Dar ekranda ad tam satır kaplar; tutar ve düğmeler alt satıra iner. */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-y-3">
                     <button
                       type="button"
                       onClick={() => toggleExpand(inv)}
                       aria-expanded={expanded}
-                      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-left"
+                      className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-left sm:w-auto sm:flex-1"
                     >
                       <span
                         className="h-3 w-3 shrink-0 rounded-full"
@@ -172,7 +173,7 @@ export function InvestmentList({
                         {formatMoney(latestValue, valueCurrency)}
                       </span>
                     )}
-                    <div className="flex gap-1">
+                    <div className="ml-auto flex gap-1">
                       <Button
                         size="icon"
                         variant="ghost"
