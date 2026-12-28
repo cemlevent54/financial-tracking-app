@@ -4444,6 +4444,10 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "pricing_class": {
+                    "description": "PricingClass: hisse | fon | doviz | altin, \"\" = elle. PUT'ta gönderilmezse\n(null) mevcut değer korunur.",
+                    "type": "string"
                 }
             }
         },

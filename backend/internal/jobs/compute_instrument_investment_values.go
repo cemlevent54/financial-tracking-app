@@ -20,23 +20,13 @@ import (
 // available, or (for US) no USDTRY rate exists — no guess is written.
 func ComputeInstrumentInvestmentValues(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
 	rows, err := db.Query(ctx, `
-		SELECT i.id, i.symbol_code, i.instrument_market,
-		       CASE
-		           WHEN LOWER(it.name) LIKE '%hisse%' THEN 'hisse'
-		           WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon'
-		           WHEN LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%' THEN 'doviz'
-		           WHEN LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%' THEN 'altin'
-		       END
+		SELECT i.id, i.symbol_code, i.instrument_market, it.pricing_class
 		FROM investments i
 		JOIN investment_types it ON it.id = i.investment_type_id
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market IN ('TR', 'US')
-		  AND (
-		      LOWER(it.name) LIKE '%hisse%' OR LOWER(it.name) LIKE '%fon%'
-		      OR LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%'
-		      OR LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%'
-		  )
+		  AND it.pricing_class IS NOT NULL
 	`)
 	if err != nil {
 		return err

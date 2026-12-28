@@ -16,14 +16,13 @@ import (
 // and upserts instrument_prices for the ones that match (Currency='USD', Source='finnhub').
 func FetchUSStockPrices(ctx context.Context, db *pgxpool.Pool) error {
 	rows, err := db.Query(ctx, `
-		SELECT DISTINCT i.symbol_code, 
-		       CASE WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon' ELSE 'hisse' END as instr_type
+		SELECT DISTINCT i.symbol_code, it.pricing_class
 		FROM investments i
 		JOIN investment_types it ON it.id = i.investment_type_id
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market = 'US'
-		  AND (LOWER(it.name) LIKE '%hisse%' OR LOWER(it.name) LIKE '%fon%')
+		  AND it.pricing_class IN ('hisse', 'fon')
 	`)
 	if err != nil {
 		return err

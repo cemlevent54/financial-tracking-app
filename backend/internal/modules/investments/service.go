@@ -18,6 +18,7 @@ var (
 	ErrNameRequired           = apperr.Required.Field("name")
 	ErrColorHexRequired       = apperr.Required.Field("color_hex")
 	ErrInvalidCurrency        = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidPricingClass    = apperr.InvalidEnum.Field("pricing_class").With("allowed", "hisse, fon, doviz, altin")
 	ErrInvestmentTypeRequired = apperr.Required.Field("investment_type_id")
 	ErrInvalidValue           = apperr.MustBePositive.Field("value")
 
@@ -27,7 +28,7 @@ var (
 	ErrInvalidInstrumentMarket    = apperr.InvalidEnum.Field("instrument_market").With("allowed", "TR, US")
 	ErrSymbolCodeRequired         = apperr.Define("investments.symbol_code_required", http.StatusBadRequest, "this investment has no symbol_code; unit transactions are only for stock/fund investments", "Bu yatırımın sembol kodu yok; adet hareketi yalnızca hisse/fon yatırımlarında kullanılır.")
 	ErrInvalidQuantityDelta       = apperr.MustNotBeZero.Field("quantity_delta")
-	ErrNotInstrumentBacked        = apperr.Define("investments.not_instrument_backed", http.StatusBadRequest, "investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing", "Otomatik fiyatlama için yatırım türü Hisse, Fon, Döviz veya Altın olmalı.")
+	ErrNotInstrumentBacked        = apperr.Define("investments.not_instrument_backed", http.StatusBadRequest, "the investment type has no pricing class; select one for automatic pricing", "Otomatik fiyatlama için yatırım türünün fiyatlama sınıfı seçilmeli (Ayarlar > Kategoriler).")
 	ErrNoQuantity                 = apperr.Define("investments.no_quantity", http.StatusBadRequest, "no unit transactions recorded yet for this investment", "Bu yatırım için henüz adet hareketi yok.")
 	ErrPriceNotAvailable          = apperr.Define("investments.price_not_available", http.StatusBadRequest, "symbol_code was not found in the live CollectAPI price list", "Sembol kodu canlı fiyat listesinde bulunamadı.")
 	// ErrExchangeRateUnavailable is returned for US-market instruments when no
@@ -40,9 +41,11 @@ const defaultCurrency = "TRY"
 const manualSource = "manual"
 
 type Service interface {
-	CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error)
+	CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error)
 	ListTypes(ctx context.Context, userID uuid.UUID) ([]models.InvestmentType, error)
-	UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error)
+	// UpdateType keeps the stored pricing class when pricingClass is nil and
+	// clears it (priced by hand) when it is "".
+	UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error)
 
 	Create(ctx context.Context, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, symbolCode, instrumentMarket, note *string) (*models.Investment, error)
 	List(ctx context.Context, userID uuid.UUID) ([]models.Investment, error)
@@ -142,19 +145,40 @@ func validateSymbolMarket(symbolCode, instrumentMarket *string) error {
 	return nil
 }
 
-func (s *investmentService) CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error) {
+func validPricingClass(c string) bool {
+	return c == "hisse" || c == "fon" || c == "doviz" || c == "altin"
+}
+
+// normalizePricingClass maps nil and "" to nil (priced by hand) and rejects
+// unknown classes.
+func normalizePricingClass(c *string) (*string, error) {
+	if c == nil || *c == "" {
+		return nil, nil
+	}
+	if !validPricingClass(*c) {
+		return nil, ErrInvalidPricingClass
+	}
+	return c, nil
+}
+
+func (s *investmentService) CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error) {
 	if name == "" {
 		return nil, ErrNameRequired
 	}
 	if colorHex == "" {
 		return nil, ErrColorHexRequired
 	}
+	class, err := normalizePricingClass(pricingClass)
+	if err != nil {
+		return nil, err
+	}
 
 	t := &models.InvestmentType{
-		ID:       uuid.New(),
-		UserID:   userID,
-		Name:     name,
-		ColorHex: colorHex,
+		ID:           uuid.New(),
+		UserID:       userID,
+		Name:         name,
+		ColorHex:     colorHex,
+		PricingClass: class,
 	}
 	if err := s.repo.CreateType(ctx, t); err != nil {
 		return nil, err
@@ -166,21 +190,26 @@ func (s *investmentService) ListTypes(ctx context.Context, userID uuid.UUID) ([]
 	return s.repo.ListTypesByUser(ctx, userID)
 }
 
-func (s *investmentService) UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error) {
+func (s *investmentService) UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error) {
 	if name == "" {
 		return nil, ErrNameRequired
 	}
 	if colorHex == "" {
 		return nil, ErrColorHexRequired
 	}
+	class, err := normalizePricingClass(pricingClass)
+	if err != nil {
+		return nil, err
+	}
 
 	t := &models.InvestmentType{
-		ID:       id,
-		UserID:   userID,
-		Name:     name,
-		ColorHex: colorHex,
+		ID:           id,
+		UserID:       userID,
+		Name:         name,
+		ColorHex:     colorHex,
+		PricingClass: class,
 	}
-	if err := s.repo.UpdateType(ctx, t); err != nil {
+	if err := s.repo.UpdateType(ctx, t, pricingClass != nil); err != nil {
 		return nil, err
 	}
 	return t, nil
@@ -380,10 +409,7 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	if err != nil {
 		return nil, err
 	}
-	switch instrumentType {
-	case "hisse", "fon", "doviz", "altin":
-		// desteklenen tipler
-	default:
+	if !validPricingClass(instrumentType) {
 		return nil, ErrNotInstrumentBacked
 	}
 

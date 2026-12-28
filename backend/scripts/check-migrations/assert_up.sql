@@ -37,3 +37,12 @@ SELECT pg_temp.assert_same('hatırlatma günü ve users.updated_at',
     $$SELECT u.id, COALESCE(ns.notify_days_before_due, 3), u.updated_at
       FROM legacy.users u LEFT JOIN legacy.notification_settings ns ON ns.user_id = u.id$$,
     $$SELECT id, notify_days_before_due::int, updated_at FROM users$$);
+
+-- 000044: fiyatlama sınıfı eski ad kuralıyla doldu; türler başka bir şey kaybetmedi
+SELECT pg_temp.assert_same('fiyatlama sınıfı',
+    $$SELECT * FROM (VALUES ('TR Hisse', 'hisse'), ('ABD HİSSE/ETF', 'hisse'), ('Yatırım Fonu', 'fon'), ('DÖVİZ', 'doviz'),
+             ('doviz hesabı', 'doviz'), ('ALTIN', 'altin'), ('altin', 'altin'), ('ABD ETF', NULL), ('Kripto', NULL)) v$$,
+    $$SELECT name, pricing_class FROM investment_types$$);
+SELECT pg_temp.assert_same('yatırım türleri',
+    $$SELECT id, user_id, name, color_hex, created_at FROM legacy.investment_types$$,
+    $$SELECT id, user_id, name, color_hex, created_at FROM investment_types$$);

@@ -22,7 +22,9 @@ var (
 type Repository interface {
 	CreateType(ctx context.Context, t *models.InvestmentType) error
 	ListTypesByUser(ctx context.Context, userID uuid.UUID) ([]models.InvestmentType, error)
-	UpdateType(ctx context.Context, t *models.InvestmentType) error
+	// UpdateType updates name and color; pricing_class only when setPricing is
+	// true (nil then clears it). t.PricingClass is set to the stored value.
+	UpdateType(ctx context.Context, t *models.InvestmentType, setPricing bool) error
 
 	Create(ctx context.Context, inv *models.Investment) error
 	ListByUser(ctx context.Context, userID uuid.UUID) ([]models.Investment, error)
@@ -41,8 +43,8 @@ type Repository interface {
 	// SumQuantity returns the current held quantity: the sum of all
 	// quantity_delta rows for the investment (0 if none exist yet).
 	SumQuantity(ctx context.Context, investmentID uuid.UUID) (float64, error)
-	// GetInstrumentType returns the lowercase investment_types.name for the
-	// given investment — used to route price lookups to 'hisse' or 'fon'.
+	// GetInstrumentType returns the pricing_class of the investment's type, or
+	// "" when the type is priced by hand.
 	GetInstrumentType(ctx context.Context, investmentID uuid.UUID) (string, error)
 	// UpsertAutoValue writes an automatically computed value for today:
 	// updates the existing source='auto' row for this investment+date if one
@@ -60,12 +62,14 @@ func NewRepository(db *pgxpool.Pool) Repository {
 }
 
 func (r *investmentRepository) CreateType(ctx context.Context, t *models.InvestmentType) error {
-	q := `INSERT INTO investment_types (id, user_id, name, color_hex) VALUES ($1,$2,$3,$4) RETURNING created_at`
-	return r.db.QueryRow(ctx, q, t.ID, t.UserID, t.Name, t.ColorHex).Scan(&t.CreatedAt)
+	q := `INSERT INTO investment_types (id, user_id, name, color_hex, pricing_class)
+	      VALUES ($1,$2,$3,$4,$5) RETURNING created_at`
+	return r.db.QueryRow(ctx, q, t.ID, t.UserID, t.Name, t.ColorHex, t.PricingClass).Scan(&t.CreatedAt)
 }
 
 func (r *investmentRepository) ListTypesByUser(ctx context.Context, userID uuid.UUID) ([]models.InvestmentType, error) {
-	q := `SELECT id, user_id, name, color_hex, created_at FROM investment_types WHERE user_id = $1 ORDER BY name ASC`
+	q := `SELECT id, user_id, name, color_hex, pricing_class, created_at
+	      FROM investment_types WHERE user_id = $1 ORDER BY name ASC`
 	rows, err := r.db.Query(ctx, q, userID)
 	if err != nil {
 		return nil, err
@@ -75,7 +79,7 @@ func (r *investmentRepository) ListTypesByUser(ctx context.Context, userID uuid.
 	list := []models.InvestmentType{}
 	for rows.Next() {
 		var t models.InvestmentType
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.ColorHex, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.ColorHex, &t.PricingClass, &t.CreatedAt); err != nil {
 			return nil, err
 		}
 		list = append(list, t)
@@ -83,16 +87,15 @@ func (r *investmentRepository) ListTypesByUser(ctx context.Context, userID uuid.
 	return list, rows.Err()
 }
 
-func (r *investmentRepository) UpdateType(ctx context.Context, t *models.InvestmentType) error {
-	q := `UPDATE investment_types SET name = $1, color_hex = $2 WHERE id = $3 AND user_id = $4`
-	cmd, err := r.db.Exec(ctx, q, t.Name, t.ColorHex, t.ID, t.UserID)
-	if err != nil {
-		return err
-	}
-	if cmd.RowsAffected() == 0 {
+func (r *investmentRepository) UpdateType(ctx context.Context, t *models.InvestmentType, setPricing bool) error {
+	q := `UPDATE investment_types SET name = $1, color_hex = $2,
+	          pricing_class = CASE WHEN $3::boolean THEN $4::text ELSE pricing_class END
+	      WHERE id = $5 AND user_id = $6 RETURNING pricing_class`
+	err := r.db.QueryRow(ctx, q, t.Name, t.ColorHex, setPricing, t.PricingClass, t.ID, t.UserID).Scan(&t.PricingClass)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrInvestmentTypeNotFound
 	}
-	return nil
+	return err
 }
 
 func (r *investmentRepository) Create(ctx context.Context, inv *models.Investment) error {
@@ -264,26 +267,14 @@ func (r *investmentRepository) SumQuantity(ctx context.Context, investmentID uui
 	return total, err
 }
 
-// GetInstrumentType classifies the investment's type name as 'hisse', 'fon',
-// 'doviz' or 'altin' by substring match (case-insensitive, Turkish
-// diacritics optional) — so "Hisse Senedi", "BIST Hisse", "Yatırım Fonu",
-// "Döviz"/"Doviz", "Altın"/"Altin" etc. are all recognized, not just an
-// exact name. Falls back to the raw lowercased name (which the caller then
-// rejects) if nothing matches.
 func (r *investmentRepository) GetInstrumentType(ctx context.Context, investmentID uuid.UUID) (string, error) {
-	var name string
-	q := `SELECT CASE
-	          WHEN LOWER(it.name) LIKE '%hisse%' THEN 'hisse'
-	          WHEN LOWER(it.name) LIKE '%fon%' THEN 'fon'
-	          WHEN LOWER(it.name) LIKE '%döviz%' OR LOWER(it.name) LIKE '%doviz%' THEN 'doviz'
-	          WHEN LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%' THEN 'altin'
-	          ELSE LOWER(it.name)
-	      END
+	var class string
+	q := `SELECT COALESCE(it.pricing_class, '')
 	      FROM investments i
 	      JOIN investment_types it ON it.id = i.investment_type_id
 	      WHERE i.id = $1`
-	err := r.db.QueryRow(ctx, q, investmentID).Scan(&name)
-	return name, err
+	err := r.db.QueryRow(ctx, q, investmentID).Scan(&class)
+	return class, err
 }
 
 func (r *investmentRepository) UpsertAutoValue(ctx context.Context, investmentID uuid.UUID, value float64, valueDate time.Time) (*models.InvestmentValue, error) {

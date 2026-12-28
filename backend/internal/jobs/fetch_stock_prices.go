@@ -23,7 +23,7 @@ func FetchStockPrices(ctx context.Context, db *pgxpool.Pool) error {
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market = 'TR'
-		  AND LOWER(it.name) LIKE '%hisse%'
+		  AND it.pricing_class = 'hisse'
 	`)
 	if err != nil {
 		return err

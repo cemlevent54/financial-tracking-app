@@ -178,7 +178,7 @@ npm run dev
 
 Open `http://localhost:8000`, create an account and start adding your accounts and investments.
 
-> 💡 _For investments to be priced automatically, their type name must include "Hisse", "Fon", "Döviz" or "Altın" (e.g. "ABD Hisse/ETF"). You can manage investment types under Settings › Categories._
+> 💡 _For investments to be priced automatically, their investment type needs a pricing class ("Fiyatlama": Hisse, Fon, Döviz or Altın) and the investment needs a symbol code. Types set to "Elle" are valued by hand. You can manage investment types under Settings › Categories._
 
 ---
 

@@ -222,6 +222,11 @@ definitions:
         type: string
       name:
         type: string
+      pricing_class:
+        description: |-
+          PricingClass: hisse | fon | doviz | altin, "" = elle. PUT'ta gönderilmezse
+          (null) mevcut değer korunur.
+        type: string
     type: object
   internal_modules_investments.investmentValueReq:
     properties:

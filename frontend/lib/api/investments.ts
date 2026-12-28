@@ -1,17 +1,23 @@
 import { fetchClient } from "./client";
 import type { Account } from "./accounts";
 
+/** Otomatik fiyatlama kaynağı; null ise değer elle girilir. */
+export type PricingClass = "hisse" | "fon" | "doviz" | "altin";
+
 export interface InvestmentType {
   id: string;
   user_id: string;
   name: string;
   color_hex: string;
+  pricing_class: PricingClass | null;
   created_at: string;
 }
 
 export interface InvestmentTypeInput {
   name: string;
   color_hex: string;
+  /** "" = elle. Güncellemede gönderilmezse mevcut değer korunur. */
+  pricing_class?: PricingClass | "";
 }
 
 export interface ComputeTask {

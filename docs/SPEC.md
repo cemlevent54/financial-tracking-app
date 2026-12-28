@@ -250,8 +250,9 @@ Güncel borç = en son (`snapshot_date`, `entered_at`) satırı. Borç güncelle
 |---|---|---|
 | id | UUID PK | |
 | user_id | UUID FK → users | |
-| name | TEXT NOT NULL | **Otomatik fiyatlama sınıfı bu addan çıkarılır** (bkz. §8.6) |
+| name | TEXT NOT NULL | |
 | color_hex | TEXT NOT NULL | |
+| pricing_class | TEXT NULL CHECK IN ('hisse','fon','doviz','altin') | 000044; otomatik fiyatlama sınıfı, NULL = elle (bkz. §8.6) |
 | created_at | TIMESTAMPTZ | |
 
 #### `investments`
@@ -440,6 +441,7 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | 000041 | `llm_api_keys`, `notification_settings` → `user_integrations` + `users.notify_days_before_due` (geri alınırsa `email_enabled`/`push_enabled` FALSE döner) |
 | 000042 | `background_jobs` kaldırıldı (geri alınırsa boş tablo) |
 | 000043 | `notifications.channel/scheduled_for/sent_at` ve `accounts.account_type` kaldırıldı (geri alınırsa varsayılan değerlerle döner) |
+| 000044 | `investment_types.pricing_class`; mevcut türler eski ad kuralıyla dolduruldu (adında sırayla `hisse`, `fon`, `döviz`/`doviz`, `altın`/`altin` geçen; hiçbiri yoksa NULL) |
 
 ---
 
@@ -678,17 +680,18 @@ Kasadan yatırıma (veya tersine) giden para gelir ya da gider değildir; `trans
 Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending` olarak üretilir; ileri tarihli işlem önceden oluşturulmaz. Üretim idempotenttir.
 
 ### 8.6 Otomatik Fiyatlama
-`symbol_code`'u dolu yatırımlar otomatik fiyatlanır.
-- **Fiyatlama sınıfı yatırım türünün adından çıkarılır** (büyük/küçük harf ve Türkçe karakter duyarsız):
+`symbol_code`'u dolu ve türünün fiyatlama sınıfı seçili yatırımlar otomatik fiyatlanır.
+- **Fiyatlama sınıfı yatırım türünde seçilir** (`investment_types.pricing_class`, Yatırım Türleri formundaki "Fiyatlama"). Türün adı fiyatlamayı etkilemez.
 
-  | Tür adında geçen | Sınıf | Kaynak |
+  | Sınıf | Formda | Kaynak |
   |---|---|---|
-  | `hisse` | hisse | CollectAPI (TR) / Finnhub (US) |
-  | `fon` | fon | Fonoloji |
-  | `döviz` / `doviz` | doviz | CollectAPI |
-  | `altın` / `altin` | altin | CollectAPI |
+  | `hisse` | Hisse | CollectAPI (TR) / Finnhub (US; ETF dahil) |
+  | `fon` | Fon | Fonoloji (TR) / Finnhub (US) |
+  | `doviz` | Döviz | CollectAPI |
+  | `altin` | Altın | CollectAPI |
+  | NULL | Elle | — |
 
-  Bu kelimelerden birini içermeyen bir tür (ör. "ABD ETF") otomatik fiyatlanmaz ve "Şimdi Hesapla" hata verir. ETF'ler için tür adı örneğin "ABD Hisse/ETF" olmalıdır (kalıcı çözüm: §10).
+  Sınıfı olmayan bir türde "Şimdi Hesapla" `investments.not_instrument_backed` hatası verir. `PUT /investment-types/{id}` gövdesinde `pricing_class` gönderilmezse mevcut değer korunur, `""` ise temizlenir.
 - **Değer:** güncel adet × fiyat. US fiyatları USD'dir ve USDTRY ile TRY'ye çevrilip kaydedilir; kur yoksa değer yazılmaz.
 - **"Şimdi Hesapla":** Her zaman canlı fiyat çeker ve fiyatı `instrument_prices`'a da yazar. "Tümünü Hesapla" asenkron çalışır; ilerlemesi sorgulanabilir. Görev durumu API sürecinin belleğindedir: tamamlananlar 30 dk, takılı kalanlar 24 saat sonra temizlenir; birden çok API instance'ı ya da yeniden başlatma durumu paylaşmaz.
 
@@ -731,7 +734,6 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ## 10. Açık İşler ve Gelecek Fazlar
 
 ### 10.1 Bilinen Açık İşler
-- **Fiyatlama sınıfının tür adına bağlı olması:** "ABD ETF" gibi adlar sessizce dışarıda kalıyor. Yatırım türü kaydında fiyatlama sınıfı (hisse/fon/döviz/altın/yok) açıkça seçtirilmeli (yeni migration + tür formu).
 - **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları) henüz `t()` ile çevrilmedi.
 
 ### 10.2 Faz 3 — Bildirim Gönderimi ve Harici Erişim

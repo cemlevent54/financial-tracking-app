@@ -45,6 +45,7 @@ var Fields = map[string]FieldLabel{
 	"notify_days_before_due": {"Reminder days", "Hatırlatma günü"},
 	"payment_date":           {"Payment date", "Ödeme tarihi"},
 	"per_share":              {"Per-share amount", "Hisse başı tutar"},
+	"pricing_class":          {"Pricing class", "Fiyatlama sınıfı"},
 	"provider":               {"Provider", "Sağlayıcı"},
 	"quantity_delta":         {"Quantity change", "Adet değişimi"},
 	"rate":                   {"Rate", "Kur"},

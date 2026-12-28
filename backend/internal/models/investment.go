@@ -7,11 +7,14 @@ import (
 )
 
 type InvestmentType struct {
-	ID        uuid.UUID `json:"id"`
-	UserID    uuid.UUID `json:"user_id"`
-	Name      string    `json:"name"`
-	ColorHex  string    `json:"color_hex"`
-	CreatedAt time.Time `json:"created_at"`
+	ID       uuid.UUID `json:"id"`
+	UserID   uuid.UUID `json:"user_id"`
+	Name     string    `json:"name"`
+	ColorHex string    `json:"color_hex"`
+	// PricingClass is the automatic pricing source: hisse | fon | doviz | altin,
+	// or nil when values are entered by hand.
+	PricingClass *string   `json:"pricing_class"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type Investment struct {
