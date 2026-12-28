@@ -509,6 +509,7 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 - Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration -p 1 ./...`. `TEST_DATABASE_URL` boş bir test veritabanı olmalıdır (demo kullanıcısını sıfırlar, örnek fiyat ekler).
 - Frontend: `npm test` (Node test runner) — kur çevrimi, API hata çevirisi ve cümle taslağının forma çevrilmesi.
 - CI (`.github/workflows/ci.yml`): backend (build, vet, test, `check-migrations`, integration testleri), frontend (tsc, test, build) ve `docker compose` ile açılan demoya karşı duman testi (`e2e/`). Gizli değişken kullanmaz.
+- Eval: `EVAL_GEMINI_API_KEY=... go test -tags eval -run TestEval ./internal/modules/quickadd` — cümleyle eklemeyi 30 cümlede gerçek modelle ölçer (ücretli, CI'da çalışmaz; anahtar yoksa atlanır). Sonuç: `docs/evals/quick-add.md`.
 - Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
 
 ### 3.5 Demo Modu ve Örnek Veri
@@ -796,7 +797,7 @@ financial-tracking-app/
 ├── backend/      # Go — cmd/, internal/, infrastructure/, docs/
 ├── e2e/          # Playwright duman testi (kendi package.json'u)
 ├── e2e/          # Playwright duman testi
-├── docs/SPEC.md  # Bu doküman
+├── docs/         # SPEC.md (bu doküman), evals/ (model değerlendirmeleri)
 ├── docker-compose.yml  # Anahtarsız yerel demo (§3.5)
 ├── .github/workflows/  # CI (§3.4)
 ├── README.md     # Tanıtım ve kurulum
