@@ -21,6 +21,7 @@ Try it with sample data, no API keys: `docker compose up --build` ([quick start]
 - 🚀 [Installation Instructions](#installation-instructions)
 - 📂 [Complete Folder Structure](#complete-folder-structure)
 - 👥 [Contributors](#contributors)
+- 📄 [License](#license)
 
 ---
 
@@ -263,3 +264,11 @@ financial-tracking-app/
 - 📧 [cemlevent54@gmail.com](mailto:cemlevent54@gmail.com)
 
 Feel free to reach out for questions, collaboration or feedback.
+
+---
+
+### License
+
+---
+
+Released under the [MIT License](LICENSE).
