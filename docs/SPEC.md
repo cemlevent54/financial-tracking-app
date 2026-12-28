@@ -732,7 +732,7 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 `manual` modda ilerleme kullanıcının girdiği tutardır. `net_worth`, `portfolio` ve `cash` modlarında ilerleme güncel verilerden canlı hesaplanır.
 
 ### 8.9 Cümleyle İşlem Ekleme
-"dün migros 450 tl kartla" gibi bir cümle (1-300 karakter) `POST /transactions/parse` ile işlem taslağına çevrilir. **Uç hiçbir şey kaydetmez;** taslak formu doldurur, kayıt kullanıcı onayıyla `POST /transactions` üzerinden yapılır.
+"dün migros 450 tl kartla" gibi bir cümle (1-300 karakter) `POST /transactions/parse` ile işlem taslağına çevrilir. **Uç hiçbir şey kaydetmez;** taslak formu doldurur, kayıt kullanıcı onayıyla `POST /transactions` üzerinden yapılır. Bu yüzden çağrı `audit_logs`'a da yazılmaz.
 - Kullanıcının kendi LLM anahtarı kullanılır (yoksa `quickadd.no_llm_key`). Model seçilmemişse Claude'da AI yorumuyla aynı model, Gemini'de hafif model (`gemini-3.1-flash-lite`) çağrılır; en düşük düşünme düzeyi, 20 sn zaman aşımı.
 - Modele bugünün tarihi ve haftanın günü (Europe/Istanbul), aktif kategoriler, aktif hesaplar ve cümle JSON verisi olarak gider; isim ve e-posta gitmez.
 - Modelin yanıtına güvenilmez, sunucu doğrular: kategori ve hesap kullanıcının aktif kayıtlarından olmalı, kategori tipi işlem tipiyle uyuşmalı, tutar 0'dan büyük ve `NUMERIC(14,2)` sınırında, tarih bugünden en çok bir yıl uzakta olmalı. Uymayan alan `null` döner ve `missing` listesine girer.

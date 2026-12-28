@@ -204,14 +204,17 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 
 		r.Route("/transactions", func(r chi.Router) {
 			r.Use(authMW)
-			r.Use(auditMW)
-			r.Get("/", h.Transactions.List)
-			r.Post("/", h.Transactions.Create)
+			// Taslak hiçbir şey kaydetmez; denetim kaydına "create" olarak yazılmasın.
 			r.With(userRateLimit(parseRateLimit, parseRateWindow)).Post("/parse", h.QuickAdd.Parse)
-			r.Get("/{id}", h.Transactions.Get)
-			r.Put("/{id}", h.Transactions.Update)
-			r.Delete("/{id}", h.Transactions.Delete)
-			r.Patch("/{id}/status", h.Transactions.UpdateStatus)
+			r.Group(func(r chi.Router) {
+				r.Use(auditMW)
+				r.Get("/", h.Transactions.List)
+				r.Post("/", h.Transactions.Create)
+				r.Get("/{id}", h.Transactions.Get)
+				r.Put("/{id}", h.Transactions.Update)
+				r.Delete("/{id}", h.Transactions.Delete)
+				r.Patch("/{id}/status", h.Transactions.UpdateStatus)
+			})
 		})
 
 		r.Route("/recurring-rules", func(r chi.Router) {
