@@ -502,6 +502,7 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 - Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme, hata kataloğu ve yanıt sözleşmesi.
 - Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration ./...`.
 - Frontend: `npm test` (Node test runner) — kur çevrimi ve API hata çevirisi.
+- Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
 
 ---
 
@@ -755,6 +756,7 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 financial-tracking-app/
 ├── frontend/     # Next.js — app/, components/, lib/ (api, i18n), public/
 ├── backend/      # Go — cmd/, internal/, infrastructure/, docs/
+├── e2e/          # Playwright duman testi (kendi package.json'u)
 ├── docs/SPEC.md  # Bu doküman
 ├── README.md     # Tanıtım ve kurulum
 └── CLAUDE.md     # Geliştirme kuralları
