@@ -1,7 +1,7 @@
 # Backend Makefile (SPEC §3.2)
 # DATABASE_URL .env'den okunur; make komutlarına ortamdan geçirilmeli.
 
-.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger reset-data errcodes
+.PHONY: run worker migrate-up migrate-down migrate-create seed build swagger reset-data errcodes check-migrations
 
 run:
 	go run ./cmd/api
@@ -30,6 +30,11 @@ migrate-down:
 
 migrate-version:
 	go run ./cmd/migrate version
+
+# 000040+ migration'larının veri taşımasını yerel sunucuda geçici bir veritabanıyla
+# doğrular (up → down → up). DATABASE_URL localhost olmalı.
+check-migrations:
+	./scripts/check-migrations.sh
 
 # Yeni migration iskeleti üretmek için golang-migrate CLI gerekir (opsiyonel):
 #   migrate create -ext sql -dir infrastructure/db/migrations -seq $(name)

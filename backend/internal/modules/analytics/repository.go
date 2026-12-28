@@ -110,7 +110,7 @@ func (r *analyticsRepository) IncomeByCategory(ctx context.Context, userID uuid.
 // PortfolioHistory forward-fills, for every day between from and toInclusive,
 // each active investment's latest known TRY value plus that day's cash and
 // debt totals — computed directly from the append-only ledgers
-// (investment_values, cash_balances, credit_card_balances, debts, exchange_rates)
+// (investment_values, cash_balances, liability_balances, exchange_rates)
 // rather than from net_worth_snapshots (which is only populated monthly/
 // on-demand and can't answer arbitrary historical dates). Returns one flat
 // row per (day, investment); the service groups these by day.
@@ -128,8 +128,9 @@ func (r *analyticsRepository) PortfolioHistory(ctx context.Context, userID uuid.
 		active_accounts AS (
 			SELECT a.id FROM accounts a WHERE a.user_id = $1 AND a.is_active = TRUE
 		),
-		active_cards AS (
-			SELECT c.id FROM credit_cards c WHERE c.user_id = $1 AND c.is_active = TRUE
+		active_liabilities AS (
+			SELECT l.id, l.kind, l.created_at::date AS created_on
+			FROM liabilities l WHERE l.user_id = $1 AND l.is_active = TRUE
 		),
 		rate_per_day AS (
 			SELECT d.day,
@@ -174,6 +175,9 @@ func (r *analyticsRepository) PortfolioHistory(ctx context.Context, userID uuid.
 			) latest ON true
 			GROUP BY d.day
 		),
+		-- O günkü son bakiye. 000040 öncesinden taşınan borçların geçmişi yoktur:
+		-- ilk bakiye satırından önceki günlere, borcun oluşturulduğu günden
+		-- itibaren en eski bakiye yansıtılır.
 		debt_per_day AS (
 			SELECT d.day,
 				COALESCE(SUM(CASE WHEN latest.currency = 'TRY' THEN latest.balance
@@ -182,38 +186,29 @@ func (r *analyticsRepository) PortfolioHistory(ctx context.Context, userID uuid.
 				bool_or(latest.currency = 'USD' AND latest.balance IS NOT NULL AND rpd.usd_rate IS NULL) AS rate_missing
 			FROM days d
 			JOIN rate_per_day rpd ON rpd.day = d.day
-			CROSS JOIN active_cards ac
+			CROSS JOIN active_liabilities al
 			LEFT JOIN LATERAL (
-				SELECT ccb.balance, ccb.currency FROM credit_card_balances ccb
-				WHERE ccb.credit_card_id = ac.id AND ccb.snapshot_date <= d.day
-				ORDER BY ccb.snapshot_date DESC, ccb.entered_at DESC LIMIT 1
+				SELECT c.balance, c.currency FROM (
+					(SELECT lb.balance, lb.currency, 0 AS priority FROM liability_balances lb
+					 WHERE lb.liability_id = al.id AND lb.snapshot_date <= d.day
+					 ORDER BY lb.snapshot_date DESC, lb.entered_at DESC LIMIT 1)
+					UNION ALL
+					(SELECT lb.balance, lb.currency, 1 AS priority FROM liability_balances lb
+					 WHERE lb.liability_id = al.id AND al.kind IN ('loan','personal') AND al.created_on <= d.day
+					 ORDER BY lb.snapshot_date ASC, lb.entered_at ASC LIMIT 1)
+				) c ORDER BY c.priority LIMIT 1
 			) latest ON true
-			GROUP BY d.day
-		),
-		-- Genel borçlar (debts) geçmiş tutmaz: güncel bakiye, oluşturulduğu
-		-- günden itibaren her güne yansıtılır.
-		general_debt_per_day AS (
-			SELECT d.day,
-				COALESCE(SUM(CASE WHEN db.currency = 'TRY' THEN db.balance
-								  WHEN rpd.usd_rate IS NOT NULL THEN db.balance * rpd.usd_rate
-								  ELSE 0 END), 0) AS debt_try,
-				bool_or(db.currency = 'USD' AND rpd.usd_rate IS NULL) AS rate_missing
-			FROM days d
-			JOIN rate_per_day rpd ON rpd.day = d.day
-			JOIN debts db ON db.user_id = $1 AND db.is_active = TRUE AND db.created_at::date <= d.day
 			GROUP BY d.day
 		)
 		SELECT
 			to_char(d.day, 'YYYY-MM-DD') AS day,
 			ipd.investment_id, ipd.name, ipd.color_hex, ipd.value_try,
-			COALESCE(cpd.cash_try, 0), COALESCE(dpd.debt_try, 0) + COALESCE(gdpd.debt_try, 0),
+			COALESCE(cpd.cash_try, 0), COALESCE(dpd.debt_try, 0),
 			COALESCE(ipd.rate_missing, false) OR COALESCE(cpd.rate_missing, false) OR COALESCE(dpd.rate_missing, false)
-				OR COALESCE(gdpd.rate_missing, false)
 		FROM days d
 		LEFT JOIN inv_per_day ipd ON ipd.day = d.day
 		LEFT JOIN cash_per_day cpd ON cpd.day = d.day
 		LEFT JOIN debt_per_day dpd ON dpd.day = d.day
-		LEFT JOIN general_debt_per_day gdpd ON gdpd.day = d.day
 		ORDER BY d.day, ipd.name
 	`
 	rows, err := r.db.Query(ctx, q, userID, from, toInclusive)

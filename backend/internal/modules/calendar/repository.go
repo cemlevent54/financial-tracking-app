@@ -78,12 +78,12 @@ func (r *calendarRepository) ListActiveRecurringRules(ctx context.Context, userI
 
 func (r *calendarRepository) ListCreditCardDues(ctx context.Context, userID uuid.UUID, monthStart, monthEnd time.Time) ([]dueRow, error) {
 	q := `
-		SELECT ccb.id, cc.name, ccb.balance, ccb.currency, ccb.due_date
-		FROM credit_card_balances ccb
-		JOIN credit_cards cc ON cc.id = ccb.credit_card_id
-		WHERE cc.user_id = $1 AND ccb.due_date IS NOT NULL
-		  AND ccb.due_date >= $2 AND ccb.due_date < $3
-		ORDER BY ccb.due_date ASC
+		SELECT lb.id, l.name, lb.balance, lb.currency, lb.due_date
+		FROM liability_balances lb
+		JOIN liabilities l ON l.id = lb.liability_id AND l.kind = 'card'
+		WHERE l.user_id = $1 AND lb.due_date IS NOT NULL
+		  AND lb.due_date >= $2 AND lb.due_date < $3
+		ORDER BY lb.due_date ASC
 	`
 	rows, err := r.db.Query(ctx, q, userID, monthStart, monthEnd)
 	if err != nil {

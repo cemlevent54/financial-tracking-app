@@ -39,7 +39,7 @@ Gelir, gider, kredi kartı borcu, genel borçlar ve yatırım portföyünü tek 
 ### 1.3 Temel Tasarım İlkeleri
 - **İzole veri:** Her kullanıcı yalnızca kendi verisini görür; kullanıcıya ait tablolarda `user_id` bulunur. Piyasa verisi (`exchange_rates`, `instrument_prices`) globaldir.
 - **Tarih ayrımı:** Kayıtlarda "ait olduğu tarih" (`*_date`) ile "sisteme girildiği an" (`entered_at`) ayrı tutulur.
-- **Ekleme bazlı geçmiş:** Kasa bakiyesi, kart ekstresi, yatırım değeri ve adet hareketleri her güncellemede **yeni satır** olarak eklenir; böylece geçmiş hiçbir zaman ezilmez ve geçmişe dönük raporlar mümkündür.
+- **Ekleme bazlı geçmiş:** Kasa bakiyesi, kart ekstresi, borç bakiyesi, yatırım değeri ve adet hareketleri her güncellemede **yeni satır** olarak eklenir; böylece geçmiş hiçbir zaman ezilmez ve geçmişe dönük raporlar mümkündür.
 - **TRY bazlı hesap:** Tüm toplamlar TRY'dir; USD çevrimleri her yerde `exchange_rates` (USDTRY) üzerinden yapılır. Kur yoksa tahmin yazılmaz (hata ya da `missing_usd_rate` işareti).
 - **Sırlar dışarı sızmaz:** Kullanıcıya ait üçüncü taraf sırlar (LLM anahtarı, Telegram bot token) şifreli saklanır ve API yanıtlarında asla dönmez. Uygulamanın kendi API anahtarları yalnızca hash'lenmiş tutulur.
 - **Aynı API, farklı kimlik:** API anahtarıyla gelen istekler de aynı `/api/v1/...` uç noktalarını kullanır.
@@ -74,11 +74,11 @@ api_keys               (1) ── (N) audit_logs
 categories             (1) ── (N) transactions, recurring_rules
 accounts               (1) ── (N) cash_balances, transactions
 recurring_rules        (1) ── (N) transactions
-credit_cards           (1) ── (N) credit_card_balances
+liabilities            (1) ── (N) liability_balances    (kart, kredi, kişisel borç)
 investment_types       (1) ── (N) investments
 investments            (1) ── (N) investment_values, investment_unit_transactions, dividends
 dividends              (N) ── (0..1) transactions        (kasaya yansıtılan temettü)
-debts, financial_goals, price_alerts, ai_insights, notifications, net_worth_snapshots  (kullanıcı bazlı)
+financial_goals, price_alerts, ai_insights, notifications, net_worth_snapshots  (kullanıcı bazlı)
 exchange_rates, instrument_prices                        (global piyasa verisi)
 ```
 
@@ -209,46 +209,37 @@ Güncel bakiye = hesabın en son (`balance_date`, `entered_at`) satırı. Ödene
 
 ### 2.5 Borçlar
 
-#### `credit_cards`
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK | |
-| user_id | UUID FK → users | |
-| name | TEXT NOT NULL | |
-| bank_name | TEXT NULL | |
-| statement_day / due_day | SMALLINT NULL | |
-| is_active | BOOLEAN DEFAULT TRUE | |
-| created_at | TIMESTAMPTZ | |
+Kredi kartları ve diğer borçlar tek modeldedir (000040); `/credit-cards` ve `/debts` uçları aynı tabloları `kind` ile ayırarak okur.
 
-#### `credit_card_balances` — her ekstre yeni satır
+#### `liabilities`
 | Alan | Tip | Açıklama |
 |---|---|---|
 | id | UUID PK | |
-| credit_card_id | UUID FK → credit_cards ON DELETE CASCADE | |
+| user_id | UUID FK → users ON DELETE CASCADE | |
+| kind | TEXT CHECK IN ('card','loan','personal') | Kredi kartı / banka kredisi / kişisel borç. `/credit-cards` yalnızca `card`, `/debts` yalnızca diğerlerini görür |
+| name | TEXT NOT NULL | |
+| lender | TEXT NULL | Kartta banka adı (API'de `bank_name`), borçta alacaklı |
+| statement_day / due_day | SMALLINT NULL | Yalnızca kart |
+| due_date | DATE NULL | Yalnızca borç |
+| currency | TEXT DEFAULT 'TRY' | Borcun para birimi; kartta ekstre satırındaki geçerlidir |
+| note | TEXT NULL | |
+| is_active | BOOLEAN DEFAULT TRUE | Soft delete |
+| created_at / updated_at | TIMESTAMPTZ | |
+
+#### `liability_balances` — her ekstre / bakiye değişikliği yeni satır
+| Alan | Tip | Açıklama |
+|---|---|---|
+| id | UUID PK | |
+| liability_id | UUID FK → liabilities ON DELETE CASCADE | |
 | balance | NUMERIC(14,2) NOT NULL | |
 | currency | TEXT DEFAULT 'TRY' | |
 | snapshot_date | DATE NOT NULL | |
-| due_date | DATE NULL | |
+| due_date | DATE NULL | Kart ekstresinin son ödeme günü |
 | status | TEXT DEFAULT 'pending' CHECK IN ('pending','paid') | |
 | note | TEXT NULL | |
 | entered_at | TIMESTAMPTZ | |
 
-Güncel borç = kartın en son `snapshot_date`'li satırı.
-
-#### `debts` (000031 — kart dışı borçlar)
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK | |
-| user_id | UUID FK → users | |
-| name | TEXT NOT NULL | |
-| debt_type | TEXT CHECK IN ('loan','personal') | Banka kredisi / kişisel borç |
-| balance | NUMERIC(14,2) CHECK ≥ 0 | Güncel kalan bakiye doğrudan satırda tutulur (geçmiş yok) |
-| currency | TEXT DEFAULT 'TRY' | |
-| lender | TEXT NULL | |
-| due_date | DATE NULL | |
-| note | TEXT NULL | |
-| is_active | BOOLEAN DEFAULT TRUE | |
-| created_at / updated_at | TIMESTAMPTZ | |
+Güncel borç = en son (`snapshot_date`, `entered_at`) satırı. Borç güncellemesinde bakiye ya da para birimi değiştiyse yeni satır eklenir; yalnızca ad, not vb. değiştiyse eklenmez.
 
 ### 2.6 Yatırımlar
 
@@ -460,6 +451,7 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | 000037 | `ai_insights` |
 | 000038 | Telegram bot token'ın şifreli saklanması (eski düz metin token'lar silinir) |
 | 000039 | `dividends.transaction_id` (temettüyü kasaya yansıtma) |
+| 000040 | `credit_cards`, `credit_card_balances`, `debts` → `liabilities` + `liability_balances` (ID'ler korunur; geri alınırsa borçların yalnızca en son bakiyesi kalır) |
 
 ---
 
@@ -472,7 +464,7 @@ backend/
 ├── cmd/
 │   ├── api/          # HTTP API (açılışta kur tazeleme + tekrarlayan işlem üretimi bir kez çalışır)
 │   ├── worker/       # Zamanlı görevler (§5)
-│   ├── migrate/      # Gömülü migration'ları çalıştırır (up / down / version)
+│   ├── migrate/      # Gömülü migration'ları çalıştırır (up / down / goto / version)
 │   ├── errcodes/     # Hata kodu kataloğunu frontend'e TypeScript olarak üretir (§4.3)
 │   └── resetdb/      # users ve schema_migrations dışındaki verileri boşaltır (--yes olmadan sadece listeler)
 ├── internal/
@@ -486,6 +478,7 @@ backend/
 │   ├── db/migrations/   # golang-migrate SQL çiftleri (.up / .down)
 │   ├── db/seeds/        # Opsiyonel referans veri (make seed)
 │   └── externalapi/     # CollectAPI, Fonoloji, Finnhub, TCMB istemcileri
+├── scripts/          # check-migrations.sh (migration veri taşıma kontrolü)
 ├── docs/             # Swagger (make swagger)
 └── Makefile
 ```
@@ -503,7 +496,10 @@ Modüller: `accounts`, `aiinsights`, `analytics`, `apikeys` (uygulama + LLM anah
 make migrate-up        # bekleyen migration'ları uygular
 make migrate-down      # son migration'ı geri alır
 make migrate-version   # mevcut sürüm
+go run ./cmd/migrate goto 39   # belirli bir sürüme ileri/geri
 ```
+
+Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır: `DATABASE_URL`'deki **yerel** sunucuda geçici bir veritabanı açar, 39. sürüme örnek veri yükler, up → down → up yapıp her tabloyu satır satır karşılaştırır. Yeni bir migration veri taşıyorsa örnek veri ve `scripts/check-migrations/assert_up.sql` da güncellenir.
 
 ### 3.3 Kimlik Doğrulama ve Güvenlik
 - `POST /auth/register`, `POST /auth/login` → JWT access token (yanıt gövdesi) + refresh token (httpOnly cookie). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`.
@@ -514,6 +510,7 @@ make migrate-version   # mevcut sürüm
 
 ### 3.4 Testler
 - Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme, hata kataloğu ve yanıt sözleşmesi.
+- Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration ./...`.
 - Frontend: `npm test` (Node test runner) — kur çevrimi ve API hata çevirisi.
 
 ---
@@ -673,7 +670,8 @@ Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/ta
 `net varlık = nakit + yatırım − (kart borçları + genel borçlar)`, TRY cinsinden.
 - **Nakit:** Her aktif hesabın en son bakiyesi. USD hesaplar USDTRY ile çevrilir.
 - **Yatırım:** Her aktif yatırımın en son değeri. Kodlu yatırımların değeri zaten TRY'dir; kodsuz USD yatırımlar kurla çevrilir.
-- **Borç:** Her kartın en son ekstresi ile aktif genel borçların toplamı.
+- **Borç:** Her aktif kart ve borcun en son `liability_balances` satırının toplamı.
+- **Geçmiş grafik:** Her güne, o tarihteki son bakiye yansır. 000040 öncesinden taşınan borçların geçmişi olmadığından, ilk bakiye satırından önceki günlere (borcun oluşturulduğu günden itibaren) en eski bakiye yansıtılır.
 - **Snapshot:** "Şimdi Hesapla" ya da aylık cron ile oluşur, aynı gün için üzerine yazılır. Kur yoksa hesaplama hata verir.
 
 ### 8.2 Tarih Ayrımı
@@ -732,7 +730,7 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ### 9.2 Kararlaştırılan Noktalar
 - Veritabanı PostgreSQL/Supabase (yalnızca veritabanı); auth Go backend'de (JWT + refresh token).
 - Migration `golang-migrate`, sıra numaralı SQL; mevcut migration'lar düzenlenmez.
-- Bakiye, ekstre, yatırım değeri ve adet hareketleri ekleme bazlı (yeni satır).
+- Bakiye, ekstre, borç, yatırım değeri ve adet hareketleri ekleme bazlı (yeni satır).
 - Kategori silme soft delete.
 - Hesaplamalar TRY bazlı, USD çevrimi yalnızca `exchange_rates` üzerinden; kur yoksa tahmin yok.
 - Kasa ↔ yatırım para hareketi `transfer` tipi.

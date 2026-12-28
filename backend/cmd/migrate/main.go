@@ -20,6 +20,7 @@ import (
 // Kullanım:
 //   go run ./cmd/migrate up        # tüm bekleyen migration'ları uygular
 //   go run ./cmd/migrate down      # son migration'ı geri alır (1 adım)
+//   go run ./cmd/migrate goto 39   # şemayı verilen versiyona taşır (ileri ya da geri)
 //   go run ./cmd/migrate version   # mevcut versiyon + dirty durumu
 //   go run ./cmd/migrate force 1   # dirty durumu temizler (versiyona zorlar)
 func main() {
@@ -51,6 +52,15 @@ func main() {
 		err = m.Up()
 	case "down":
 		err = m.Steps(-1)
+	case "goto":
+		if len(os.Args) < 3 {
+			log.Fatal("kullanım: goto <versiyon>")
+		}
+		v, serr := strconv.ParseUint(os.Args[2], 10, 32)
+		if serr != nil {
+			log.Fatalf("geçersiz versiyon: %v", serr)
+		}
+		err = m.Migrate(uint(v))
 	case "version":
 		v, dirty, verr := m.Version()
 		if verr != nil {
@@ -72,7 +82,7 @@ func main() {
 		log.Printf("versiyon %d'e zorlandı (dirty temizlendi)", v)
 		return
 	default:
-		log.Fatalf("bilinmeyen komut: %s (up|down|version|force)", cmd)
+		log.Fatalf("bilinmeyen komut: %s (up|down|goto|version|force)", cmd)
 	}
 
 	if err != nil && !errors.Is(err, migrate.ErrNoChange) {

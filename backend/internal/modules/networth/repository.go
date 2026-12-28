@@ -75,35 +75,22 @@ func (r *netWorthRepository) SumInvestmentTRY(ctx context.Context, userID uuid.U
 	return total, err
 }
 
-// SumDebtTRY sums every liability in TRY: the latest statement balance of
-// each active credit card plus the outstanding balance of each active general
-// debt (debts table — bank loans, personal debts).
+// SumDebtTRY sums the latest balance of every active liability in TRY — credit
+// cards as well as loans and personal debts.
 func (r *netWorthRepository) SumDebtTRY(ctx context.Context, userID uuid.UUID, usdRate float64) (float64, error) {
 	q := `
 		SELECT COALESCE(SUM(CASE WHEN latest.currency = 'TRY' THEN latest.balance ELSE latest.balance * $2 END), 0)
 		FROM (
-			SELECT DISTINCT ON (ccb.credit_card_id) ccb.balance, ccb.currency
-			FROM credit_card_balances ccb
-			JOIN credit_cards cc ON cc.id = ccb.credit_card_id
-			WHERE cc.user_id = $1 AND cc.is_active = TRUE
-			ORDER BY ccb.credit_card_id, ccb.snapshot_date DESC, ccb.entered_at DESC
+			SELECT DISTINCT ON (lb.liability_id) lb.balance, lb.currency
+			FROM liability_balances lb
+			JOIN liabilities l ON l.id = lb.liability_id
+			WHERE l.user_id = $1 AND l.is_active = TRUE
+			ORDER BY lb.liability_id, lb.snapshot_date DESC, lb.entered_at DESC
 		) latest
 	`
-	var cardTotal float64
-	if err := r.db.QueryRow(ctx, q, userID, usdRate).Scan(&cardTotal); err != nil {
-		return 0, err
-	}
-
-	var generalTotal float64
-	err := r.db.QueryRow(ctx, `
-		SELECT COALESCE(SUM(CASE WHEN currency = 'TRY' THEN balance ELSE balance * $2 END), 0)
-		FROM debts
-		WHERE user_id = $1 AND is_active = TRUE
-	`, userID, usdRate).Scan(&generalTotal)
-	if err != nil {
-		return 0, err
-	}
-	return cardTotal + generalTotal, nil
+	var total float64
+	err := r.db.QueryRow(ctx, q, userID, usdRate).Scan(&total)
+	return total, err
 }
 
 // UpsertSnapshot inserts a new snapshot, or — if one already exists for this
