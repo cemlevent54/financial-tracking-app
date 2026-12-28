@@ -40,6 +40,31 @@ export interface TransactionFilter {
   to?: string;
 }
 
+/** Emin olunamayan alanlar; multiple_transactions cümlede birden çok işlem olduğunu söyler. */
+export type ParsedMissing =
+  | "type"
+  | "transfer_direction"
+  | "amount"
+  | "currency"
+  | "transaction_date"
+  | "category_id"
+  | "account_id"
+  | "multiple_transactions";
+
+/** POST /transactions/parse yanıtı: kaydedilmemiş taslak, belirlenemeyen alanlar null. */
+export interface ParsedTransaction {
+  type: Transaction["type"] | null;
+  transfer_direction: Transaction["transfer_direction"] | null;
+  amount: number | null;
+  currency: Transaction["currency"] | null;
+  transaction_date: string | null;
+  category_id: string | null;
+  account_id: string | null;
+  status: Transaction["status"] | null;
+  note: string | null;
+  missing: ParsedMissing[];
+}
+
 function authHeaders(token: string) {
   return { Authorization: `Bearer ${token}` };
 }
@@ -66,6 +91,15 @@ export const transactionsApi = {
     return fetchClient("/transactions", {
       method: "POST",
       body: JSON.stringify(data),
+      headers: authHeaders(token),
+    });
+  },
+
+  /** Cümleyi taslağa çevirir; hiçbir şey kaydetmez. */
+  parse: async (token: string, text: string) => {
+    return fetchClient("/transactions/parse", {
+      method: "POST",
+      body: JSON.stringify({ text }),
       headers: authHeaders(token),
     });
   },

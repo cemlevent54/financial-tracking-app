@@ -11,15 +11,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -30,18 +22,15 @@ import {
 import {
   transactionsApi,
   type Transaction,
-  type TransactionInput,
   type TransactionFilter,
 } from "@/lib/api/transactions";
 import { categoriesApi, type Category } from "@/lib/api/categories";
 import { accountsApi, type Account } from "@/lib/api/accounts";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
+import { QuickAdd } from "@/components/transactions/quick-add";
+import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog";
 import { ListSkeleton } from "@/components/ui/skeletons";
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function formatMoney(value: number, currency: Account["currency"]) {
   return new Intl.NumberFormat("tr-TR", {
@@ -52,17 +41,6 @@ function formatMoney(value: number, currency: Account["currency"]) {
   }).format(value);
 }
 
-const emptyForm: TransactionInput = {
-  type: "expense",
-  category_id: "",
-  account_id: "",
-  amount: 0,
-  currency: "TRY",
-  transaction_date: todayISO(),
-  status: "paid",
-  note: "",
-};
-
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 export function TransactionManager() {
@@ -72,12 +50,9 @@ export function TransactionManager() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  const [amountInput, setAmountInput] = useState("");
-  const [form, setForm] = useState<TransactionInput>(emptyForm);
   const [filter, setFilter] = useState<TransactionFilter>({});
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -127,38 +102,6 @@ export function TransactionManager() {
     }
   }
 
-  async function onCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!accessToken) return;
-    const amount = parseFloat(amountInput);
-    if (Number.isNaN(amount) || amount <= 0) {
-      toast.error("Geçerli bir tutar gir");
-      return;
-    }
-    if (!form.category_id) {
-      toast.error("Kategori seç");
-      return;
-    }
-    setCreating(true);
-    try {
-      await transactionsApi.create(accessToken, {
-        ...form,
-        amount,
-        account_id: form.account_id || null,
-        note: form.note && form.note.trim() !== "" ? form.note : null,
-      });
-      toast.success("İşlem eklendi");
-      setForm(emptyForm);
-      setAmountInput("");
-      setDialogOpen(false);
-      await loadTransactions();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "İşlem eklenemedi");
-    } finally {
-      setCreating(false);
-    }
-  }
-
   async function onToggleStatus(t: Transaction) {
     if (!accessToken) return;
     const next = t.status === "paid" ? "pending" : "paid";
@@ -192,8 +135,6 @@ export function TransactionManager() {
     return categories.find((c) => c.id === id)?.name ?? "—";
   }
 
-  const formCategories = categories.filter((c) => c.type === form.type);
-
   const totalPages = Math.max(1, Math.ceil(transactions.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageStart = (currentPage - 1) * pageSize;
@@ -201,6 +142,7 @@ export function TransactionManager() {
 
   return (
     <>
+    <QuickAdd onCreated={loadTransactions} />
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
         <div>
@@ -208,126 +150,17 @@ export function TransactionManager() {
           <CardDescription>Gelir ve gider kayıtları.</CardDescription>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Yeni İşlem Ekle
-            </Button>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Yeni İşlem</DialogTitle>
-                <DialogDescription>Gelir veya gider kaydı ekle.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="tx-type">Tip</Label>
-                  <select
-                    id="tx-type"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    value={form.type}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        type: e.target.value as Transaction["type"],
-                        category_id: "",
-                      }))
-                    }
-                  >
-                    <option value="expense">Gider</option>
-                    <option value="income">Gelir</option>
-                    <option value="transfer">Transfer</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tx-category">Kategori</Label>
-                  <select
-                    id="tx-category"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    value={form.category_id}
-                    onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}
-                    required
-                  >
-                    <option value="" disabled>
-                      Seç
-                    </option>
-                    {formCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tx-account">Hesap (opsiyonel)</Label>
-                  <select
-                    id="tx-account"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    value={form.account_id ?? ""}
-                    onChange={(e) => setForm((f) => ({ ...f, account_id: e.target.value }))}
-                  >
-                    <option value="">Yok</option>
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tx-amount">Tutar</Label>
-                  <Input
-                    id="tx-amount"
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tx-currency">Para Birimi</Label>
-                  <select
-                    id="tx-currency"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    value={form.currency}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, currency: e.target.value as Transaction["currency"] }))
-                    }
-                  >
-                    <option value="TRY">TRY</option>
-                    <option value="USD">USD</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tx-date">Tarih</Label>
-                  <Input
-                    id="tx-date"
-                    type="date"
-                    value={form.transaction_date}
-                    onChange={(e) => setForm((f) => ({ ...f, transaction_date: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="tx-note">Not (opsiyonel)</Label>
-                  <Input
-                    id="tx-note"
-                    value={form.note ?? ""}
-                    onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                  />
-                </div>
-                <Button type="submit" disabled={creating} className="sm:col-span-2">
-                  {creating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  Kaydet
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+          <Button size="sm" onClick={() => setDialogOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Yeni İşlem Ekle
+          </Button>
+          <TransactionFormDialog
+            open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            categories={categories}
+            accounts={accounts}
+            onCreated={loadTransactions}
+          />
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

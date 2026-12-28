@@ -3,6 +3,7 @@ package apikeys
 import (
 	"context"
 	"finans-app-backend/internal/apperr"
+	"finans-app-backend/internal/llm"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/secrets"
 	"net/http"
@@ -12,12 +13,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// LLM sağlayıcı anahtarları (AI Portföy Yorumcusu için). user_integrations
+// LLM sağlayıcı anahtarları (AI Portföy Yorumcusu ve cümleyle işlem ekleme için). user_integrations
 // tablosunda claude/gemini satırlarıdır; telegram satırları burada görünmez.
 
 const (
-	ProviderClaude = "claude"
-	ProviderGemini = "gemini"
+	ProviderClaude = llm.ProviderClaude
+	ProviderGemini = llm.ProviderGemini
 )
 
 var (

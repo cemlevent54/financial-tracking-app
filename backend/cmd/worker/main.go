@@ -5,6 +5,7 @@ import (
 	"finans-app-backend/infrastructure/config"
 	"finans-app-backend/infrastructure/db"
 	"finans-app-backend/internal/jobs"
+	"finans-app-backend/internal/llm"
 	"finans-app-backend/internal/modules/aiinsights"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/apikeys"
@@ -198,7 +199,7 @@ func main() {
 			apikeys.NewLLMKeyService(apikeys.NewLLMKeyRepository(pool), box),
 			analytics.NewService(analytics.NewRepository(pool), rateSvc, nwSvc),
 			rateSvc,
-			aiinsights.DefaultGenerators(),
+			llm.DefaultGenerators(),
 		)
 		if _, err := c.AddFunc("10 9 1 * *", func() {
 			jobCtx, jobCancel := context.WithTimeout(context.Background(), 30*time.Minute)

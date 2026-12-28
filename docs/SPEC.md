@@ -463,6 +463,7 @@ backend/
 ├── internal/
 │   ├── apperr/       # Hata kodu kataloğu (kod, HTTP durumu, en/tr metin) ve alan etiketleri
 │   ├── http/         # Router (server.go), middleware (auth, audit, request meta), response
+│   ├── llm/          # Claude ve Gemini metin istemcileri (AI yorumu ve cümleyle ekleme ortak kullanır)
 │   ├── modules/      # Özellik modülleri: handler → service → repository
 │   ├── jobs/         # Worker görevleri
 │   ├── demo/         # Örnek veri planı ve yükleyicisi (§3.5)
@@ -478,7 +479,7 @@ backend/
 └── Makefile
 ```
 
-Modüller: `accounts`, `aiinsights`, `analytics`, `apikeys` (uygulama + LLM anahtarları), `auditlogs`, `auth`, `calendar`, `categories`, `creditcards`, `dashboard`, `debts`, `dividends`, `exchangerates`, `goals`, `instrumentprices`, `investments`, `networth`, `notifications`, `pricealerts`, `recurringrules`, `telegram`, `transactions`.
+Modüller: `accounts`, `aiinsights`, `analytics`, `apikeys` (uygulama + LLM anahtarları), `auditlogs`, `auth`, `calendar`, `categories`, `creditcards`, `dashboard`, `debts`, `dividends`, `exchangerates`, `goals`, `instrumentprices`, `investments`, `networth`, `notifications`, `pricealerts`, `quickadd` (cümleden işlem taslağı, §8.9), `recurringrules`, `telegram`, `transactions`.
 
 ### 3.2 Migration Sistemi
 - Araç `golang-migrate`; durum `schema_migrations` tablosunda (`version`, `dirty`).
@@ -499,15 +500,16 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 ### 3.3 Kimlik Doğrulama ve Güvenlik
 - `POST /auth/register`, `POST /auth/login` → JWT access token (yanıt gövdesi) + refresh token (httpOnly cookie). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`.
 - Middleware `Authorization: Bearer <token>` başlığını `ft_app_` önekine göre API anahtarı ya da JWT olarak ayırt eder.
-- Rate limit: tüm `/api/v1` için IP başına 300 istek/dk; `/auth/login` ve `/auth/register` için 10 istek/dk. Limit aşımı da standart JSON hata gövdesiyle döner (`common.rate_limited`).
+- Rate limit: tüm `/api/v1` için IP başına 300 istek/dk; `/auth/login` ve `/auth/register` için 10 istek/dk; `/transactions/parse` için **kullanıcı** başına 20 istek/dk. Limit aşımı da standart JSON hata gövdesiyle döner (`common.rate_limited`).
 - `APP_ENV=production` iken API, `COOKIE_SECURE=true` ve `ALLOWED_ORIGINS` tanımlı değilse başlamaz. `TRUST_PROXY_HEADERS=true` yalnızca güvenilir reverse proxy arkasında açılır.
 - Frontend access token'ı bellekte tutar; `localStorage` kullanılmaz.
 
 ### 3.4 Testler
-- Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme, hata kataloğu ve yanıt sözleşmesi.
+- Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, cümleden işlem doğrulaması, şifreleme, hata kataloğu ve yanıt sözleşmesi.
 - Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration -p 1 ./...`. `TEST_DATABASE_URL` boş bir test veritabanı olmalıdır (demo kullanıcısını sıfırlar, örnek fiyat ekler).
-- Frontend: `npm test` (Node test runner) — kur çevrimi ve API hata çevirisi.
+- Frontend: `npm test` (Node test runner) — kur çevrimi, API hata çevirisi ve cümle taslağının forma çevrilmesi.
 - CI (`.github/workflows/ci.yml`): backend (build, vet, test, `check-migrations`, integration testleri), frontend (tsc, test, build) ve `docker compose` ile açılan demoya karşı duman testi (`e2e/`). Gizli değişken kullanmaz.
+- Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
 
 ### 3.5 Demo Modu ve Örnek Veri
 API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --build` → `http://localhost:8000` → "Demo hesabıyla dene".
@@ -520,7 +522,6 @@ API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --b
 - **Koruma:** `APP_ENV=production` iken ya da veritabanı sunucusu yerel değilse çalışmaz (ikincisi `--allow-remote` ile geçilir).
 - `DEMO_CLAUDE_API_KEY` / `DEMO_GEMINI_API_KEY` doluysa demo kullanıcısına şifreli olarak tanımlanır. Yalnızca veri oluşturulurken okunur; sonradan eklemek için `--reset` gerekir.
 - **`docker-compose.yml`:** `db` → `migrate` → `seed` → `api` (8080), `worker`, `web` (8000). Portlar yalnızca `127.0.0.1`'e açılır; sır varsayılanları demoya özeldir. Saat dilimi Europe/Istanbul'dur. `NEXT_PUBLIC_*` değerleri web imajına build sırasında gömülür.
-- Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
 
 ---
 
@@ -569,7 +570,7 @@ API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --b
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
 | Kategoriler | `GET/POST /categories`, `GET/PUT/DELETE /categories/{id}` |
 | Hesaplar | `GET/POST /accounts`, `GET/PUT/DELETE /accounts/{id}`, `GET/POST /accounts/{id}/balances` |
-| İşlemler | `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `PATCH /transactions/{id}/status` |
+| İşlemler | `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `PATCH /transactions/{id}/status`, `POST /transactions/parse` (cümle → taslak, kaydetmez; §8.9) |
 | Tekrarlayan kurallar | `GET/POST /recurring-rules`, `GET/PUT/DELETE /recurring-rules/{id}` |
 | Kredi kartları | `GET/POST /credit-cards`, `GET/PUT/DELETE /credit-cards/{id}`, `GET/POST /credit-cards/{id}/balances`, `PATCH /credit-cards/{id}/balances/{balanceId}/status` |
 | Borçlar | `GET/POST /debts`, `GET/PUT/DELETE /debts/{id}` |
@@ -626,7 +627,7 @@ API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --b
 | Fonoloji | TEFAS fon fiyatı (`/v1/funds/{code}`); TEFAS'ın bot korumasını kendi tarafında çözen hosted API | `FONOLOJI_API_KEY` |
 | Finnhub | ABD hisse/ETF fiyatı (`/quote`) ve temettü (`/stock/dividend`) | `FINNHUB_API_KEY` |
 | Telegram Bot API | Günlük özet ve fiyat alarmı (kullanıcının kendi bot'u) | Kullanıcı ayarı (şifreli) |
-| Claude / Gemini | AI portföy yorumu (kullanıcının kendi anahtarı) | Kullanıcı ayarı (şifreli) |
+| Claude / Gemini | AI portföy yorumu ve cümleyle işlem ekleme (kullanıcının kendi anahtarı) | Kullanıcı ayarı (şifreli) |
 
 Tüm değişkenler açıklamalarıyla `backend/.env.example` ve `frontend/.env.example` içindedir.
 
@@ -639,8 +640,8 @@ Menü 5 sayfadır; alt bölümler URL'de `?tab=` ile tutulan sekmelerdir (geri t
 
 | Sayfa | Sekmeler / içerik |
 |---|---|
-| `/dashboard` (Panel) | Tarih aralığı seçici, AI Portföy Yorumcusu, net varlık / gelir / gider / nakit akışı kartları, net varlık trendi, gider dağılımı, finansal hedefler, yaklaşan ödemeler |
-| `/islemler` | Liste · Takvim · Tekrarlayan |
+| `/dashboard` (Panel) | Tarih aralığı seçici, cümleyle işlem ekleme, AI Portföy Yorumcusu, net varlık / gelir / gider / nakit akışı kartları, net varlık trendi, gider dağılımı, finansal hedefler, yaklaşan ödemeler |
+| `/islemler` | Liste (üstte cümleyle işlem ekleme) · Takvim · Tekrarlayan |
 | `/varliklarim` | Üstte net varlık özeti ve net varlık trendi; Portföy · Nakit · Kartlar ve Borçlar |
 | `/raporlar` | Aylık Özet · Harcamalar |
 | `/ayarlar` | Kategoriler (gelir/gider kategorileri + yatırım türleri) · Bağlantılar (Telegram ve son ödeme hatırlatması, LLM anahtarları, API anahtarları ve son kullanımları) |
@@ -657,7 +658,8 @@ Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/ta
 - Altta portföy geçmişi grafiği ve fiyat alarmları.
 
 ### 7.3 Arayüz Davranışları
-- **Dil:** TR/EN (`lib/i18n`); tercih tarayıcıda saklanır. API hata mesajları koda göre çevrilir. Kabuk (menü, üst bar, giriş/kayıt) çevrilmiştir; diğer ekranlar Türkçedir (§10).
+- **Dil:** TR/EN (`lib/i18n`); tercih tarayıcıda saklanır. API hata mesajları koda göre çevrilir. Kabuk (menü, üst bar, giriş/kayıt), cümleyle ekleme ve işlem formu çevrilmiştir; diğer ekranlar Türkçedir (§10).
+- **İşlem formu:** Elle ve cümleyle ekleme aynı diyaloğu kullanır (`transaction-form-dialog.tsx`). Cümleden gelen taslakta emin olunamayan alanlar renk ve metinle işaretlenir; kullanıcı alanı değiştirince işaret kalkar. Transfer seçilince yön, taslak "bekliyor" ise durum alanı görünür.
 - **Para birimi görünümü:** Üst barda TRY/USD; USD seçiliyse güncel kurla çevrilir, kur yoksa TRY'ye düşer. Geçmiş snapshot'lar kendi kuruyla çevrilir.
 - **Yükleme durumları:** İçerik şeklini taklit eden skeleton bileşenleri (`components/ui/skeletons.tsx`); hareket azaltma tercihine uyar. Oturum doğrulanırken uygulama kabuğu iskeleti gösterilir.
 - **PWA:** `manifest.json`, production'da kaydedilen elle yazılmış service worker (statik dosyalar önbellekten, sayfalar ağdan; API asla önbelleğe alınmaz), çevrimdışı sayfası.
@@ -728,6 +730,16 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ### 8.8 Finansal Hedefler
 `manual` modda ilerleme kullanıcının girdiği tutardır. `net_worth`, `portfolio` ve `cash` modlarında ilerleme güncel verilerden canlı hesaplanır.
 
+### 8.9 Cümleyle İşlem Ekleme
+"dün migros 450 tl kartla" gibi bir cümle (1-300 karakter) `POST /transactions/parse` ile işlem taslağına çevrilir. **Uç hiçbir şey kaydetmez;** taslak formu doldurur, kayıt kullanıcı onayıyla `POST /transactions` üzerinden yapılır.
+- Kullanıcının kendi LLM anahtarı kullanılır (yoksa `quickadd.no_llm_key`). Model seçilmemişse Claude'da AI yorumuyla aynı model, Gemini'de hafif model (`gemini-3.1-flash-lite`) çağrılır; en düşük düşünme düzeyi, 20 sn zaman aşımı.
+- Modele bugünün tarihi ve haftanın günü (Europe/Istanbul), aktif kategoriler, aktif hesaplar ve cümle JSON verisi olarak gider; isim ve e-posta gitmez.
+- Modelin yanıtına güvenilmez, sunucu doğrular: kategori ve hesap kullanıcının aktif kayıtlarından olmalı, kategori tipi işlem tipiyle uyuşmalı, tutar 0'dan büyük ve `NUMERIC(14,2)` sınırında, tarih bugünden en çok bir yıl uzakta olmalı. Uymayan alan `null` döner ve `missing` listesine girer.
+- `status` sunucuda hesaplanır: bugün ve geçmiş `paid`, gelecek `pending`. Para birimi cümlede yoksa hesabın birimi, o da yoksa TRY; desteklenmeyen birim (ör. EUR) boş bırakılır.
+- Hesap opsiyoneldir: cümlede hesap adı geçmiyorsa ("kartla", "nakit") boş kalır ve eksik sayılmaz.
+- Birden çok işlem varsa ilki döner, `missing`'e `multiple_transactions` eklenir. Yanıtta JSON yoksa ya da ne tip ne tutar anlaşılabiliyorsa `quickadd.unparseable` (422). Yalnız tutar eksikse form tutar işaretli açılır.
+- Sağlayıcı hatası `quickadd.provider_error` (502) olur; sağlayıcının metni yanıta ve loga yazılmaz.
+
 ---
 
 ## 9. Fazlar ve Kararlar
@@ -757,10 +769,10 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ## 10. Açık İşler ve Gelecek Fazlar
 
 ### 10.1 Bilinen Açık İşler
-- **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları) henüz `t()` ile çevrilmedi.
+- **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları; işlem formu hariç) henüz `t()` ile çevrilmedi.
 
 ### 10.2 Sonraki Adımlar
-- Fiş fotoğrafından işlem ekleme.
+- Fiş fotoğrafından işlem ekleme: `POST /transactions/parse` ucuna görüntü desteği; doğrulama ve onay akışı aynı kalır (§8.9).
 - Salt okunur MCP sunucusu (mevcut `api_keys` ve `audit_logs` üzerine; bu iki tablo bunun için korunur).
 
 ### 10.3 Faz 3 — Bildirim Gönderimi ve Harici Erişim

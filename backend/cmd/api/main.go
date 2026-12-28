@@ -7,6 +7,7 @@ import (
 	"finans-app-backend/infrastructure/db"
 	internalhttp "finans-app-backend/internal/http"
 	"finans-app-backend/internal/jobs"
+	"finans-app-backend/internal/llm"
 	"finans-app-backend/internal/modules/accounts"
 	"finans-app-backend/internal/modules/aiinsights"
 	"finans-app-backend/internal/modules/analytics"
@@ -26,6 +27,7 @@ import (
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
 	"finans-app-backend/internal/modules/pricealerts"
+	"finans-app-backend/internal/modules/quickadd"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/telegram"
 	"finans-app-backend/internal/modules/transactions"
@@ -145,8 +147,10 @@ func main() {
 
 	llmKeysSvc := apikeys.NewLLMKeyService(apikeys.NewLLMKeyRepository(pool), secretBox)
 	llmKeysHandler := apikeys.NewLLMHandler(llmKeysSvc)
-	aiInsightsSvc := aiinsights.NewService(aiinsights.NewRepository(pool), llmKeysSvc, analyticsSvc, exchangeRatesSvc, aiinsights.DefaultGenerators())
+	llmGenerators := llm.DefaultGenerators()
+	aiInsightsSvc := aiinsights.NewService(aiinsights.NewRepository(pool), llmKeysSvc, analyticsSvc, exchangeRatesSvc, llmGenerators)
 	aiInsightsHandler := aiinsights.NewHandler(aiInsightsSvc)
+	quickAddHandler := quickadd.NewHandler(quickadd.NewService(llmKeysSvc, categoriesRepo, accountsRepo, llmGenerators))
 
 	auditLogsRepo := auditlogs.NewRepository(pool)
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
@@ -182,6 +186,7 @@ func main() {
 		Dividends:        dividendsHandler,
 		LLMKeys:          llmKeysHandler,
 		AIInsights:       aiInsightsHandler,
+		QuickAdd:         quickAddHandler,
 	})
 
 	// Açılışta bir kez, kapalı kalınan süre içinde günü gelmiş tekrarlayan kuralları yakalar.
