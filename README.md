@@ -170,7 +170,7 @@ Open `http://localhost:8000` and click **"Demo hesabıyla dene"** (Try the demo 
 
 **0. Requirements**
 
-- Go 1.24+
+- Go 1.26+
 - Node.js 20+ and npm
 - A PostgreSQL database (Supabase works out of the box)
 
