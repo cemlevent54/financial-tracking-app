@@ -28,7 +28,7 @@ Gelir, gider, kredi kartı borcu, genel borçlar ve yatırım portföyünü tek 
 | Katman | Teknoloji |
 |---|---|
 | Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Radix UI, Recharts, sonner |
-| Backend | Go 1.24, `chi` router, REST API, Swagger (`swaggo`) |
+| Backend | Go 1.26+, `chi` router, REST API, Swagger (`swaggo`) |
 | Veritabanı | PostgreSQL 15+ (Supabase üzerinde, sadece veritabanı olarak) |
 | DB sürücüsü | `jackc/pgx/v5` + `pgxpool` |
 | Kimlik doğrulama | JWT access token + opaque refresh token (httpOnly cookie); harici erişim için API anahtarı |

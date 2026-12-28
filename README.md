@@ -21,6 +21,7 @@ Try it with sample data, no API keys: `docker compose up --build` ([quick start]
 - 🚀 [Installation Instructions](#installation-instructions)
 - 📂 [Complete Folder Structure](#complete-folder-structure)
 - 👥 [Contributors](#contributors)
+- 📄 [License](#license)
 
 ---
 
@@ -170,7 +171,7 @@ Open `http://localhost:8000` and click **"Demo hesabıyla dene"** (Try the demo 
 
 **0. Requirements**
 
-- Go 1.24+
+- Go 1.26+
 - Node.js 20+ and npm
 - A PostgreSQL database (Supabase works out of the box)
 
@@ -263,3 +264,11 @@ financial-tracking-app/
 - 📧 [cemlevent54@gmail.com](mailto:cemlevent54@gmail.com)
 
 Feel free to reach out for questions, collaboration or feedback.
+
+---
+
+### License
+
+---
+
+Released under the [MIT License](LICENSE).
