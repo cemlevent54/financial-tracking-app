@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test",
     "typecheck": "tsc --noEmit",
-    "record": "node demo/record.mjs"
+    "record": "node demo/record.mjs",
+    "record:tour": "node demo/record.mjs --tour"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

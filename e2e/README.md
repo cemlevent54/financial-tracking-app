@@ -43,3 +43,17 @@ cd e2e && npm ci && npm run record
 - Montaj süre (60-90 sn), codec ve boyut sınırlarını (MP4 < 10 MB, GIF < 4 MB, toplam < 15 MB) denetler; aşılırsa hata verir.
 - **Videoda kesilenler:** Model yanıtı 3 sn'yi aşarsa fazlası kesilir ve konsola yazılır (depodaki kayıtta yanıtlar 3 sn'nin altındaydı, kesilmedi). GIF'lerde ayrıca iki bekleme kesilir: Panel sayaçlarının son küsurat animasyonu (`dashboard.gif`) ve "İşlem eklendi" bildiriminin kapanması (`quick-add.gif`).
 - Senaryo geliştirirken model yerine kayıtlı yanıt oynatılabilir: `DEMO_REPLAY_DIR=<sentence.json ve vague.json içeren dizin>`. Bu modda çıktılar `demo/.work/draft/` altına yazılır; depodaki medya gerçek model yanıtıyla kaydedilmelidir.
+
+## Türkçe uygulama turu
+
+`docs/media/tour-tr.mp4` ve `tour-tr-poster.png`: son kullanıcı için her sayfa ve sekmeyi sırayla gösteren, Türkçe açıklamalı tur. Kurulum demo kaydıyla aynıdır.
+
+```bash
+npm run record:tour                  # tamamı (modele 1 istek)
+npm run record:tour -- -g tour_panel # tek sahne
+```
+
+- Senaryo `tour.spec.ts`, metinler ve süre sınırı `demo/tour-constants.ts` + `tour.spec.ts`, montaj `demo/tour-build.mts` (90-150 sn, MP4 < 10 MB, `docs/media` toplamı < 15 MB).
+- Uygulama 1280x736 kaydedilir; açıklamalar alttaki 64 px şeritte durur, arayüzü kapatmaz.
+- Sayaçların ara değerleri videodan kesilir (dönem, sekme ya da ay değiştirilince). Model yanıtı 3 sn'yi aşarsa fazlası kesilir.
+- Bağlantılar sekmesinde yalnızca bildirim ayarları gösterilir; anahtar listesi kadraja girmez (senaryo bunu denetler). Boş olan bildirim listesi ve API anahtarı / son kullanım bölümleri gösterilmez.

@@ -89,11 +89,11 @@ export class Scene {
     return Date.now() - this.startedAt;
   }
 
-  async start() {
+  async start(cursor?: { x: number; y: number }) {
     rmSync(this.dir, { recursive: true, force: true });
     mkdirSync(this.dir, { recursive: true });
     const { width, height } = this.meta.size;
-    this.mouse = { x: width * 0.82, y: height * 0.7 };
+    this.mouse = cursor ?? { x: width * 0.82, y: height * 0.7 };
     await this.page.mouse.move(this.mouse.x, this.mouse.y);
     this.startedAt = Date.now();
     await this.page.screencast.start({

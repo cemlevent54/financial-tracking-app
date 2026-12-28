@@ -4,6 +4,8 @@
 
 [![Watch the demo video (about a minute, no sound)](docs/media/poster.png)](docs/media/demo.mp4)
 
+Want to see every page? [Turkish walkthrough](docs/media/tour-tr.mp4) (about two and a half minutes, no sound).
+
 Try it with sample data, no API keys: `docker compose up --build` ([quick start](#quick-start-demo)).
 
 ## Table of Contents
