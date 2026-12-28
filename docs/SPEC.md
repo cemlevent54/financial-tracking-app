@@ -511,6 +511,7 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 - CI (`.github/workflows/ci.yml`): backend (build, vet, test, `check-migrations`, integration testleri), frontend (tsc, test, build) ve `docker compose` ile açılan demoya karşı duman testi (`e2e/`). Gizli değişken kullanmaz.
 - Eval: `EVAL_GEMINI_API_KEY=... go test -tags eval -run TestEval ./internal/modules/quickadd` — cümleyle eklemeyi 30 cümlede gerçek modelle ölçer (ücretli, CI'da çalışmaz; anahtar yoksa atlanır). Sonuç: `docs/evals/quick-add.md`.
 - Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
+- Demo kaydı: `cd e2e && npm run record` — Playwright senaryosu + ffmpeg ile `docs/media/` (video, iki GIF, kapak); sınırları kendisi denetler. Gerçek LLM anahtarlı demo ister, CI'da çalışmaz (`e2e/README.md`).
 
 ### 3.5 Demo Modu ve Örnek Veri
 API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --build` → `http://localhost:8000` → "Demo hesabıyla dene".
@@ -795,9 +796,8 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 financial-tracking-app/
 ├── frontend/     # Next.js — app/, components/, lib/ (api, i18n), public/
 ├── backend/      # Go — cmd/, internal/, infrastructure/, docs/
-├── e2e/          # Playwright duman testi (kendi package.json'u)
-├── e2e/          # Playwright duman testi
-├── docs/         # SPEC.md (bu doküman), evals/ (model değerlendirmeleri)
+├── e2e/          # Playwright duman testi ve demo kaydı (kendi package.json'u)
+├── docs/         # SPEC.md (bu doküman), evals/ (model değerlendirmeleri), media/ (demo videosu ve GIF'ler)
 ├── docker-compose.yml  # Anahtarsız yerel demo (§3.5)
 ├── .github/workflows/  # CI (§3.4)
 ├── README.md     # Tanıtım ve kurulum
