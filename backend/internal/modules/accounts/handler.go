@@ -33,9 +33,8 @@ func userIDFromContext(r *http.Request) (uuid.UUID, bool) {
 }
 
 type accountReq struct {
-	Name        string `json:"name"`
-	AccountType string `json:"account_type"`
-	Currency    string `json:"currency"`
+	Name     string `json:"name"`
+	Currency string `json:"currency"`
 }
 
 // List godoc
@@ -83,10 +82,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := h.svc.Create(r.Context(), userID, req.Name, req.AccountType, req.Currency)
+	a, err := h.svc.Create(r.Context(), userID, req.Name, req.Currency)
 	if err != nil {
 		switch err {
-		case ErrNameRequired, ErrInvalidCurrency, ErrInvalidAccountType:
+		case ErrNameRequired, ErrInvalidCurrency:
 			response.Error(w, http.StatusBadRequest, err)
 		default:
 			response.Fail(w, err)
@@ -163,10 +162,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := h.svc.Update(r.Context(), id, userID, req.Name, req.AccountType, req.Currency)
+	a, err := h.svc.Update(r.Context(), id, userID, req.Name, req.Currency)
 	if err != nil {
 		switch err {
-		case ErrNameRequired, ErrInvalidCurrency, ErrInvalidAccountType:
+		case ErrNameRequired, ErrInvalidCurrency:
 			response.Error(w, http.StatusBadRequest, err)
 		case ErrAccountNotFound:
 			response.Error(w, http.StatusNotFound, err)

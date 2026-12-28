@@ -68,7 +68,7 @@ Supabase yalnızca **yönetilen PostgreSQL** olarak kullanılır; Supabase Auth/
 
 ```
 users                  (1) ── (N) kullanıcıya ait tüm tablolar (user_id)
-users                  (1) ── (N) refresh_tokens, api_keys, user_integrations, background_jobs
+users                  (1) ── (N) refresh_tokens, api_keys, user_integrations
 api_keys               (1) ── (N) audit_logs
 categories             (1) ── (N) transactions, recurring_rules
 accounts               (1) ── (N) cash_balances, transactions
@@ -155,7 +155,6 @@ Format: `ft_app_{32+ karakter}`.
 | id | UUID PK | |
 | user_id | UUID FK → users | |
 | name | TEXT NOT NULL | |
-| account_type | TEXT DEFAULT 'cash' CHECK IN ('cash','other') | |
 | currency | TEXT DEFAULT 'TRY' | |
 | is_active | BOOLEAN NOT NULL DEFAULT TRUE | |
 | created_at | TIMESTAMPTZ | |
@@ -376,9 +375,7 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | type | TEXT CHECK IN ('credit_card_due','recurring_upcoming','custom') | AI yorumu `custom` + `related_entity_type='ai_insight'` |
 | title / message | TEXT NOT NULL | |
 | related_entity_type / related_entity_id | TEXT / UUID NULL | |
-| channel | TEXT DEFAULT 'in_app' CHECK IN ('in_app','email','push') | Yalnızca `in_app` kullanılıyor |
 | is_read | BOOLEAN DEFAULT FALSE | |
-| scheduled_for / sent_at | TIMESTAMPTZ NULL | |
 | created_at | TIMESTAMPTZ | |
 
 #### `price_alerts` (000034)
@@ -418,9 +415,6 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | action | TEXT NULL CHECK IN ('create','read','update','delete') | |
 | created_at | TIMESTAMPTZ | |
 
-#### `background_jobs` (000030)
-"Tümünü Hesapla" gibi asenkron görevlerin durumu; birden çok API instance'ında görülebilmesi için (`TASK_STORE=postgres`, varsayılan bellek içi store). Alanlar: `user_id`, `kind`, `status` (`running`/`completed`/`failed`), `total`, `processed`, `success_count`, `error_count`, zaman damgaları. Tamamlanan görevler 30 dk, takılı kalanlar 24 saat sonra temizlenir.
-
 ### 2.9 Migration Listesi
 
 | Aralık | İçerik |
@@ -444,6 +438,8 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | 000039 | `dividends.transaction_id` (temettüyü kasaya yansıtma) |
 | 000040 | `credit_cards`, `credit_card_balances`, `debts` → `liabilities` + `liability_balances` (ID'ler korunur; geri alınırsa borçların yalnızca en son bakiyesi kalır) |
 | 000041 | `llm_api_keys`, `notification_settings` → `user_integrations` + `users.notify_days_before_due` (geri alınırsa `email_enabled`/`push_enabled` FALSE döner) |
+| 000042 | `background_jobs` kaldırıldı (geri alınırsa boş tablo) |
+| 000043 | `notifications.channel/scheduled_for/sent_at` ve `accounts.account_type` kaldırıldı (geri alınırsa varsayılan değerlerle döner) |
 
 ---
 
@@ -694,7 +690,7 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 
   Bu kelimelerden birini içermeyen bir tür (ör. "ABD ETF") otomatik fiyatlanmaz ve "Şimdi Hesapla" hata verir. ETF'ler için tür adı örneğin "ABD Hisse/ETF" olmalıdır (kalıcı çözüm: §10).
 - **Değer:** güncel adet × fiyat. US fiyatları USD'dir ve USDTRY ile TRY'ye çevrilip kaydedilir; kur yoksa değer yazılmaz.
-- **"Şimdi Hesapla":** Her zaman canlı fiyat çeker ve fiyatı `instrument_prices`'a da yazar. "Tümünü Hesapla" asenkron çalışır; ilerlemesi sorgulanabilir.
+- **"Şimdi Hesapla":** Her zaman canlı fiyat çeker ve fiyatı `instrument_prices`'a da yazar. "Tümünü Hesapla" asenkron çalışır; ilerlemesi sorgulanabilir. Görev durumu API sürecinin belleğindedir: tamamlananlar 30 dk, takılı kalanlar 24 saat sonra temizlenir; birden çok API instance'ı ya da yeniden başlatma durumu paylaşmaz.
 
 ### 8.7 Temettüler
 - ABD hisseleri Finnhub'dan otomatik gelir: ex-date öncesi elde tutulan adet × hisse başı tutar. Aynı yatırım ve ex-date için tek kayıt oluşur.

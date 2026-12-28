@@ -11,7 +11,6 @@ type FieldLabel struct {
 var Fields = map[string]FieldLabel{
 	"id":                     {"ID", "Kimlik"},
 	"account_id":             {"Account", "Hesap"},
-	"account_type":           {"Account type", "Hesap türü"},
 	"alert_id":               {"Alert", "Alarm"},
 	"amount":                 {"Amount", "Tutar"},
 	"api_key":                {"API key", "API anahtarı"},

@@ -31,7 +31,7 @@ func NewRepository(db *pgxpool.Pool) Repository {
 
 func (r *notificationRepository) ListByUser(ctx context.Context, userID uuid.UUID, onlyUnread bool) ([]models.Notification, error) {
 	q := `SELECT id, user_id, type, title, message, related_entity_type, related_entity_id,
-	             channel, is_read, scheduled_for, sent_at, created_at
+	             is_read, created_at
 	      FROM notifications WHERE user_id = $1`
 	if onlyUnread {
 		q += ` AND is_read = FALSE`
@@ -49,7 +49,7 @@ func (r *notificationRepository) ListByUser(ctx context.Context, userID uuid.UUI
 		var n models.Notification
 		if err := rows.Scan(
 			&n.ID, &n.UserID, &n.Type, &n.Title, &n.Message, &n.RelatedEntityType, &n.RelatedEntityID,
-			&n.Channel, &n.IsRead, &n.ScheduledFor, &n.SentAt, &n.CreatedAt,
+			&n.IsRead, &n.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -70,8 +70,8 @@ func CheckDueDates(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error 
 
 		_, err := db.Exec(ctx, `
 			INSERT INTO notifications
-				(id, user_id, type, title, message, related_entity_type, related_entity_id, channel)
-			VALUES ($1,$2,'credit_card_due',$3,$4,'credit_card_balance',$5,'in_app')
+				(id, user_id, type, title, message, related_entity_type, related_entity_id)
+			VALUES ($1,$2,'credit_card_due',$3,$4,'credit_card_balance',$5)
 		`, uuid.New(), b.userID, title, message, b.id)
 		if err != nil {
 			return err

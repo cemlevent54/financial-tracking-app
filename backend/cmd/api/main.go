@@ -109,15 +109,7 @@ func main() {
 	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
 
 	investmentsRepo := investments.NewRepository(pool)
-	// TASK_STORE=postgres → task durumu background_jobs tablosunda (çoklu instance);
-	// varsayılan memory → tek instance için in-memory store (TTL temizlikli).
-	var computeTaskStore investments.TaskStore
-	if os.Getenv("TASK_STORE") == "postgres" {
-		computeTaskStore = investments.NewPostgresTaskStore(pool, investments.DefaultTaskTTL)
-	} else {
-		computeTaskStore = investments.NewMemoryTaskStore(investments.DefaultTaskTTL)
-	}
-	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc, exchangeRatesSvc, computeTaskStore)
+	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc, exchangeRatesSvc, investments.NewMemoryTaskStore(investments.DefaultTaskTTL))
 	investmentsHandler := investments.NewHandler(investmentsSvc)
 
 	transactionsSvc := transactions.NewService(transactionsRepo, exchangeRatesSvc)

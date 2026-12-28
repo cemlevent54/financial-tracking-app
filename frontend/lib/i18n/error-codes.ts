@@ -77,7 +77,6 @@ export type ErrorCode = keyof typeof errorCatalog;
 
 export const fieldLabels: Record<string, { en: string; tr: string }> = {
   "account_id": { en: "Account", tr: "Hesap" },
-  "account_type": { en: "Account type", tr: "Hesap türü" },
   "alert_id": { en: "Alert", tr: "Alarm" },
   "amount": { en: "Amount", tr: "Tutar" },
   "api_key": { en: "API key", tr: "API anahtarı" },

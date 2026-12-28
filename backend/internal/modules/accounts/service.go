@@ -10,21 +10,17 @@ import (
 )
 
 var (
-	ErrNameRequired       = apperr.Required.Field("name")
-	ErrInvalidCurrency    = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
-	ErrInvalidAccountType = apperr.InvalidEnum.Field("account_type").With("allowed", "cash, other")
+	ErrNameRequired    = apperr.Required.Field("name")
+	ErrInvalidCurrency = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
 )
 
-const (
-	defaultAccountType = "cash"
-	defaultCurrency    = "TRY"
-)
+const defaultCurrency = "TRY"
 
 type Service interface {
-	Create(ctx context.Context, userID uuid.UUID, name, accountType, currency string) (*models.Account, error)
+	Create(ctx context.Context, userID uuid.UUID, name, currency string) (*models.Account, error)
 	List(ctx context.Context, userID uuid.UUID) ([]models.Account, error)
 	Get(ctx context.Context, id, userID uuid.UUID) (*models.Account, error)
-	Update(ctx context.Context, id, userID uuid.UUID, name, accountType, currency string) (*models.Account, error)
+	Update(ctx context.Context, id, userID uuid.UUID, name, currency string) (*models.Account, error)
 	Delete(ctx context.Context, id, userID uuid.UUID) error
 
 	AddBalance(ctx context.Context, accountID, userID uuid.UUID, balance float64, currency string, balanceDate time.Time, note *string) (*models.CashBalance, error)
@@ -46,22 +42,9 @@ func validateCurrency(c string) error {
 	return nil
 }
 
-func validateAccountType(t string) error {
-	if t != "cash" && t != "other" {
-		return ErrInvalidAccountType
-	}
-	return nil
-}
-
-func (s *accountService) Create(ctx context.Context, userID uuid.UUID, name, accountType, currency string) (*models.Account, error) {
+func (s *accountService) Create(ctx context.Context, userID uuid.UUID, name, currency string) (*models.Account, error) {
 	if name == "" {
 		return nil, ErrNameRequired
-	}
-	if accountType == "" {
-		accountType = defaultAccountType
-	}
-	if err := validateAccountType(accountType); err != nil {
-		return nil, err
 	}
 	if currency == "" {
 		currency = defaultCurrency
@@ -71,12 +54,11 @@ func (s *accountService) Create(ctx context.Context, userID uuid.UUID, name, acc
 	}
 
 	a := &models.Account{
-		ID:          uuid.New(),
-		UserID:      userID,
-		Name:        name,
-		AccountType: accountType,
-		Currency:    currency,
-		IsActive:    true,
+		ID:       uuid.New(),
+		UserID:   userID,
+		Name:     name,
+		Currency: currency,
+		IsActive: true,
 	}
 	if err := s.repo.Create(ctx, a); err != nil {
 		return nil, err
@@ -92,23 +74,19 @@ func (s *accountService) Get(ctx context.Context, id, userID uuid.UUID) (*models
 	return s.repo.GetByID(ctx, id, userID)
 }
 
-func (s *accountService) Update(ctx context.Context, id, userID uuid.UUID, name, accountType, currency string) (*models.Account, error) {
+func (s *accountService) Update(ctx context.Context, id, userID uuid.UUID, name, currency string) (*models.Account, error) {
 	if name == "" {
 		return nil, ErrNameRequired
-	}
-	if err := validateAccountType(accountType); err != nil {
-		return nil, err
 	}
 	if err := validateCurrency(currency); err != nil {
 		return nil, err
 	}
 
 	a := &models.Account{
-		ID:          id,
-		UserID:      userID,
-		Name:        name,
-		AccountType: accountType,
-		Currency:    currency,
+		ID:       id,
+		UserID:   userID,
+		Name:     name,
+		Currency: currency,
 	}
 	if err := s.repo.Update(ctx, a); err != nil {
 		return nil, err

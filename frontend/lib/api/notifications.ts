@@ -8,10 +8,7 @@ export interface Notification {
   message: string;
   related_entity_type: string | null;
   related_entity_id: string | null;
-  channel: "in_app" | "email" | "push";
   is_read: boolean;
-  scheduled_for: string | null;
-  sent_at: string | null;
   created_at: string;
 }
 

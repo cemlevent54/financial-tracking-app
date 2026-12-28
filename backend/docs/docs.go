@@ -4146,9 +4146,6 @@ const docTemplate = `{
         "internal_modules_accounts.accountReq": {
             "type": "object",
             "properties": {
-                "account_type": {
-                    "type": "string"
-                },
                 "currency": {
                     "type": "string"
                 },

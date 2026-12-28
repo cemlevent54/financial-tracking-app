@@ -48,6 +48,9 @@ snapshot() {
       local drop="'{}'::text[]"
       case "$t" in
         notification_settings) drop="'{email_enabled,push_enabled}'::text[]" ;; # 000041
+        background_jobs) continue ;;                                              # 000042: tablo boş döner
+        accounts) drop="'{account_type}'::text[]" ;;                              # 000043
+        notifications) drop="'{channel,scheduled_for,sent_at}'::text[]" ;;        # 000043
       esac
       sql -c "SELECT '$t' || E'\t' || (to_jsonb(t) - $drop)::text FROM public.$t t ORDER BY t.id"
     done
