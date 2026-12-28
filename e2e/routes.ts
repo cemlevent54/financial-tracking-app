@@ -30,7 +30,7 @@ export const pages: PageSpec[] = [
   {
     path: "/dashboard",
     heading: "Merhaba",
-    content: ["Net Varlık Trendi", "Gider Kırılımı", "Finansal Hedefmetre", "Yaklaşan Ödemeler"],
+    content: ["AI Portföy Yorumcusu", "Net Varlık Trendi", "Gider Kırılımı", "Finansal Hedefmetre", "Yaklaşan Ödemeler"],
     tabs: [],
   },
   {
@@ -46,9 +46,9 @@ export const pages: PageSpec[] = [
     path: "/varliklarim",
     heading: "Varlıklarım",
     tabs: [
-      { key: "portfoy", label: "Portföy", content: ["Net Varlık", "Yatırımlar", "Portföy Geçmişi"] },
-      { key: "nakit", label: "Nakit", content: ["Hesaplar"] },
-      { key: "borclar", label: "Kartlar ve Borçlar", content: ["Kredi Kartları", "Genel Borçlar"] },
+      { key: "portfoy", label: "Portföy", content: ["Net Varlık", "Net Varlık Trendi", "Yatırımlar", "Portföy Geçmişi", "Fiyat Alarmları"] },
+      { key: "nakit", label: "Nakit", content: ["Net Varlık Trendi", "Hesaplar"] },
+      { key: "borclar", label: "Kartlar ve Borçlar", content: ["Net Varlık Trendi", "Kredi Kartları", "Genel Borçlar"] },
     ],
   },
   {
@@ -57,7 +57,6 @@ export const pages: PageSpec[] = [
     tabs: [
       { key: "aylik", label: "Aylık Özet", content: ["Gelir Kaynakları"] },
       { key: "harcamalar", label: "Harcamalar", content: ["Harcama Trendi", "Kategori Kırılımı"] },
-      { key: "net-varlik", label: "Net Varlık", content: ["Net Varlık Trendi"] },
     ],
   },
   {
@@ -65,9 +64,11 @@ export const pages: PageSpec[] = [
     heading: "Ayarlar",
     tabs: [
       { key: "kategoriler", label: "Kategoriler", content: ["Gelir ve gider kategorilerini yönet.", "Yatırım Türleri"] },
-      { key: "bildirimler", label: "Bildirimler", content: ["Bildirim Ayarları", "Fiyat Alarmları"] },
-      { key: "entegrasyonlar", label: "Entegrasyonlar", content: ["Yapay Zeka (LLM) Anahtarları", "API Anahtarları"] },
-      { key: "hesap-gecmisi", label: "Hesap Geçmişi", content: [] },
+      {
+        key: "baglantilar",
+        label: "Bağlantılar",
+        content: ["Bildirim Ayarları", "Yapay Zeka (LLM) Anahtarları", "API Anahtarları", "Son Kullanım"],
+      },
     ],
   },
 ];
@@ -80,6 +81,10 @@ export const redirects: RedirectSpec[] = [
   { from: "/aylik-genel-bakis", path: "/raporlar", tab: "aylik" },
   { from: "/takvim", path: "/islemler", tab: "takvim" },
   { from: "/islemler/tekrarlayan", path: "/islemler", tab: "tekrarlayan" },
-  { from: "/audit-loglar", path: "/ayarlar", tab: "hesap-gecmisi" },
+  { from: "/audit-loglar", path: "/ayarlar", tab: "baglantilar" },
+  { from: "/ayarlar?tab=bildirimler", path: "/ayarlar", tab: "baglantilar" },
+  { from: "/ayarlar?tab=entegrasyonlar", path: "/ayarlar", tab: "baglantilar" },
+  { from: "/ayarlar?tab=hesap-gecmisi", path: "/ayarlar", tab: "baglantilar" },
+  { from: "/raporlar?tab=net-varlik", path: "/varliklarim", tab: "portfoy" },
   { from: "/bildirimler", path: "/dashboard" },
 ];

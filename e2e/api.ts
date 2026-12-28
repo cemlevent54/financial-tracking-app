@@ -38,7 +38,7 @@ export async function createUserWithData(request: APIRequestContext) {
   const salary = await post("/categories", { name: "Maaş", type: "income", color_hex: "#22C55E" });
   const market = await post("/categories", { name: "Market", type: "expense", color_hex: "#EF4444" });
 
-  const account = await post("/accounts", { name: "Vadesiz TRY", account_type: "cash", currency: "TRY" });
+  const account = await post("/accounts", { name: "Vadesiz TRY", currency: "TRY" });
   await post(`/accounts/${account.id}/balances`, { balance: 48250.75, currency: "TRY", balance_date: day(-20) });
 
   const transaction = { account_id: account.id, currency: "TRY", status: "paid" };
@@ -50,7 +50,7 @@ export async function createUserWithData(request: APIRequestContext) {
   });
 
   // symbol_code yok: değer elle girilir, dış fiyat servisi gerekmez.
-  const type = await post("/investment-types", { name: "Hisse", color_hex: "#3B82F6" });
+  const type = await post("/investment-types", { name: "Hisse", color_hex: "#3B82F6", pricing_class: "hisse" });
   const investment = await post("/investments", { investment_type_id: type.id, name: "Örnek Hisse", currency: "TRY" });
   await post(`/investments/${investment.id}/values`, { value: 31870.4, value_date: day(-1) });
 
