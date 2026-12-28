@@ -507,6 +507,7 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 - Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme, hata kataloğu ve yanıt sözleşmesi.
 - Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration -p 1 ./...`. `TEST_DATABASE_URL` boş bir test veritabanı olmalıdır (demo kullanıcısını sıfırlar, örnek fiyat ekler).
 - Frontend: `npm test` (Node test runner) — kur çevrimi ve API hata çevirisi.
+- CI (`.github/workflows/ci.yml`): backend (build, vet, test, `check-migrations`, integration testleri), frontend (tsc, test, build) ve `docker compose` ile açılan demoya karşı duman testi (`e2e/`). Gizli değişken kullanmaz.
 
 ### 3.5 Demo Modu ve Örnek Veri
 API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --build` → `http://localhost:8000` → "Demo hesabıyla dene".
@@ -785,6 +786,7 @@ financial-tracking-app/
 ├── e2e/          # Playwright duman testi
 ├── docs/SPEC.md  # Bu doküman
 ├── docker-compose.yml  # Anahtarsız yerel demo (§3.5)
+├── .github/workflows/  # CI (§3.4)
 ├── README.md     # Tanıtım ve kurulum
 └── CLAUDE.md     # Geliştirme kuralları
 ```
