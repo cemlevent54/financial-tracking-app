@@ -28,7 +28,7 @@ const (
 	// DefaultClaudeModel is used when the user didn't pick a model.
 	DefaultClaudeModel = "claude-opus-5-5"
 	// DefaultGeminiModel can be overridden per key from the settings page.
-	DefaultGeminiModel = "gemini-2.5-flash"
+	DefaultGeminiModel = "gemini-3.5-flash-lite"
 )
 
 // ErrRefused means the model declined to answer. Modules map it to their own error code.

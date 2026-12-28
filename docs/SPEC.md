@@ -628,7 +628,7 @@ API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --b
 | Fonoloji | TEFAS fon fiyatı (`/v1/funds/{code}`); TEFAS'ın bot korumasını kendi tarafında çözen hosted API | `FONOLOJI_API_KEY` |
 | Finnhub | ABD hisse/ETF fiyatı (`/quote`) ve temettü (`/stock/dividend`) | `FINNHUB_API_KEY` |
 | Telegram Bot API | Günlük özet ve fiyat alarmı (kullanıcının kendi bot'u) | Kullanıcı ayarı (şifreli) |
-| Claude / Gemini | AI portföy yorumu ve cümleyle işlem ekleme (kullanıcının kendi anahtarı) | Kullanıcı ayarı (şifreli) |
+| Claude / Gemini | AI portföy yorumu ve cümleyle işlem ekleme (kullanıcının kendi anahtarı); AI yorumunda varsayılan Gemini modeli `gemini-3.5-flash-lite`, Ayarlar'dan değiştirilebilir | Kullanıcı ayarı (şifreli) |
 
 Tüm değişkenler açıklamalarıyla `backend/.env.example` ve `frontend/.env.example` içindedir.
 
