@@ -20,8 +20,8 @@ type dueBalance struct {
 }
 
 // CheckDueDates scans pending card statements (liability_balances) whose due_date falls
-// within each user's notify_days_before_due window (notification_settings,
-// default 3 days) and creates an in-app 'credit_card_due' notification for
+// within each user's notify_days_before_due window (users, default 3
+// days) and creates an in-app 'credit_card_due' notification for
 // each one — at most once per balance per day (SPEC §5).
 func CheckDueDates(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
 	today := asOf.Truncate(24 * time.Hour)
@@ -30,11 +30,11 @@ func CheckDueDates(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error 
 		SELECT lb.id, l.user_id, l.name, lb.due_date, lb.balance, lb.currency
 		FROM liability_balances lb
 		JOIN liabilities l ON l.id = lb.liability_id AND l.kind = 'card' AND l.is_active = TRUE
-		LEFT JOIN notification_settings ns ON ns.user_id = l.user_id
+		JOIN users u ON u.id = l.user_id
 		WHERE lb.status = 'pending'
 		  AND lb.due_date IS NOT NULL
 		  AND lb.due_date >= $1::date
-		  AND lb.due_date <= $1::date + (COALESCE(ns.notify_days_before_due, 3) * INTERVAL '1 day')
+		  AND lb.due_date <= $1::date + (u.notify_days_before_due * INTERVAL '1 day')
 		  AND NOT EXISTS (
 		      SELECT 1 FROM notifications n
 		      WHERE n.related_entity_type = 'credit_card_balance'

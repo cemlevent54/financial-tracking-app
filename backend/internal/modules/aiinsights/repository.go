@@ -108,8 +108,9 @@ func (r *insightRepository) Allocation(ctx context.Context, userID uuid.UUID, us
 
 func (r *insightRepository) UsersWithLLMKey(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT DISTINCT k.user_id FROM llm_api_keys k
+		SELECT DISTINCT k.user_id FROM user_integrations k
 		JOIN users u ON u.id = k.user_id AND u.is_active = TRUE
+		WHERE k.provider IN ('claude','gemini')
 	`)
 	if err != nil {
 		return nil, err

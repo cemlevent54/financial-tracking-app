@@ -68,8 +68,7 @@ Supabase yalnızca **yönetilen PostgreSQL** olarak kullanılır; Supabase Auth/
 
 ```
 users                  (1) ── (N) kullanıcıya ait tüm tablolar (user_id)
-users                  (1) ── (N) refresh_tokens, api_keys, llm_api_keys, background_jobs
-users                  (1) ── (1) notification_settings
+users                  (1) ── (N) refresh_tokens, api_keys, user_integrations, background_jobs
 api_keys               (1) ── (N) audit_logs
 categories             (1) ── (N) transactions, recurring_rules
 accounts               (1) ── (N) cash_balances, transactions
@@ -93,6 +92,7 @@ exchange_rates, instrument_prices                        (global piyasa verisi)
 | name | TEXT NOT NULL | |
 | is_active | BOOLEAN NOT NULL DEFAULT TRUE | |
 | last_login_at | TIMESTAMPTZ NULL | |
+| notify_days_before_due | SMALLINT NOT NULL DEFAULT 3 CHECK 0–365 | Kart son ödeme günü kaç gün önceden hatırlatılsın (000041) |
 | created_at / updated_at | TIMESTAMPTZ | trigger ile güncellenir |
 
 #### `refresh_tokens`
@@ -121,16 +121,19 @@ exchange_rates, instrument_prices                        (global piyasa verisi)
 
 Format: `ft_app_{32+ karakter}`.
 
-#### `llm_api_keys` (000036 — kullanıcının kendi Claude/Gemini anahtarı)
+#### `user_integrations` (000041 — kullanıcının Claude/Gemini anahtarı ve Telegram bot'u)
 | Alan | Tip | Açıklama |
 |---|---|---|
 | id | UUID PK | |
-| user_id | UUID FK → users | |
-| provider | TEXT CHECK IN ('claude','gemini') | `UNIQUE (user_id, provider)` |
-| encrypted_key | TEXT NOT NULL | AES-256-GCM; sağlayıcıya gönderilmesi gerektiği için hash değil şifreleme |
-| key_hint | TEXT NOT NULL | Son 4 karakter; API yalnızca bunu döner |
-| model | TEXT NULL | |
+| user_id | UUID FK → users ON DELETE CASCADE | |
+| provider | TEXT CHECK IN ('claude','gemini','telegram') | `UNIQUE (user_id, provider)` |
+| encrypted_secret | TEXT NULL | AES-256-GCM; sağlayıcıya gönderilmesi gerektiği için hash değil şifreleme. Yalnızca Telegram satırında boş olabilir (CHECK) |
+| key_hint | TEXT NULL | LLM anahtarının son 4 karakteri; API yalnızca bunu döner. Telegram'da boştur, API "ayarlı mı" döner |
+| config | JSONB DEFAULT '{}' | LLM: `model`; Telegram: `chat_id`. Boş değer yazılmaz |
+| is_enabled | BOOLEAN DEFAULT TRUE | Telegram bildirimleri açık mı |
 | created_at / updated_at | TIMESTAMPTZ | |
+
+`GET/PUT /settings/notifications` yanıtı `users.notify_days_before_due` ile Telegram satırını birleştirir; güncelleme ikisini tek transaction'da yazar. Telegram satırı yoksa kanal kapalı döner.
 
 ### 2.4 Nakit ve İşlemler
 
@@ -378,18 +381,6 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | scheduled_for / sent_at | TIMESTAMPTZ NULL | |
 | created_at | TIMESTAMPTZ | |
 
-#### `notification_settings` (1:1 users)
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK | |
-| user_id | UUID UNIQUE FK → users | Satır yoksa API varsayılan döner (3 gün, tüm kanallar kapalı) |
-| notify_days_before_due | SMALLINT DEFAULT 3 | |
-| email_enabled / push_enabled | BOOLEAN DEFAULT FALSE | Gönderim henüz yok (Faz 3) |
-| telegram_enabled | BOOLEAN DEFAULT FALSE | 000033 |
-| telegram_bot_token_encrypted | TEXT NULL | 000038; AES-256-GCM, API'de yalnızca "ayarlı mı" döner |
-| telegram_chat_id | TEXT NULL | |
-| updated_at | TIMESTAMPTZ | |
-
 #### `price_alerts` (000034)
 | Alan | Tip | Açıklama |
 |---|---|---|
@@ -452,6 +443,7 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | 000038 | Telegram bot token'ın şifreli saklanması (eski düz metin token'lar silinir) |
 | 000039 | `dividends.transaction_id` (temettüyü kasaya yansıtma) |
 | 000040 | `credit_cards`, `credit_card_balances`, `debts` → `liabilities` + `liability_balances` (ID'ler korunur; geri alınırsa borçların yalnızca en son bakiyesi kalır) |
+| 000041 | `llm_api_keys`, `notification_settings` → `user_integrations` + `users.notify_days_before_due` (geri alınırsa `email_enabled`/`push_enabled` FALSE döner) |
 
 ---
 
@@ -747,8 +739,7 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 - **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları) henüz `t()` ile çevrilmedi.
 
 ### 10.2 Faz 3 — Bildirim Gönderimi ve Harici Erişim
-- E-posta bildirim gönderimi (`email_enabled` şu an yalnızca ayar).
-- Push bildirim gönderimi (`push_enabled` şu an yalnızca ayar).
+- E-posta ve push bildirim gönderimi (ayarlarıyla birlikte; eski, hiçbir şey göndermeyen iki düğme 000041'de kaldırıldı).
 - API anahtarları için anahtar bazlı rate limiting.
 - Harici erişim için webhook vb. ihtiyaçların değerlendirilmesi.
 

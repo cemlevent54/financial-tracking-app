@@ -47,6 +47,7 @@ snapshot() {
     while read -r t; do
       local drop="'{}'::text[]"
       case "$t" in
+        notification_settings) drop="'{email_enabled,push_enabled}'::text[]" ;; # 000041
       esac
       sql -c "SELECT '$t' || E'\t' || (to_jsonb(t) - $drop)::text FROM public.$t t ORDER BY t.id"
     done

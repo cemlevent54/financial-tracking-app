@@ -24,3 +24,16 @@ SELECT pg_temp.assert_same('borçlar',
     $$SELECT id, user_id, debt_type, name, lender, due_date, note, is_active, created_at, updated_at, balance, currency, id, updated_at FROM legacy.debts$$,
     $$SELECT l.id, l.user_id, l.kind, l.name, l.lender, l.due_date, l.note, l.is_active, l.created_at, l.updated_at, b.balance, b.currency, b.id, b.entered_at
       FROM liabilities l JOIN liability_balances b ON b.liability_id = l.id WHERE l.kind IN ('loan','personal')$$);
+
+-- 000041: LLM anahtarları, Telegram ve hatırlatma günü → user_integrations + users
+SELECT pg_temp.assert_same('LLM anahtarları',
+    $$SELECT id, user_id, provider, encrypted_key, key_hint, model, created_at, updated_at FROM legacy.llm_api_keys$$,
+    $$SELECT id, user_id, provider, encrypted_secret, key_hint, config->>'model', created_at, updated_at
+      FROM user_integrations WHERE provider IN ('claude','gemini')$$);
+SELECT pg_temp.assert_same('Telegram ayarları',
+    $$SELECT id, user_id, telegram_enabled, telegram_bot_token_encrypted, telegram_chat_id, updated_at FROM legacy.notification_settings$$,
+    $$SELECT id, user_id, is_enabled, encrypted_secret, config->>'chat_id', updated_at FROM user_integrations WHERE provider = 'telegram'$$);
+SELECT pg_temp.assert_same('hatırlatma günü ve users.updated_at',
+    $$SELECT u.id, COALESCE(ns.notify_days_before_due, 3), u.updated_at
+      FROM legacy.users u LEFT JOIN legacy.notification_settings ns ON ns.user_id = u.id$$,
+    $$SELECT id, notify_days_before_due::int, updated_at FROM users$$);

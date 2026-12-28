@@ -94,3 +94,17 @@ func TestTelegramTokenFromAnotherKeyIsNotUsable(t *testing.T) {
 		t.Fatalf("expected ErrTelegramNotConfigured, got %v", err)
 	}
 }
+
+func TestNotifyDaysRange(t *testing.T) {
+	box, _ := secrets.NewBox("k")
+	for days, ok := range map[int]bool{-1: false, 0: true, 365: true, 366: false} {
+		repo := &fakeRepo{}
+		_, err := NewService(repo, &fakeSender{}, box).UpdateSettings(context.Background(), uuid.New(), SettingsUpdate{NotifyDaysBeforeDue: days})
+		if ok && (err != nil || repo.stored.NotifyDaysBeforeDue != days) {
+			t.Errorf("%d: unexpected err %v", days, err)
+		}
+		if !ok && (err != ErrInvalidNotifyDays || repo.stored != nil) {
+			t.Errorf("%d: expected ErrInvalidNotifyDays without a write, got %v", days, err)
+		}
+	}
+}

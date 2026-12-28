@@ -4492,14 +4492,8 @@ const docTemplate = `{
         "internal_modules_notifications.notificationSettingsReq": {
             "type": "object",
             "properties": {
-                "email_enabled": {
-                    "type": "boolean"
-                },
                 "notify_days_before_due": {
                     "type": "integer"
-                },
-                "push_enabled": {
-                    "type": "boolean"
                 },
                 "telegram_bot_token": {
                     "description": "TelegramBotToken: gönderilmezse (null) mevcut token korunur, \"\" ise silinir.",

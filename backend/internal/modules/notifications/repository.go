@@ -2,10 +2,10 @@ package notifications
 
 import (
 	"context"
-	"errors"
 	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -69,49 +69,61 @@ func (r *notificationRepository) MarkRead(ctx context.Context, id, userID uuid.U
 	return nil
 }
 
-const settingsColumns = `id, user_id, notify_days_before_due, email_enabled, push_enabled,
-	telegram_enabled, telegram_bot_token_encrypted, telegram_chat_id, updated_at`
+// querier is satisfied by both the pool and a transaction.
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
 
-func scanSettings(row pgx.Row) (*models.NotificationSettings, error) {
-	var s models.NotificationSettings
-	if err := row.Scan(&s.ID, &s.UserID, &s.NotifyDaysBeforeDue, &s.EmailEnabled, &s.PushEnabled,
-		&s.TelegramEnabled, &s.TelegramBotTokenEncrypted, &s.TelegramChatID, &s.UpdatedAt); err != nil {
+func selectSettings(ctx context.Context, q querier, userID uuid.UUID) (*models.NotificationSettings, error) {
+	var id *uuid.UUID
+	var updatedAt *time.Time
+	s := models.NotificationSettings{UserID: userID}
+	err := q.QueryRow(ctx, `
+		SELECT u.notify_days_before_due, ui.id, COALESCE(ui.is_enabled, FALSE), ui.encrypted_secret,
+		       ui.config->>'chat_id', ui.updated_at
+		FROM users u
+		LEFT JOIN user_integrations ui ON ui.user_id = u.id AND ui.provider = 'telegram'
+		WHERE u.id = $1
+	`, userID).Scan(&s.NotifyDaysBeforeDue, &id, &s.TelegramEnabled, &s.TelegramBotTokenEncrypted, &s.TelegramChatID, &updatedAt)
+	if err != nil {
 		return nil, err
+	}
+	if id != nil {
+		s.ID, s.UpdatedAt = *id, *updatedAt
 	}
 	s.TelegramBotTokenSet = s.TelegramBotTokenEncrypted != nil && *s.TelegramBotTokenEncrypted != ""
 	return &s, nil
 }
 
-// GetSettings returns the stored row, or an in-memory default (notify 3 days
-// before, email/push/telegram off) when the user hasn't saved settings yet —
-// no row is written until UpsertSettings is called.
+// GetSettings returns the user's reminder days plus Telegram settings. Telegram
+// is off (zero ID/UpdatedAt) when the user hasn't saved settings yet — no row
+// is written until UpsertSettings is called.
 func (r *notificationRepository) GetSettings(ctx context.Context, userID uuid.UUID) (*models.NotificationSettings, error) {
-	s, err := scanSettings(r.db.QueryRow(ctx, `SELECT `+settingsColumns+` FROM notification_settings WHERE user_id = $1`, userID))
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return &models.NotificationSettings{
-				UserID:              userID,
-				NotifyDaysBeforeDue: 3,
-			}, nil
-		}
-		return nil, err
-	}
-	return s, nil
+	return selectSettings(ctx, r.db, userID)
 }
 
+// UpsertSettings writes the reminder days (users) and the telegram row
+// (user_integrations) together.
 func (r *notificationRepository) UpsertSettings(ctx context.Context, in *models.NotificationSettings) (*models.NotificationSettings, error) {
-	q := `INSERT INTO notification_settings (id, user_id, notify_days_before_due, email_enabled, push_enabled,
-	          telegram_enabled, telegram_bot_token_encrypted, telegram_chat_id)
-	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-	      ON CONFLICT (user_id) DO UPDATE SET
-	          notify_days_before_due = EXCLUDED.notify_days_before_due,
-	          email_enabled = EXCLUDED.email_enabled,
-	          push_enabled = EXCLUDED.push_enabled,
-	          telegram_enabled = EXCLUDED.telegram_enabled,
-	          telegram_bot_token_encrypted = EXCLUDED.telegram_bot_token_encrypted,
-	          telegram_chat_id = EXCLUDED.telegram_chat_id,
-	          updated_at = now()
-	      RETURNING ` + settingsColumns
-	return scanSettings(r.db.QueryRow(ctx, q, uuid.New(), in.UserID, in.NotifyDaysBeforeDue, in.EmailEnabled,
-		in.PushEnabled, in.TelegramEnabled, in.TelegramBotTokenEncrypted, in.TelegramChatID))
+	var out *models.NotificationSettings
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE users SET notify_days_before_due = $1
+			WHERE id = $2 AND notify_days_before_due <> $1`, in.NotifyDaysBeforeDue, in.UserID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO user_integrations (id, user_id, provider, encrypted_secret, config, is_enabled)
+			VALUES ($1,$2,'telegram',$3, jsonb_strip_nulls(jsonb_build_object('chat_id', $4::text)), $5)
+			ON CONFLICT (user_id, provider) DO UPDATE SET
+			    encrypted_secret = EXCLUDED.encrypted_secret,
+			    config = EXCLUDED.config,
+			    is_enabled = EXCLUDED.is_enabled
+		`, uuid.New(), in.UserID, in.TelegramBotTokenEncrypted, in.TelegramChatID, in.TelegramEnabled); err != nil {
+			return err
+		}
+		var err error
+		out, err = selectSettings(ctx, tx, in.UserID)
+		return err
+	})
+	return out, err
 }

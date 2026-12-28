@@ -29,12 +29,12 @@ type telegramTarget struct {
 // decrypted (e.g. the encryption key changed) are skipped.
 func telegramTargets(ctx context.Context, db *pgxpool.Pool, box *secrets.Box) ([]telegramTarget, error) {
 	rows, err := db.Query(ctx, `
-		SELECT ns.user_id, ns.telegram_bot_token_encrypted, ns.telegram_chat_id
-		FROM notification_settings ns
-		JOIN users u ON u.id = ns.user_id AND u.is_active = TRUE
-		WHERE ns.telegram_enabled = TRUE
-		  AND COALESCE(ns.telegram_bot_token_encrypted, '') <> ''
-		  AND COALESCE(ns.telegram_chat_id, '') <> ''
+		SELECT ui.user_id, ui.encrypted_secret, ui.config->>'chat_id'
+		FROM user_integrations ui
+		JOIN users u ON u.id = ui.user_id AND u.is_active = TRUE
+		WHERE ui.provider = 'telegram' AND ui.is_enabled = TRUE
+		  AND COALESCE(ui.encrypted_secret, '') <> ''
+		  AND COALESCE(ui.config->>'chat_id', '') <> ''
 	`)
 	if err != nil {
 		return nil, err
@@ -149,18 +149,18 @@ func SendTelegramDailySummaries(ctx context.Context, db *pgxpool.Pool, box *secr
 func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, box *secrets.Box, sender telegram.Sender) error {
 	rows, err := db.Query(ctx, `
 		SELECT pa.id, pa.instrument_code, pa.instrument_type, pa.direction, pa.threshold,
-		       lp.price, lp.currency, ns.telegram_bot_token_encrypted, ns.telegram_chat_id
+		       lp.price, lp.currency, ui.encrypted_secret, ui.config->>'chat_id'
 		FROM price_alerts pa
-		JOIN notification_settings ns ON ns.user_id = pa.user_id
+		JOIN user_integrations ui ON ui.user_id = pa.user_id AND ui.provider = 'telegram'
 		JOIN LATERAL (
 			SELECT ip.price, ip.currency FROM instrument_prices ip
 			WHERE ip.instrument_code = pa.instrument_code AND ip.instrument_type = pa.instrument_type
 			ORDER BY ip.price_date DESC, ip.fetched_at DESC LIMIT 1
 		) lp ON true
 		WHERE pa.is_active = TRUE AND pa.triggered_at IS NULL
-		  AND ns.telegram_enabled = TRUE
-		  AND COALESCE(ns.telegram_bot_token_encrypted, '') <> ''
-		  AND COALESCE(ns.telegram_chat_id, '') <> ''
+		  AND ui.is_enabled = TRUE
+		  AND COALESCE(ui.encrypted_secret, '') <> ''
+		  AND COALESCE(ui.config->>'chat_id', '') <> ''
 	`)
 	if err != nil {
 		return err
@@ -169,7 +169,7 @@ func CheckPriceAlerts(ctx context.Context, db *pgxpool.Pool, box *secrets.Box, s
 		id                         uuid.UUID
 		code, itype, dir, currency string
 		threshold, price           float64
-		token, chat                string // token: şifreli (telegram_bot_token_encrypted)
+		token, chat                string // token: şifreli (user_integrations.encrypted_secret)
 	}
 	var list []pending
 	for rows.Next() {
