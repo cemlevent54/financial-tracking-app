@@ -618,14 +618,14 @@ Menü 5 sayfadır; alt bölümler URL'de `?tab=` ile tutulan sekmelerdir (geri t
 
 | Sayfa | Sekmeler / içerik |
 |---|---|
-| `/dashboard` (Panel) | Tarih aralığı seçici, net varlık / gelir / gider / nakit akışı kartları, net varlık trendi, gider dağılımı, finansal hedefler, yaklaşan ödemeler |
+| `/dashboard` (Panel) | Tarih aralığı seçici, AI Portföy Yorumcusu, net varlık / gelir / gider / nakit akışı kartları, net varlık trendi, gider dağılımı, finansal hedefler, yaklaşan ödemeler |
 | `/islemler` | Liste · Takvim · Tekrarlayan |
-| `/varliklarim` | Üstte net varlık özeti; Portföy · Nakit · Kartlar ve Borçlar |
-| `/raporlar` | Aylık Özet · Harcamalar · Net Varlık |
-| `/ayarlar` | Kategoriler (gelir/gider kategorileri + yatırım türleri) · Bildirimler · Entegrasyonlar · Hesap Geçmişi |
+| `/varliklarim` | Üstte net varlık özeti ve net varlık trendi; Portföy · Nakit · Kartlar ve Borçlar |
+| `/raporlar` | Aylık Özet · Harcamalar |
+| `/ayarlar` | Kategoriler (gelir/gider kategorileri + yatırım türleri) · Bağlantılar (Telegram ve son ödeme hatırlatması, LLM anahtarları, API anahtarları ve son kullanımları) |
 | `/login`, `/register` | |
 
-Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/takvim` vb.) `next.config.mjs`'te yeni sekmelere yönlendirilir.
+Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/takvim` vb.) ve kaldırılan sekmeler (`/ayarlar?tab=bildirimler`, `entegrasyonlar`, `hesap-gecmisi`; `/raporlar?tab=net-varlik`) `next.config.mjs`'te yeni yerlerine yönlendirilir.
 
 ### 7.2 Portföy Sekmesi
 - Üstte özet şeridi: toplam portföy değeri, son 12 ay temettü ("ABD'den çek" ile Finnhub senkronizasyonu), türlere göre dağılım çubuğu.
@@ -633,7 +633,7 @@ Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/ta
 - Bir satır açılınca iki sekme görünür:
   - **Adet ve Değer:** Kodlu yatırımlarda alış/satış adet hareketi ve "Şimdi Hesapla" bulunur; alış ya da satış istenirse nakit hesaba transfer olarak yansıtılır. Kodsuz yatırımlarda değer elle girilir.
   - **Temettüler:** Manuel temettü girişi, liste ve kasaya yansıtma.
-- Altta portföy geçmişi grafiği ve AI Portföy Yorumcusu.
+- Altta portföy geçmişi grafiği ve fiyat alarmları.
 
 ### 7.3 Arayüz Davranışları
 - **Dil:** TR/EN (`lib/i18n`); tercih tarayıcıda saklanır. API hata mesajları koda göre çevrilir. Kabuk (menü, üst bar, giriş/kayıt) çevrilmiştir; diğer ekranlar Türkçedir (§10).

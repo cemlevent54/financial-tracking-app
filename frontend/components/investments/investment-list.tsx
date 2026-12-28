@@ -29,13 +29,9 @@ import { formatMoney } from "./investment-utils";
 import { InvestmentValuePanel } from "./investment-value-panel";
 import type { InvestmentPanelState } from "./use-investment-panel";
 
-// Backend'deki substring classification'ıyla aynı mantık (LIKE '%hisse%' /
-// '%fon%') — sadece Hisse/Fon tipleri için piyasa (BIST/ABD) rozeti göster,
-// Döviz/Altın'da instrument_market'in bir anlamı yok.
-function isHisseOrFonType(typeName: string | undefined) {
-  if (!typeName) return false;
-  const lower = typeName.toLowerCase();
-  return lower.includes("hisse") || lower.includes("fon");
+// Piyasa (BIST/ABD) rozeti yalnız hisse/fon sınıfında anlamlı; döviz ve altında gösterilmez.
+function hasMarketBadge(type: InvestmentType | undefined) {
+  return type?.pricing_class === "hisse" || type?.pricing_class === "fon";
 }
 
 /** Yatırımlar kartı: satırlar, toplu hesaplama ve satır altında açılan panel. */
@@ -165,7 +161,7 @@ export function InvestmentList({
                           {inv.symbol_code}
                         </span>
                       )}
-                      {isHisseOrFonType(type?.name) && inv.instrument_market && (
+                      {hasMarketBadge(type) && inv.instrument_market && (
                         <span className="rounded-full border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           {inv.instrument_market === "US" ? "ABD" : "BIST"}
                         </span>

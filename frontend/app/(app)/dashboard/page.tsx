@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Landmark, ArrowUpRight, ArrowDownRight, Wallet, CreditCard } from "lucide-react";
 import { toast } from "sonner";
+import { AIInsightCard } from "@/components/ai/ai-insight-card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
@@ -81,6 +82,8 @@ function DashboardPageInner() {
         </div>
         <DashboardRangePicker preset={urlPreset} from={from} to={to} onChange={onRangeChange} />
       </div>
+
+      <AIInsightCard />
 
       {/* İstatistik kartları */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

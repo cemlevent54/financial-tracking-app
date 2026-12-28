@@ -85,8 +85,11 @@ export function AIInsightCard() {
         ) : !current ? (
           <p className="text-sm text-muted-foreground">
             Henüz yorum yok. Önce{" "}
-            <Link href="/ayarlar" className="font-medium text-primary underline-offset-4 hover:underline">
-              Ayarlar
+            <Link
+              href="/ayarlar?tab=baglantilar"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Ayarlar › Bağlantılar
             </Link>
             &apos;dan bir Claude veya Gemini anahtarı ekle, sonra yorum oluştur.
           </p>

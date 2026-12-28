@@ -4,7 +4,7 @@
 export const errorCatalog = {
   "accounts.not_found": { status: 404, en: "account not found", tr: "Hesap bulunamadı." },
   "aiinsights.generation_failed": { status: 502, en: "AI commentary could not be generated: {reason}", tr: "AI yorumu üretilemedi: {reason}" },
-  "aiinsights.no_llm_key": { status: 400, en: "no LLM API key configured; add a Claude or Gemini key in Ayarlar", tr: "Yapay zeka anahtarı tanımlı değil; Ayarlar > Entegrasyonlar'dan Claude veya Gemini anahtarı ekle." },
+  "aiinsights.no_llm_key": { status: 400, en: "no LLM API key configured; add a Claude or Gemini key in Ayarlar", tr: "Yapay zeka anahtarı tanımlı değil; Ayarlar > Bağlantılar'dan Claude veya Gemini anahtarı ekle." },
   "aiinsights.refused": { status: 502, en: "model declined to produce a portfolio commentary", tr: "Model portföy yorumu üretmeyi reddetti." },
   "aiinsights.too_soon": { status: 429, en: "a commentary was generated recently; please wait a few minutes", tr: "Kısa süre önce bir yorum üretildi; birkaç dakika bekleyip tekrar dene." },
   "apikeys.llm_key_not_found": { status: 404, en: "llm api key not found", tr: "Yapay zeka anahtarı bulunamadı." },

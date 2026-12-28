@@ -110,23 +110,28 @@ export function NetWorthTrend() {
               </AreaChart>
             </ResponsiveContainer>
 
-            <ul className="divide-y text-sm">
-              {[...points].reverse().map((p, i) => (
-                <li key={`${p.snapshot_date}-${i}`} className="flex items-center gap-3 py-2">
-                  <span className="text-muted-foreground">
-                    {new Date(p.snapshot_date).toLocaleDateString("tr-TR")}
-                  </span>
-                  <span className="ml-auto font-medium tabular-nums">
-                    {formatTRY(p.net_worth_try, true, p.exchange_rate_used)}
-                  </span>
-                  {p.change_pct !== null && (
-                    <Badge variant={p.change_pct >= 0 ? "default" : "secondary"}>
-                      {formatPct(p.change_pct / 100)}
-                    </Badge>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                Tüm kayıtlar ({points.length})
+              </summary>
+              <ul className="mt-2 divide-y">
+                {[...points].reverse().map((p, i) => (
+                  <li key={`${p.snapshot_date}-${i}`} className="flex items-center gap-3 py-2">
+                    <span className="text-muted-foreground">
+                      {new Date(p.snapshot_date).toLocaleDateString("tr-TR")}
+                    </span>
+                    <span className="ml-auto font-medium tabular-nums">
+                      {formatTRY(p.net_worth_try, true, p.exchange_rate_used)}
+                    </span>
+                    {p.change_pct !== null && (
+                      <Badge variant={p.change_pct >= 0 ? "default" : "secondary"}>
+                        {formatPct(p.change_pct / 100)}
+                      </Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
           </>
         )}
       </CardContent>
