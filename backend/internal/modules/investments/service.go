@@ -2,6 +2,7 @@ package investments
 
 import (
 	"context"
+	"errors"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
@@ -18,6 +19,7 @@ var (
 	ErrNameRequired           = apperr.Required.Field("name")
 	ErrColorHexRequired       = apperr.Required.Field("color_hex")
 	ErrInvalidCurrency        = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
+	ErrInvalidPricingClass    = apperr.InvalidEnum.Field("pricing_class").With("allowed", "hisse, fon, doviz, altin")
 	ErrInvestmentTypeRequired = apperr.Required.Field("investment_type_id")
 	ErrInvalidValue           = apperr.MustBePositive.Field("value")
 
@@ -27,9 +29,12 @@ var (
 	ErrInvalidInstrumentMarket    = apperr.InvalidEnum.Field("instrument_market").With("allowed", "TR, US")
 	ErrSymbolCodeRequired         = apperr.Define("investments.symbol_code_required", http.StatusBadRequest, "this investment has no symbol_code; unit transactions are only for stock/fund investments", "Bu yatırımın sembol kodu yok; adet hareketi yalnızca hisse/fon yatırımlarında kullanılır.")
 	ErrInvalidQuantityDelta       = apperr.MustNotBeZero.Field("quantity_delta")
-	ErrNotInstrumentBacked        = apperr.Define("investments.not_instrument_backed", http.StatusBadRequest, "investment type must be 'Hisse', 'Fon', 'Döviz' or 'Altın' for automatic pricing", "Otomatik fiyatlama için yatırım türü Hisse, Fon, Döviz veya Altın olmalı.")
+	ErrNotInstrumentBacked        = apperr.Define("investments.not_instrument_backed", http.StatusBadRequest, "the investment type has no pricing class; select one for automatic pricing", "Otomatik fiyatlama için yatırım türünün fiyatlama sınıfı seçilmeli (Ayarlar > Kategoriler).")
 	ErrNoQuantity                 = apperr.Define("investments.no_quantity", http.StatusBadRequest, "no unit transactions recorded yet for this investment", "Bu yatırım için henüz adet hareketi yok.")
 	ErrPriceNotAvailable          = apperr.Define("investments.price_not_available", http.StatusBadRequest, "symbol_code was not found in the live CollectAPI price list", "Sembol kodu canlı fiyat listesinde bulunamadı.")
+	// ErrDemoPriceNotAvailable: demo mode never calls a provider, so only
+	// instruments with a stored price can be valued.
+	ErrDemoPriceNotAvailable = apperr.Define("investments.demo_price_not_available", http.StatusBadRequest, "demo mode uses stored prices only and there is none for this symbol_code", "Demo modunda yalnızca kayıtlı örnek fiyatlar kullanılır; bu sembol için kayıtlı fiyat yok.")
 	// ErrExchangeRateUnavailable is returned for US-market instruments when no
 	// valid USDTRY rate exists in exchange_rates — the USD price must never be
 	// stored as if it were TRY.
@@ -40,9 +45,11 @@ const defaultCurrency = "TRY"
 const manualSource = "manual"
 
 type Service interface {
-	CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error)
+	CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error)
 	ListTypes(ctx context.Context, userID uuid.UUID) ([]models.InvestmentType, error)
-	UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error)
+	// UpdateType keeps the stored pricing class when pricingClass is nil and
+	// clears it (priced by hand) when it is "".
+	UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error)
 
 	Create(ctx context.Context, userID, investmentTypeID uuid.UUID, name string, custodyName *string, currency string, symbolCode, instrumentMarket, note *string) (*models.Investment, error)
 	List(ctx context.Context, userID uuid.UUID) ([]models.Investment, error)
@@ -82,6 +89,21 @@ type investmentService struct {
 	// computeDelay throttles ProcessComputeAllAsync between instruments to
 	// respect external API rate limits.
 	computeDelay time.Duration
+	// storedPrices: value with the latest instrument_prices row instead of
+	// fetching a live price (DEMO_MODE).
+	storedPrices bool
+}
+
+type Option func(*investmentService)
+
+// WithStoredPrices turns off live price requests when enabled (DEMO_MODE).
+func WithStoredPrices(enabled bool) Option {
+	return func(s *investmentService) {
+		if enabled {
+			s.storedPrices = true
+			s.computeDelay = 0
+		}
+	}
 }
 
 // NewService wires the investments service. rateSvc is the TCMB-backed
@@ -89,11 +111,15 @@ type investmentService struct {
 // US instrument values are converted with a single, consistent USDTRY rate.
 // taskStore holds "Tümünü Hesapla" task state; nil falls back to an
 // in-memory store.
-func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service, taskStore TaskStore) Service {
+func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service, taskStore TaskStore, opts ...Option) Service {
 	if taskStore == nil {
 		taskStore = NewMemoryTaskStore(DefaultTaskTTL)
 	}
-	return &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc, taskStore: taskStore, computeDelay: time.Second}
+	s := &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc, taskStore: taskStore, computeDelay: time.Second}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ConvertUSDToTRY converts a USD amount to TRY with the given USDTRY rate. It
@@ -142,19 +168,40 @@ func validateSymbolMarket(symbolCode, instrumentMarket *string) error {
 	return nil
 }
 
-func (s *investmentService) CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error) {
+func validPricingClass(c string) bool {
+	return c == "hisse" || c == "fon" || c == "doviz" || c == "altin"
+}
+
+// normalizePricingClass maps nil and "" to nil (priced by hand) and rejects
+// unknown classes.
+func normalizePricingClass(c *string) (*string, error) {
+	if c == nil || *c == "" {
+		return nil, nil
+	}
+	if !validPricingClass(*c) {
+		return nil, ErrInvalidPricingClass
+	}
+	return c, nil
+}
+
+func (s *investmentService) CreateType(ctx context.Context, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error) {
 	if name == "" {
 		return nil, ErrNameRequired
 	}
 	if colorHex == "" {
 		return nil, ErrColorHexRequired
 	}
+	class, err := normalizePricingClass(pricingClass)
+	if err != nil {
+		return nil, err
+	}
 
 	t := &models.InvestmentType{
-		ID:       uuid.New(),
-		UserID:   userID,
-		Name:     name,
-		ColorHex: colorHex,
+		ID:           uuid.New(),
+		UserID:       userID,
+		Name:         name,
+		ColorHex:     colorHex,
+		PricingClass: class,
 	}
 	if err := s.repo.CreateType(ctx, t); err != nil {
 		return nil, err
@@ -166,21 +213,26 @@ func (s *investmentService) ListTypes(ctx context.Context, userID uuid.UUID) ([]
 	return s.repo.ListTypesByUser(ctx, userID)
 }
 
-func (s *investmentService) UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string) (*models.InvestmentType, error) {
+func (s *investmentService) UpdateType(ctx context.Context, id, userID uuid.UUID, name, colorHex string, pricingClass *string) (*models.InvestmentType, error) {
 	if name == "" {
 		return nil, ErrNameRequired
 	}
 	if colorHex == "" {
 		return nil, ErrColorHexRequired
 	}
+	class, err := normalizePricingClass(pricingClass)
+	if err != nil {
+		return nil, err
+	}
 
 	t := &models.InvestmentType{
-		ID:       id,
-		UserID:   userID,
-		Name:     name,
-		ColorHex: colorHex,
+		ID:           id,
+		UserID:       userID,
+		Name:         name,
+		ColorHex:     colorHex,
+		PricingClass: class,
 	}
-	if err := s.repo.UpdateType(ctx, t); err != nil {
+	if err := s.repo.UpdateType(ctx, t, pricingClass != nil); err != nil {
 		return nil, err
 	}
 	return t, nil
@@ -380,10 +432,7 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	if err != nil {
 		return nil, err
 	}
-	switch instrumentType {
-	case "hisse", "fon", "doviz", "altin":
-		// desteklenen tipler
-	default:
+	if !validPricingClass(instrumentType) {
 		return nil, ErrNotInstrumentBacked
 	}
 
@@ -411,9 +460,45 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		}
 	}
 
-	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, *inv.SymbolCode)
+	var price float64
+	if s.storedPrices {
+		price, err = s.storedPrice(ctx, instrumentType, market, *inv.SymbolCode)
+	} else {
+		price, err = s.refreshPrice(ctx, instrumentType, market, *inv.SymbolCode)
+	}
 	if err != nil {
 		return nil, err
+	}
+
+	autoValue := quantity * price
+	if market == "US" {
+		autoValue, err = ConvertUSDToTRY(autoValue, usdTry)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	today := time.Now().Truncate(24 * time.Hour)
+	return s.repo.UpsertAutoValue(ctx, investmentID, autoValue, today)
+}
+
+// storedPrice returns the latest instrument_prices row for the instrument.
+func (s *investmentService) storedPrice(ctx context.Context, instrumentType, market, symbolCode string) (float64, error) {
+	p, err := s.priceSvc.Latest(ctx, instrumentType, symbolCode)
+	if errors.Is(err, instrumentprices.ErrInstrumentPriceNotFound) || (err == nil && p.Market != market) {
+		return 0, ErrDemoPriceNotAvailable
+	}
+	if err != nil {
+		return 0, err
+	}
+	return p.Price, nil
+}
+
+// refreshPrice fetches the live price and stores it in instrument_prices.
+func (s *investmentService) refreshPrice(ctx context.Context, instrumentType, market, symbolCode string) (float64, error) {
+	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, symbolCode)
+	if err != nil {
+		return 0, err
 	}
 
 	source := "collectapi"
@@ -430,7 +515,7 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	}
 
 	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
-		InstrumentCode: *inv.SymbolCode,
+		InstrumentCode: symbolCode,
 		InstrumentType: instrumentType,
 		Market:         market,
 		Price:          price,
@@ -438,19 +523,9 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		PriceDate:      priceDate,
 		Source:         source,
 	}); err != nil {
-		return nil, err
+		return 0, err
 	}
-
-	autoValue := quantity * price
-	if market == "US" {
-		autoValue, err = ConvertUSDToTRY(autoValue, usdTry)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	today := time.Now().Truncate(24 * time.Hour)
-	return s.repo.UpsertAutoValue(ctx, investmentID, autoValue, today)
+	return price, nil
 }
 
 // fetchLivePrice calls the right CollectAPI/Fonoloji endpoint for the given

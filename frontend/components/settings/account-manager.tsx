@@ -24,14 +24,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { ListSkeleton } from "@/components/ui/skeletons";
 
-const typeLabels: Record<Account["account_type"], string> = {
-  cash: "Nakit",
-  other: "Diğer",
-};
-
 const emptyForm: AccountInput = {
   name: "",
-  account_type: "cash",
   currency: "TRY",
 };
 
@@ -104,7 +98,7 @@ export function AccountManager() {
 
   function startEdit(a: Account) {
     setEditingId(a.id);
-    setEditForm({ name: a.name, account_type: a.account_type, currency: a.currency });
+    setEditForm({ name: a.name, currency: a.currency });
   }
 
   function cancelEdit() {
@@ -198,7 +192,7 @@ export function AccountManager() {
       <CardContent className="space-y-6">
         <form
           onSubmit={onCreate}
-          className="grid gap-3 sm:grid-cols-[1fr_140px_100px_auto] sm:items-end"
+          className="grid gap-3 sm:grid-cols-[1fr_100px_auto] sm:items-end"
         >
           <div className="space-y-2">
             <Label htmlFor="new-acc-name">İsim</Label>
@@ -209,20 +203,6 @@ export function AccountManager() {
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               required
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-acc-type">Tip</Label>
-            <select
-              id="new-acc-type"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              value={form.account_type}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, account_type: e.target.value as Account["account_type"] }))
-              }
-            >
-              <option value="cash">Nakit</option>
-              <option value="other">Diğer</option>
-            </select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-acc-currency">Para Birimi</Label>
@@ -271,19 +251,6 @@ export function AccountManager() {
                         />
                         <select
                           className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-                          value={editForm.account_type}
-                          onChange={(e) =>
-                            setEditForm((f) => ({
-                              ...f,
-                              account_type: e.target.value as Account["account_type"],
-                            }))
-                          }
-                        >
-                          <option value="cash">Nakit</option>
-                          <option value="other">Diğer</option>
-                        </select>
-                        <select
-                          className="h-10 rounded-md border border-input bg-background px-2 text-sm"
                           value={editForm.currency}
                           onChange={(e) =>
                             setEditForm((f) => ({
@@ -316,7 +283,6 @@ export function AccountManager() {
                     ) : (
                       <>
                         <span className="font-medium">{a.name}</span>
-                        <Badge variant="secondary">{typeLabels[a.account_type]}</Badge>
                         <Badge variant="outline">{a.currency}</Badge>
                         {latest && (
                           <span className="text-sm font-medium tabular-nums text-muted-foreground">

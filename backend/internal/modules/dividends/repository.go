@@ -198,7 +198,7 @@ func (r *dividendRepository) ListUSHoldings(ctx context.Context, userID *uuid.UU
 	      FROM investments i
 	      JOIN investment_types it ON it.id = i.investment_type_id
 	      WHERE i.is_active = TRUE AND i.symbol_code IS NOT NULL AND i.instrument_market = 'US'
-	        AND LOWER(it.name) LIKE '%hisse%'`
+	        AND it.pricing_class = 'hisse'`
 	args := []any{}
 	if userID != nil {
 		args = append(args, *userID)

@@ -6,12 +6,12 @@ import (
 	"github.com/google/uuid"
 )
 
+// NotificationSettings combines users.notify_days_before_due with the user's
+// telegram row in user_integrations; ID and UpdatedAt come from that row.
 type NotificationSettings struct {
 	ID                  uuid.UUID `json:"id"`
 	UserID              uuid.UUID `json:"user_id"`
 	NotifyDaysBeforeDue int       `json:"notify_days_before_due"`
-	EmailEnabled        bool      `json:"email_enabled"`
-	PushEnabled         bool      `json:"push_enabled"`
 	TelegramEnabled     bool      `json:"telegram_enabled"`
 	TelegramChatID      *string   `json:"telegram_chat_id"`
 	// TelegramBotTokenEncrypted is the AES-GCM ciphertext (internal/secrets)

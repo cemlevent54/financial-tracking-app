@@ -108,8 +108,9 @@ func (r *insightRepository) Allocation(ctx context.Context, userID uuid.UUID, us
 
 func (r *insightRepository) UsersWithLLMKey(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT DISTINCT k.user_id FROM llm_api_keys k
+		SELECT DISTINCT k.user_id FROM user_integrations k
 		JOIN users u ON u.id = k.user_id AND u.is_active = TRUE
+		WHERE k.provider IN ('claude','gemini')
 	`)
 	if err != nil {
 		return nil, err
@@ -128,8 +129,8 @@ func (r *insightRepository) UsersWithLLMKey(ctx context.Context) ([]uuid.UUID, e
 
 func (r *insightRepository) Notify(ctx context.Context, userID, insightID uuid.UUID, title, message string) error {
 	_, err := r.db.Exec(ctx, `
-		INSERT INTO notifications (id, user_id, type, title, message, related_entity_type, related_entity_id, channel)
-		VALUES ($1,$2,'custom',$3,$4,'ai_insight',$5,'in_app')
+		INSERT INTO notifications (id, user_id, type, title, message, related_entity_type, related_entity_id)
+		VALUES ($1,$2,'custom',$3,$4,'ai_insight',$5)
 	`, uuid.New(), userID, title, message, insightID)
 	return err
 }

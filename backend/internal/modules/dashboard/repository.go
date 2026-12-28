@@ -39,12 +39,12 @@ func (r *dashboardRepository) SumIncomeExpenseTRY(ctx context.Context, userID uu
 
 func (r *dashboardRepository) UpcomingCreditCardPayments(ctx context.Context, userID uuid.UUID, limit int) ([]UpcomingPayment, error) {
 	q := `
-		SELECT ccb.id, cc.name, ccb.balance, ccb.currency, ccb.due_date
-		FROM credit_card_balances ccb
-		JOIN credit_cards cc ON cc.id = ccb.credit_card_id
-		WHERE cc.user_id = $1 AND cc.is_active = TRUE AND ccb.status = 'pending'
-		  AND ccb.due_date IS NOT NULL AND ccb.due_date >= CURRENT_DATE
-		ORDER BY ccb.due_date ASC
+		SELECT lb.id, l.name, lb.balance, lb.currency, lb.due_date
+		FROM liability_balances lb
+		JOIN liabilities l ON l.id = lb.liability_id AND l.kind = 'card'
+		WHERE l.user_id = $1 AND l.is_active = TRUE AND lb.status = 'pending'
+		  AND lb.due_date IS NOT NULL AND lb.due_date >= CURRENT_DATE
+		ORDER BY lb.due_date ASC
 		LIMIT $2
 	`
 	rows, err := r.db.Query(ctx, q, userID, limit)

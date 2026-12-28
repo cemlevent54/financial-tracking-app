@@ -12,6 +12,10 @@ import { authApi } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
 
+// Demo kurulumunda (docker compose) seed'in açtığı hesap; herkese açık bilgidir.
+const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const DEMO_ACCOUNT = { email: "demo@example.com", password: "demo12345" };
+
 export default function LoginPage() {
   const { login } = useAuth();
   const { t } = useI18n();
@@ -19,12 +23,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function signIn(credentials: { email: string; password: string }) {
     if (loading) return;
     setLoading(true);
     try {
-      const res = await authApi.login({ email, password });
+      const res = await authApi.login(credentials);
       const token = res?.data?.access_token as string | undefined;
       if (!token) throw new Error(t("login.noToken"));
 
@@ -42,6 +45,17 @@ export default function LoginPage() {
       toast.error(err instanceof Error ? err.message : t("login.failed"));
       setLoading(false);
     }
+  }
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void signIn({ email, password });
+  }
+
+  function onDemo() {
+    setEmail(DEMO_ACCOUNT.email);
+    setPassword(DEMO_ACCOUNT.password);
+    void signIn(DEMO_ACCOUNT);
   }
 
   return (
@@ -76,6 +90,14 @@ export default function LoginPage() {
           {t("login.submit")}
         </Button>
       </form>
+      {DEMO_MODE && (
+        <div className="mt-3 space-y-2">
+          <Button type="button" variant="outline" className="w-full" onClick={onDemo} disabled={loading}>
+            {t("login.demo")}
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">{t("login.demoHint")}</p>
+        </div>
+      )}
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("login.noAccount")}{" "}
         <Link href="/register" className="font-medium text-primary hover:underline">

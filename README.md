@@ -1,9 +1,18 @@
 # Financial Tracking App
 
+![Dashboard and portfolio with a TRY / USD toggle](docs/media/dashboard.gif)
+
+[![Watch the demo video (about a minute, no sound)](docs/media/poster.png)](docs/media/demo.mp4)
+
+Want to see every page? [Turkish walkthrough](docs/media/tour-tr.mp4) (about two and a half minutes, no sound).
+
+Try it with sample data, no API keys: `docker compose up --build` ([quick start](#quick-start-demo)).
+
 ## Table of Contents
 
 - 📖 [Introduction](#introduction)
 - ✨ [Features](#features)
+- 🤖 [AI: Add a Transaction From a Sentence](#ai-add-a-transaction-from-a-sentence)
 - 🧭 [How It Works](#how-it-works)
 - 🛠️ [Technologies Used](#technologies-used)
   - 🎨 [Frontend](#frontend)
@@ -44,6 +53,16 @@ Every record is date-stamped, so your history is never overwritten. Investment p
 - **Notifications:** In-app alerts for due dates and price alerts, plus a daily Telegram summary.
 - **AI portfolio commentary:** A monthly portfolio review generated with your own Claude or Gemini API key.
 - **Comfort features:** TRY / USD display toggle, Turkish / English interface, dark mode, installable as a mobile app (PWA).
+
+---
+
+### AI: Add a Transaction From a Sentence
+
+---
+
+Type a sentence in Turkish, such as `dün migros 450 tl kartla` ("yesterday, Migros, 450 TL, by card"), and the transaction form opens already filled in. Nothing is saved until you confirm, and fields the model is not sure about are highlighted instead of guessed. It uses your own Claude or Gemini API key; accuracy on a small test set is in [docs/evals/quick-add.md](docs/evals/quick-add.md).
+
+<img src="docs/media/quick-add.gif" alt="A Turkish sentence filling the transaction form on a phone screen" width="300">
 
 ---
 
@@ -130,6 +149,25 @@ flowchart TB
 
 ---
 
+#### Quick start (demo)
+
+The only requirement is Docker. No API keys, no accounts.
+
+```cmd
+git clone https://github.com/cemlevent54/financial-tracking-app.git
+cd financial-tracking-app
+docker compose up --build
+```
+
+Open `http://localhost:8000` and click **"Demo hesabıyla dene"** (Try the demo account). The demo user (`demo@example.com` / `demo12345`) comes with about six months of sample transactions, cards, a loan and a portfolio.
+
+- All names, amounts and prices are **sample data**, not market data. In demo mode the app never calls a price provider.
+- Starting it again keeps your changes. To rebuild the sample data: `docker compose run --rm seed --reset`. To remove everything: `docker compose down -v`.
+- Optional: set `DEMO_CLAUDE_API_KEY` or `DEMO_GEMINI_API_KEY` before the first start to try the AI commentary and the sentence input.
+- Ports 8080 (API) and 8000 (web) must be free; both are only reachable from your own machine.
+
+#### Full setup
+
 **0. Requirements**
 
 - Go 1.24+
@@ -178,7 +216,7 @@ npm run dev
 
 Open `http://localhost:8000`, create an account and start adding your accounts and investments.
 
-> 💡 _For investments to be priced automatically, their type name must include "Hisse", "Fon", "Döviz" or "Altın" (e.g. "ABD Hisse/ETF"). You can manage investment types under Settings › Categories._
+> 💡 _For investments to be priced automatically, their investment type needs a pricing class ("Fiyatlama": Hisse, Fon, Döviz or Altın) and the investment needs a symbol code. Types set to "Elle" are valued by hand. You can manage investment types under Settings › Categories._
 
 ---
 
@@ -193,6 +231,7 @@ financial-tracking-app/
 │   │   ├── api/              # HTTP API entry point
 │   │   ├── worker/           # Scheduled background jobs
 │   │   ├── migrate/          # Database migration runner
+│   │   ├── seed/             # Demo user and sample data
 │   │   └── errcodes/         # Exports error codes to the frontend
 │   ├── internal/
 │   │   ├── modules/          # Features: accounts, transactions, investments, ...
@@ -207,6 +246,8 @@ financial-tracking-app/
 │   ├── app/                  # Pages: dashboard, transactions, assets, reports, settings
 │   ├── components/           # UI components
 │   └── lib/                  # API client, i18n, helpers
+├── e2e/                      # Playwright smoke tests and demo recording
+├── docker-compose.yml        # Local demo, no API keys needed
 └── docs/
     └── SPEC.md               # Detailed design, current state and open items (Turkish)
 ```

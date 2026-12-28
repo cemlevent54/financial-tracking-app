@@ -3920,6 +3920,81 @@ const docTemplate = `{
                 }
             }
         },
+        "/transactions/parse": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Kullanıcının LLM anahtarıyla cümleyi ayrıştırır ve sunucuda doğrular. Belirlenemeyen alanlar null döner, kontrol edilmesi gerekenler missing içinde listelenir. İşlem kaydedilmez; kullanıcı onaylayınca POST /transactions çağrılır. Kullanıcı başına dakikada 20 istek.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "transactions"
+                ],
+                "summary": "Cümleyi işlem taslağına çevir (kaydetmez)",
+                "parameters": [
+                    {
+                        "description": "Cümle (1-300 karakter)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_modules_quickadd.parseReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_modules_quickadd.Draft"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "quickadd.invalid_text, quickadd.no_llm_key",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "quickadd.unparseable",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "common.rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "quickadd.provider_error",
+                        "schema": {
+                            "$ref": "#/definitions/finans-app-backend_internal_http_response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/transactions/{id}": {
             "get": {
                 "security": [
@@ -4146,9 +4221,6 @@ const docTemplate = `{
         "internal_modules_accounts.accountReq": {
             "type": "object",
             "properties": {
-                "account_type": {
-                    "type": "string"
-                },
                 "currency": {
                     "type": "string"
                 },
@@ -4447,6 +4519,10 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "pricing_class": {
+                    "description": "PricingClass: hisse | fon | doviz | altin, \"\" = elle. PUT'ta gönderilmezse\n(null) mevcut değer korunur.",
+                    "type": "string"
                 }
             }
         },
@@ -4492,14 +4568,8 @@ const docTemplate = `{
         "internal_modules_notifications.notificationSettingsReq": {
             "type": "object",
             "properties": {
-                "email_enabled": {
-                    "type": "boolean"
-                },
                 "notify_days_before_due": {
                     "type": "integer"
-                },
-                "push_enabled": {
-                    "type": "boolean"
                 },
                 "telegram_bot_token": {
                     "description": "TelegramBotToken: gönderilmezse (null) mevcut token korunur, \"\" ise silinir.",
@@ -4529,6 +4599,98 @@ const docTemplate = `{
                 },
                 "threshold": {
                     "type": "number"
+                }
+            }
+        },
+        "internal_modules_quickadd.Draft": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-nullable": true
+                },
+                "amount": {
+                    "type": "number",
+                    "x-nullable": true,
+                    "example": 450
+                },
+                "category_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-nullable": true
+                },
+                "currency": {
+                    "type": "string",
+                    "enum": [
+                        "TRY",
+                        "USD"
+                    ],
+                    "x-nullable": true
+                },
+                "missing": {
+                    "description": "Missing: emin olunamayan alan adları; cümlede birden çok işlem varsa ayrıca multiple_transactions.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "type",
+                            "transfer_direction",
+                            "amount",
+                            "currency",
+                            "transaction_date",
+                            "category_id",
+                            "account_id",
+                            "multiple_transactions"
+                        ]
+                    }
+                },
+                "note": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "status": {
+                    "description": "Status sunucuda hesaplanır: bugün ve geçmiş paid, gelecek pending.",
+                    "type": "string",
+                    "enum": [
+                        "paid",
+                        "pending"
+                    ],
+                    "x-nullable": true
+                },
+                "transaction_date": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "example": "2026-03-17"
+                },
+                "transfer_direction": {
+                    "description": "TransferDirection yalnızca type=transfer iken doludur.",
+                    "type": "string",
+                    "enum": [
+                        "in",
+                        "out"
+                    ],
+                    "x-nullable": true
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "income",
+                        "expense",
+                        "transfer"
+                    ],
+                    "x-nullable": true
+                }
+            }
+        },
+        "internal_modules_quickadd.parseReq": {
+            "type": "object",
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "example": "dün migros 450 tl kartla"
                 }
             }
         },

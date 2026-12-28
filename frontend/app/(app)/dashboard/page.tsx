@@ -4,11 +4,13 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Landmark, ArrowUpRight, ArrowDownRight, Wallet, CreditCard } from "lucide-react";
 import { toast } from "sonner";
+import { AIInsightCard } from "@/components/ai/ai-insight-card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
 import { DashboardRangePicker } from "@/components/dashboard/range-picker";
 import { GoalProgress } from "@/components/goals/goal-progress";
+import { QuickAdd } from "@/components/transactions/quick-add";
 import {
   Card,
   CardContent,
@@ -42,6 +44,7 @@ function DashboardPageInner() {
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -57,7 +60,7 @@ function DashboardPageInner() {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken, from, to]);
+  }, [accessToken, from, to, refreshKey]);
 
   function onRangeChange(preset: RangePreset, customFrom: string, customTo: string) {
     const params = new URLSearchParams();
@@ -81,6 +84,10 @@ function DashboardPageInner() {
         </div>
         <DashboardRangePicker preset={urlPreset} from={from} to={to} onChange={onRangeChange} />
       </div>
+
+      <QuickAdd onCreated={() => setRefreshKey((k) => k + 1)} />
+
+      <AIInsightCard />
 
       {/* İstatistik kartları */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/apperr"
+	"finans-app-backend/internal/llm"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/analytics"
 	"finans-app-backend/internal/modules/apikeys"
@@ -16,7 +17,8 @@ import (
 )
 
 var (
-	ErrNoLLMKey = apperr.Define("aiinsights.no_llm_key", http.StatusBadRequest, "no LLM API key configured; add a Claude or Gemini key in Ayarlar", "Yapay zeka anahtarı tanımlı değil; Ayarlar > Entegrasyonlar'dan Claude veya Gemini anahtarı ekle.")
+	ErrNoLLMKey = apperr.Define("aiinsights.no_llm_key", http.StatusBadRequest, "no LLM API key configured; add a Claude or Gemini key in Ayarlar", "Yapay zeka anahtarı tanımlı değil; Ayarlar > Bağlantılar'dan Claude veya Gemini anahtarı ekle.")
+	ErrRefused  = apperr.Define("aiinsights.refused", http.StatusBadGateway, "model declined to produce a portfolio commentary", "Model portföy yorumu üretmeyi reddetti.")
 	// ErrGenerationFailed wraps LLM provider errors (invalid key, quota, ...) shown to the user via {reason}.
 	ErrGenerationFailed = apperr.Define("aiinsights.generation_failed", http.StatusBadGateway, "AI commentary could not be generated: {reason}", "AI yorumu üretilemedi: {reason}")
 	ErrTooSoon          = apperr.Define("aiinsights.too_soon", http.StatusTooManyRequests, "a commentary was generated recently; please wait a few minutes", "Kısa süre önce bir yorum üretildi; birkaç dakika bekleyip tekrar dene.")
@@ -39,20 +41,12 @@ type insightService struct {
 	keys       apikeys.LLMKeyService
 	analytics  analytics.Service
 	rates      exchangerates.Service
-	generators map[string]Generator
+	generators map[string]llm.Generator
 	now        func() time.Time
 }
 
-func NewService(repo Repository, keys apikeys.LLMKeyService, analyticsSvc analytics.Service, rates exchangerates.Service, generators map[string]Generator) Service {
+func NewService(repo Repository, keys apikeys.LLMKeyService, analyticsSvc analytics.Service, rates exchangerates.Service, generators map[string]llm.Generator) Service {
 	return &insightService{repo: repo, keys: keys, analytics: analyticsSvc, rates: rates, generators: generators, now: time.Now}
-}
-
-// DefaultGenerators wires the production Claude and Gemini clients.
-func DefaultGenerators() map[string]Generator {
-	return map[string]Generator{
-		apikeys.ProviderClaude: &ClaudeGenerator{},
-		apikeys.ProviderGemini: NewGeminiGenerator(),
-	}
 }
 
 func (s *insightService) List(ctx context.Context, userID uuid.UUID) ([]models.AIInsight, error) {
@@ -133,13 +127,16 @@ func (s *insightService) Generate(ctx context.Context, userID uuid.UUID, from, t
 	}
 	model := cred.Model
 	if model == "" {
-		model = DefaultClaudeModel
+		model = llm.DefaultClaudeModel
 		if cred.Provider == apikeys.ProviderGemini {
-			model = DefaultGeminiModel
+			model = llm.DefaultGeminiModel
 		}
 	}
 	text, err := gen.Generate(ctx, cred.APIKey, model, SystemPrompt, BuildPrompt(summary))
 	if err != nil {
+		if errors.Is(err, llm.ErrRefused) {
+			return nil, ErrRefused
+		}
 		return nil, err
 	}
 

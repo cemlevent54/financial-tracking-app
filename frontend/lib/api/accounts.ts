@@ -4,7 +4,6 @@ export interface Account {
   id: string;
   user_id: string;
   name: string;
-  account_type: "cash" | "other";
   currency: "TRY" | "USD";
   is_active: boolean;
   created_at: string;
@@ -12,7 +11,6 @@ export interface Account {
 
 export interface AccountInput {
   name: string;
-  account_type: Account["account_type"];
   currency: Account["currency"];
 }
 

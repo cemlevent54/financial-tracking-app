@@ -38,6 +38,9 @@ const dateLayout = "2006-01-02"
 type investmentTypeReq struct {
 	Name     string `json:"name"`
 	ColorHex string `json:"color_hex"`
+	// PricingClass: hisse | fon | doviz | altin, "" = elle. PUT'ta gönderilmezse
+	// (null) mevcut değer korunur.
+	PricingClass *string `json:"pricing_class"`
 }
 
 // ListTypes godoc
@@ -85,10 +88,10 @@ func (h *Handler) CreateType(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t, err := h.svc.CreateType(r.Context(), userID, req.Name, req.ColorHex)
+	t, err := h.svc.CreateType(r.Context(), userID, req.Name, req.ColorHex, req.PricingClass)
 	if err != nil {
 		switch err {
-		case ErrNameRequired, ErrColorHexRequired:
+		case ErrNameRequired, ErrColorHexRequired, ErrInvalidPricingClass:
 			response.Error(w, http.StatusBadRequest, err)
 		default:
 			response.Fail(w, err)
@@ -130,10 +133,10 @@ func (h *Handler) UpdateType(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t, err := h.svc.UpdateType(r.Context(), id, userID, req.Name, req.ColorHex)
+	t, err := h.svc.UpdateType(r.Context(), id, userID, req.Name, req.ColorHex, req.PricingClass)
 	if err != nil {
 		switch err {
-		case ErrNameRequired, ErrColorHexRequired:
+		case ErrNameRequired, ErrColorHexRequired, ErrInvalidPricingClass:
 			response.Error(w, http.StatusBadRequest, err)
 		case ErrInvestmentTypeNotFound:
 			response.Error(w, http.StatusNotFound, err)

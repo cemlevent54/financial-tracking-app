@@ -23,7 +23,7 @@ func FetchGoldPrices(ctx context.Context, db *pgxpool.Pool) error {
 		WHERE i.is_active = TRUE
 		  AND i.symbol_code IS NOT NULL
 		  AND i.instrument_market = 'TR'
-		  AND (LOWER(it.name) LIKE '%altın%' OR LOWER(it.name) LIKE '%altin%')
+		  AND it.pricing_class = 'altin'
 	`)
 	if err != nil {
 		return err

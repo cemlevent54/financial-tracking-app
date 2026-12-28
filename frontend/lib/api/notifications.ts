@@ -8,10 +8,7 @@ export interface Notification {
   message: string;
   related_entity_type: string | null;
   related_entity_id: string | null;
-  channel: "in_app" | "email" | "push";
   is_read: boolean;
-  scheduled_for: string | null;
-  sent_at: string | null;
   created_at: string;
 }
 
@@ -19,8 +16,6 @@ export interface NotificationSettings {
   id: string;
   user_id: string;
   notify_days_before_due: number;
-  email_enabled: boolean;
-  push_enabled: boolean;
   telegram_enabled: boolean;
   telegram_chat_id: string | null;
   /** Bot token gizlidir; API yalnızca ayarlı olup olmadığını döner. */
@@ -30,8 +25,6 @@ export interface NotificationSettings {
 
 export interface NotificationSettingsInput {
   notify_days_before_due: number;
-  email_enabled: boolean;
-  push_enabled: boolean;
   telegram_enabled: boolean;
   telegram_chat_id: string | null;
   /** Gönderilmezse (undefined) mevcut token korunur, "" ise silinir. */

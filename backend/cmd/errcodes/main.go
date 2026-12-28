@@ -37,6 +37,7 @@ import (
 	_ "finans-app-backend/internal/modules/networth"
 	_ "finans-app-backend/internal/modules/notifications"
 	_ "finans-app-backend/internal/modules/pricealerts"
+	_ "finans-app-backend/internal/modules/quickadd"
 	_ "finans-app-backend/internal/modules/recurringrules"
 	_ "finans-app-backend/internal/modules/telegram"
 	_ "finans-app-backend/internal/modules/transactions"

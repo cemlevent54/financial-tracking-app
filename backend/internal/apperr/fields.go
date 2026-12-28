@@ -11,7 +11,6 @@ type FieldLabel struct {
 var Fields = map[string]FieldLabel{
 	"id":                     {"ID", "Kimlik"},
 	"account_id":             {"Account", "Hesap"},
-	"account_type":           {"Account type", "Hesap türü"},
 	"alert_id":               {"Alert", "Alarm"},
 	"amount":                 {"Amount", "Tutar"},
 	"api_key":                {"API key", "API anahtarı"},
@@ -46,6 +45,7 @@ var Fields = map[string]FieldLabel{
 	"notify_days_before_due": {"Reminder days", "Hatırlatma günü"},
 	"payment_date":           {"Payment date", "Ödeme tarihi"},
 	"per_share":              {"Per-share amount", "Hisse başı tutar"},
+	"pricing_class":          {"Pricing class", "Fiyatlama sınıfı"},
 	"provider":               {"Provider", "Sağlayıcı"},
 	"quantity_delta":         {"Quantity change", "Adet değişimi"},
 	"rate":                   {"Rate", "Kur"},

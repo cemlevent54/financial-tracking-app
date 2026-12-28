@@ -22,7 +22,7 @@ const selectClass =
 
 const modelPlaceholder: Record<LLMProvider, string> = {
   claude: "claude-opus-5-5 (varsayılan)",
-  gemini: "gemini-2.5-flash (varsayılan)",
+  gemini: "gemini-3.5-flash-lite (varsayılan)",
 };
 
 /** AI Portföy Yorumcusu için kullanıcının kendi LLM anahtarları (şifreli saklanır). */

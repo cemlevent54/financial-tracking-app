@@ -19,8 +19,6 @@ import { FormSkeleton } from "@/components/ui/skeletons";
 
 const emptyForm: NotificationSettingsInput = {
   notify_days_before_due: 3,
-  email_enabled: false,
-  push_enabled: false,
   telegram_enabled: false,
   telegram_chat_id: null,
 };
@@ -49,8 +47,6 @@ export function NotificationSettings() {
       if (res?.data) {
         setForm({
           notify_days_before_due: res.data.notify_days_before_due,
-          email_enabled: res.data.email_enabled,
-          push_enabled: res.data.push_enabled,
           telegram_enabled: res.data.telegram_enabled,
           telegram_chat_id: res.data.telegram_chat_id,
         });
@@ -142,35 +138,6 @@ export function NotificationSettings() {
                   }))
                 }
               />
-            </div>
-
-            <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-input"
-                  checked={form.email_enabled}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, email_enabled: e.target.checked }))
-                  }
-                />
-                E-posta ile bildir
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-input"
-                  checked={form.push_enabled}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, push_enabled: e.target.checked }))
-                  }
-                />
-                Push bildirim ile bildir
-              </label>
-              <p className="text-xs text-muted-foreground">
-                E-posta/push gönderimi henüz aktif değil (yakında) — şimdilik yalnızca uygulama içi
-                bildirimler (üst bardaki çan) çalışır.
-              </p>
             </div>
 
             <div className="space-y-3 rounded-lg border p-4">

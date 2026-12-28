@@ -116,8 +116,6 @@ func (h *Handler) GetSettings(w http.ResponseWriter, r *http.Request) {
 
 type notificationSettingsReq struct {
 	NotifyDaysBeforeDue int  `json:"notify_days_before_due"`
-	EmailEnabled        bool `json:"email_enabled"`
-	PushEnabled         bool `json:"push_enabled"`
 	TelegramEnabled     bool `json:"telegram_enabled"`
 	// TelegramBotToken: gönderilmezse (null) mevcut token korunur, "" ise silinir.
 	TelegramBotToken *string `json:"telegram_bot_token"`
@@ -149,8 +147,6 @@ func (h *Handler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 
 	settings, err := h.svc.UpdateSettings(r.Context(), userID, SettingsUpdate{
 		NotifyDaysBeforeDue: req.NotifyDaysBeforeDue,
-		EmailEnabled:        req.EmailEnabled,
-		PushEnabled:         req.PushEnabled,
 		TelegramEnabled:     req.TelegramEnabled,
 		TelegramBotToken:    req.TelegramBotToken,
 		TelegramChatID:      req.TelegramChatID,

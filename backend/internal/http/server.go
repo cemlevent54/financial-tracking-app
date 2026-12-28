@@ -23,6 +23,7 @@ import (
 	"finans-app-backend/internal/modules/networth"
 	"finans-app-backend/internal/modules/notifications"
 	"finans-app-backend/internal/modules/pricealerts"
+	"finans-app-backend/internal/modules/quickadd"
 	"finans-app-backend/internal/modules/recurringrules"
 	"finans-app-backend/internal/modules/transactions"
 	"net/http"
@@ -53,6 +54,9 @@ const (
 	generalRateWindow = time.Minute
 	authRateLimit     = 10
 	authRateWindow    = time.Minute
+	// Cümleyle ekleme her istekte kullanıcının LLM kotasını harcar; IP değil kullanıcı başına.
+	parseRateLimit  = 20
+	parseRateWindow = time.Minute
 )
 
 // ParseAllowedOrigins splits a comma-separated ALLOWED_ORIGINS value into a
@@ -94,6 +98,17 @@ func rateLimitOptions() []httprate.Option {
 	}
 }
 
+// userRateLimit limits per authenticated user; mount it after the auth middleware.
+func userRateLimit(limit int, window time.Duration) func(http.Handler) http.Handler {
+	return httprate.Limit(limit, window, append(rateLimitOptions(),
+		httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
+			if id, ok := r.Context().Value(middleware.UserIDKey).(string); ok && id != "" {
+				return "user:" + id, nil
+			}
+			return rateLimitKey()(r)
+		}))...)
+}
+
 // Handlers groups every module handler the router mounts.
 type Handlers struct {
 	Auth             *auth.Handler
@@ -118,6 +133,7 @@ type Handlers struct {
 	Dividends        *dividends.Handler
 	LLMKeys          *apikeys.LLMHandler
 	AIInsights       *aiinsights.Handler
+	QuickAdd         *quickadd.Handler
 }
 
 // NewRouter configures and returns the main HTTP router with all routes attached.
@@ -188,13 +204,17 @@ func NewRouter(pool *pgxpool.Pool, h Handlers) http.Handler {
 
 		r.Route("/transactions", func(r chi.Router) {
 			r.Use(authMW)
-			r.Use(auditMW)
-			r.Get("/", h.Transactions.List)
-			r.Post("/", h.Transactions.Create)
-			r.Get("/{id}", h.Transactions.Get)
-			r.Put("/{id}", h.Transactions.Update)
-			r.Delete("/{id}", h.Transactions.Delete)
-			r.Patch("/{id}/status", h.Transactions.UpdateStatus)
+			// Taslak hiçbir şey kaydetmez; denetim kaydına "create" olarak yazılmasın.
+			r.With(userRateLimit(parseRateLimit, parseRateWindow)).Post("/parse", h.QuickAdd.Parse)
+			r.Group(func(r chi.Router) {
+				r.Use(auditMW)
+				r.Get("/", h.Transactions.List)
+				r.Post("/", h.Transactions.Create)
+				r.Get("/{id}", h.Transactions.Get)
+				r.Put("/{id}", h.Transactions.Update)
+				r.Delete("/{id}", h.Transactions.Delete)
+				r.Patch("/{id}/status", h.Transactions.UpdateStatus)
+			})
 		})
 
 		r.Route("/recurring-rules", func(r chi.Router) {

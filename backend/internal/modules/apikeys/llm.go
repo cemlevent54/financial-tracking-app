@@ -3,6 +3,7 @@ package apikeys
 import (
 	"context"
 	"finans-app-backend/internal/apperr"
+	"finans-app-backend/internal/llm"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/secrets"
 	"net/http"
@@ -12,11 +13,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// LLM sağlayıcı anahtarları (AI Portföy Yorumcusu için).
+// LLM sağlayıcı anahtarları (AI Portföy Yorumcusu ve cümleyle işlem ekleme için). user_integrations
+// tablosunda claude/gemini satırlarıdır; telegram satırları burada görünmez.
 
 const (
-	ProviderClaude = "claude"
-	ProviderGemini = "gemini"
+	ProviderClaude = llm.ProviderClaude
+	ProviderGemini = llm.ProviderGemini
 )
 
 var (
@@ -42,12 +44,12 @@ func NewLLMKeyRepository(db *pgxpool.Pool) LLMKeyRepository {
 }
 
 func (r *llmKeyRepository) Upsert(ctx context.Context, k *models.LLMAPIKey) error {
-	q := `INSERT INTO llm_api_keys (id, user_id, provider, encrypted_key, key_hint, model)
-	      VALUES ($1,$2,$3,$4,$5,$6)
+	q := `INSERT INTO user_integrations (id, user_id, provider, encrypted_secret, key_hint, config)
+	      VALUES ($1,$2,$3,$4,$5, jsonb_strip_nulls(jsonb_build_object('model', $6::text)))
 	      ON CONFLICT (user_id, provider) DO UPDATE SET
-	          encrypted_key = EXCLUDED.encrypted_key,
+	          encrypted_secret = EXCLUDED.encrypted_secret,
 	          key_hint = EXCLUDED.key_hint,
-	          model = EXCLUDED.model
+	          config = EXCLUDED.config
 	      RETURNING id, created_at, updated_at`
 	return r.db.QueryRow(ctx, q, uuid.New(), k.UserID, k.Provider, k.EncryptedKey, k.KeyHint, k.Model).
 		Scan(&k.ID, &k.CreatedAt, &k.UpdatedAt)
@@ -55,8 +57,8 @@ func (r *llmKeyRepository) Upsert(ctx context.Context, k *models.LLMAPIKey) erro
 
 func (r *llmKeyRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]models.LLMAPIKey, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT id, user_id, provider, encrypted_key, key_hint, model, created_at, updated_at
-		FROM llm_api_keys WHERE user_id = $1 ORDER BY provider`, userID)
+		SELECT id, user_id, provider, encrypted_secret, key_hint, config->>'model', created_at, updated_at
+		FROM user_integrations WHERE user_id = $1 AND provider IN ('claude','gemini') ORDER BY provider`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +76,8 @@ func (r *llmKeyRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]
 }
 
 func (r *llmKeyRepository) Delete(ctx context.Context, userID uuid.UUID, provider string) error {
-	cmd, err := r.db.Exec(ctx, `DELETE FROM llm_api_keys WHERE user_id = $1 AND provider = $2`, userID, provider)
+	cmd, err := r.db.Exec(ctx, `DELETE FROM user_integrations
+		WHERE user_id = $1 AND provider = $2 AND provider IN ('claude','gemini')`, userID, provider)
 	if err != nil {
 		return err
 	}

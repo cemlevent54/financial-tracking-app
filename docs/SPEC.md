@@ -39,7 +39,7 @@ Gelir, gider, kredi kartı borcu, genel borçlar ve yatırım portföyünü tek 
 ### 1.3 Temel Tasarım İlkeleri
 - **İzole veri:** Her kullanıcı yalnızca kendi verisini görür; kullanıcıya ait tablolarda `user_id` bulunur. Piyasa verisi (`exchange_rates`, `instrument_prices`) globaldir.
 - **Tarih ayrımı:** Kayıtlarda "ait olduğu tarih" (`*_date`) ile "sisteme girildiği an" (`entered_at`) ayrı tutulur.
-- **Ekleme bazlı geçmiş:** Kasa bakiyesi, kart ekstresi, yatırım değeri ve adet hareketleri her güncellemede **yeni satır** olarak eklenir; böylece geçmiş hiçbir zaman ezilmez ve geçmişe dönük raporlar mümkündür.
+- **Ekleme bazlı geçmiş:** Kasa bakiyesi, kart ekstresi, borç bakiyesi, yatırım değeri ve adet hareketleri her güncellemede **yeni satır** olarak eklenir; böylece geçmiş hiçbir zaman ezilmez ve geçmişe dönük raporlar mümkündür.
 - **TRY bazlı hesap:** Tüm toplamlar TRY'dir; USD çevrimleri her yerde `exchange_rates` (USDTRY) üzerinden yapılır. Kur yoksa tahmin yazılmaz (hata ya da `missing_usd_rate` işareti).
 - **Sırlar dışarı sızmaz:** Kullanıcıya ait üçüncü taraf sırlar (LLM anahtarı, Telegram bot token) şifreli saklanır ve API yanıtlarında asla dönmez. Uygulamanın kendi API anahtarları yalnızca hash'lenmiş tutulur.
 - **Aynı API, farklı kimlik:** API anahtarıyla gelen istekler de aynı `/api/v1/...` uç noktalarını kullanır.
@@ -66,19 +66,20 @@ Supabase yalnızca **yönetilen PostgreSQL** olarak kullanılır; Supabase Auth/
 
 ### 2.2 Tablo ve İlişki Özeti
 
+24 tablo (`schema_migrations` hariç):
+
 ```
 users                  (1) ── (N) kullanıcıya ait tüm tablolar (user_id)
-users                  (1) ── (N) refresh_tokens, api_keys, llm_api_keys, background_jobs
-users                  (1) ── (1) notification_settings
+users                  (1) ── (N) refresh_tokens, api_keys, user_integrations
 api_keys               (1) ── (N) audit_logs
 categories             (1) ── (N) transactions, recurring_rules
 accounts               (1) ── (N) cash_balances, transactions
 recurring_rules        (1) ── (N) transactions
-credit_cards           (1) ── (N) credit_card_balances
+liabilities            (1) ── (N) liability_balances    (kart, kredi, kişisel borç)
 investment_types       (1) ── (N) investments
 investments            (1) ── (N) investment_values, investment_unit_transactions, dividends
 dividends              (N) ── (0..1) transactions        (kasaya yansıtılan temettü)
-debts, financial_goals, price_alerts, ai_insights, notifications, net_worth_snapshots  (kullanıcı bazlı)
+financial_goals, price_alerts, ai_insights, notifications, net_worth_snapshots  (kullanıcı bazlı)
 exchange_rates, instrument_prices                        (global piyasa verisi)
 ```
 
@@ -93,6 +94,7 @@ exchange_rates, instrument_prices                        (global piyasa verisi)
 | name | TEXT NOT NULL | |
 | is_active | BOOLEAN NOT NULL DEFAULT TRUE | |
 | last_login_at | TIMESTAMPTZ NULL | |
+| notify_days_before_due | SMALLINT NOT NULL DEFAULT 3 CHECK 0–365 | Kart son ödeme günü kaç gün önceden hatırlatılsın (000041) |
 | created_at / updated_at | TIMESTAMPTZ | trigger ile güncellenir |
 
 #### `refresh_tokens`
@@ -121,16 +123,19 @@ exchange_rates, instrument_prices                        (global piyasa verisi)
 
 Format: `ft_app_{32+ karakter}`.
 
-#### `llm_api_keys` (000036 — kullanıcının kendi Claude/Gemini anahtarı)
+#### `user_integrations` (000041 — kullanıcının Claude/Gemini anahtarı ve Telegram bot'u)
 | Alan | Tip | Açıklama |
 |---|---|---|
 | id | UUID PK | |
-| user_id | UUID FK → users | |
-| provider | TEXT CHECK IN ('claude','gemini') | `UNIQUE (user_id, provider)` |
-| encrypted_key | TEXT NOT NULL | AES-256-GCM; sağlayıcıya gönderilmesi gerektiği için hash değil şifreleme |
-| key_hint | TEXT NOT NULL | Son 4 karakter; API yalnızca bunu döner |
-| model | TEXT NULL | |
+| user_id | UUID FK → users ON DELETE CASCADE | |
+| provider | TEXT CHECK IN ('claude','gemini','telegram') | `UNIQUE (user_id, provider)` |
+| encrypted_secret | TEXT NULL | AES-256-GCM; sağlayıcıya gönderilmesi gerektiği için hash değil şifreleme. Yalnızca Telegram satırında boş olabilir (CHECK) |
+| key_hint | TEXT NULL | LLM anahtarının son 4 karakteri; API yalnızca bunu döner. Telegram'da boştur, API "ayarlı mı" döner |
+| config | JSONB DEFAULT '{}' | LLM: `model`; Telegram: `chat_id`. Boş değer yazılmaz |
+| is_enabled | BOOLEAN DEFAULT TRUE | Telegram bildirimleri açık mı |
 | created_at / updated_at | TIMESTAMPTZ | |
+
+`GET/PUT /settings/notifications` yanıtı `users.notify_days_before_due` ile Telegram satırını birleştirir; güncelleme ikisini tek transaction'da yazar. Telegram satırı yoksa kanal kapalı döner.
 
 ### 2.4 Nakit ve İşlemler
 
@@ -152,7 +157,6 @@ Format: `ft_app_{32+ karakter}`.
 | id | UUID PK | |
 | user_id | UUID FK → users | |
 | name | TEXT NOT NULL | |
-| account_type | TEXT DEFAULT 'cash' CHECK IN ('cash','other') | |
 | currency | TEXT DEFAULT 'TRY' | |
 | is_active | BOOLEAN NOT NULL DEFAULT TRUE | |
 | created_at | TIMESTAMPTZ | |
@@ -209,46 +213,37 @@ Güncel bakiye = hesabın en son (`balance_date`, `entered_at`) satırı. Ödene
 
 ### 2.5 Borçlar
 
-#### `credit_cards`
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK | |
-| user_id | UUID FK → users | |
-| name | TEXT NOT NULL | |
-| bank_name | TEXT NULL | |
-| statement_day / due_day | SMALLINT NULL | |
-| is_active | BOOLEAN DEFAULT TRUE | |
-| created_at | TIMESTAMPTZ | |
+Kredi kartları ve diğer borçlar tek modeldedir (000040); `/credit-cards` ve `/debts` uçları aynı tabloları `kind` ile ayırarak okur.
 
-#### `credit_card_balances` — her ekstre yeni satır
+#### `liabilities`
 | Alan | Tip | Açıklama |
 |---|---|---|
 | id | UUID PK | |
-| credit_card_id | UUID FK → credit_cards ON DELETE CASCADE | |
+| user_id | UUID FK → users ON DELETE CASCADE | |
+| kind | TEXT CHECK IN ('card','loan','personal') | Kredi kartı / banka kredisi / kişisel borç. `/credit-cards` yalnızca `card`, `/debts` yalnızca diğerlerini görür |
+| name | TEXT NOT NULL | |
+| lender | TEXT NULL | Kartta banka adı (API'de `bank_name`), borçta alacaklı |
+| statement_day / due_day | SMALLINT NULL | Yalnızca kart |
+| due_date | DATE NULL | Yalnızca borç |
+| currency | TEXT DEFAULT 'TRY' | Borcun para birimi; kartta ekstre satırındaki geçerlidir |
+| note | TEXT NULL | |
+| is_active | BOOLEAN DEFAULT TRUE | Soft delete |
+| created_at / updated_at | TIMESTAMPTZ | |
+
+#### `liability_balances` — her ekstre / bakiye değişikliği yeni satır
+| Alan | Tip | Açıklama |
+|---|---|---|
+| id | UUID PK | |
+| liability_id | UUID FK → liabilities ON DELETE CASCADE | |
 | balance | NUMERIC(14,2) NOT NULL | |
 | currency | TEXT DEFAULT 'TRY' | |
 | snapshot_date | DATE NOT NULL | |
-| due_date | DATE NULL | |
+| due_date | DATE NULL | Kart ekstresinin son ödeme günü |
 | status | TEXT DEFAULT 'pending' CHECK IN ('pending','paid') | |
 | note | TEXT NULL | |
 | entered_at | TIMESTAMPTZ | |
 
-Güncel borç = kartın en son `snapshot_date`'li satırı.
-
-#### `debts` (000031 — kart dışı borçlar)
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK | |
-| user_id | UUID FK → users | |
-| name | TEXT NOT NULL | |
-| debt_type | TEXT CHECK IN ('loan','personal') | Banka kredisi / kişisel borç |
-| balance | NUMERIC(14,2) CHECK ≥ 0 | Güncel kalan bakiye doğrudan satırda tutulur (geçmiş yok) |
-| currency | TEXT DEFAULT 'TRY' | |
-| lender | TEXT NULL | |
-| due_date | DATE NULL | |
-| note | TEXT NULL | |
-| is_active | BOOLEAN DEFAULT TRUE | |
-| created_at / updated_at | TIMESTAMPTZ | |
+Güncel borç = en son (`snapshot_date`, `entered_at`) satırı. Borç güncellemesinde bakiye ya da para birimi değiştiyse yeni satır eklenir; yalnızca ad, not vb. değiştiyse eklenmez.
 
 ### 2.6 Yatırımlar
 
@@ -257,8 +252,9 @@ Güncel borç = kartın en son `snapshot_date`'li satırı.
 |---|---|---|
 | id | UUID PK | |
 | user_id | UUID FK → users | |
-| name | TEXT NOT NULL | **Otomatik fiyatlama sınıfı bu addan çıkarılır** (bkz. §8.6) |
+| name | TEXT NOT NULL | |
 | color_hex | TEXT NOT NULL | |
+| pricing_class | TEXT NULL CHECK IN ('hisse','fon','doviz','altin') | 000044; otomatik fiyatlama sınıfı, NULL = elle (bkz. §8.6) |
 | created_at | TIMESTAMPTZ | |
 
 #### `investments`
@@ -382,22 +378,8 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | type | TEXT CHECK IN ('credit_card_due','recurring_upcoming','custom') | AI yorumu `custom` + `related_entity_type='ai_insight'` |
 | title / message | TEXT NOT NULL | |
 | related_entity_type / related_entity_id | TEXT / UUID NULL | |
-| channel | TEXT DEFAULT 'in_app' CHECK IN ('in_app','email','push') | Yalnızca `in_app` kullanılıyor |
 | is_read | BOOLEAN DEFAULT FALSE | |
-| scheduled_for / sent_at | TIMESTAMPTZ NULL | |
 | created_at | TIMESTAMPTZ | |
-
-#### `notification_settings` (1:1 users)
-| Alan | Tip | Açıklama |
-|---|---|---|
-| id | UUID PK | |
-| user_id | UUID UNIQUE FK → users | Satır yoksa API varsayılan döner (3 gün, tüm kanallar kapalı) |
-| notify_days_before_due | SMALLINT DEFAULT 3 | |
-| email_enabled / push_enabled | BOOLEAN DEFAULT FALSE | Gönderim henüz yok (Faz 3) |
-| telegram_enabled | BOOLEAN DEFAULT FALSE | 000033 |
-| telegram_bot_token_encrypted | TEXT NULL | 000038; AES-256-GCM, API'de yalnızca "ayarlı mı" döner |
-| telegram_chat_id | TEXT NULL | |
-| updated_at | TIMESTAMPTZ | |
 
 #### `price_alerts` (000034)
 | Alan | Tip | Açıklama |
@@ -436,9 +418,6 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | action | TEXT NULL CHECK IN ('create','read','update','delete') | |
 | created_at | TIMESTAMPTZ | |
 
-#### `background_jobs` (000030)
-"Tümünü Hesapla" gibi asenkron görevlerin durumu; birden çok API instance'ında görülebilmesi için (`TASK_STORE=postgres`, varsayılan bellek içi store). Alanlar: `user_id`, `kind`, `status` (`running`/`completed`/`failed`), `total`, `processed`, `success_count`, `error_count`, zaman damgaları. Tamamlanan görevler 30 dk, takılı kalanlar 24 saat sonra temizlenir.
-
 ### 2.9 Migration Listesi
 
 | Aralık | İçerik |
@@ -460,6 +439,11 @@ Tekillik: `(investment_id, ex_date) WHERE source='finnhub'` (otomatik çekim ide
 | 000037 | `ai_insights` |
 | 000038 | Telegram bot token'ın şifreli saklanması (eski düz metin token'lar silinir) |
 | 000039 | `dividends.transaction_id` (temettüyü kasaya yansıtma) |
+| 000040 | `credit_cards`, `credit_card_balances`, `debts` → `liabilities` + `liability_balances` (ID'ler korunur; geri alınırsa borçların yalnızca en son bakiyesi kalır) |
+| 000041 | `llm_api_keys`, `notification_settings` → `user_integrations` + `users.notify_days_before_due` (geri alınırsa `email_enabled`/`push_enabled` FALSE döner) |
+| 000042 | `background_jobs` kaldırıldı (geri alınırsa boş tablo) |
+| 000043 | `notifications.channel/scheduled_for/sent_at` ve `accounts.account_type` kaldırıldı (geri alınırsa varsayılan değerlerle döner) |
+| 000044 | `investment_types.pricing_class`; mevcut türler eski ad kuralıyla dolduruldu (adında sırayla `hisse`, `fon`, `döviz`/`doviz`, `altın`/`altin` geçen; hiçbiri yoksa NULL) |
 
 ---
 
@@ -472,25 +456,30 @@ backend/
 ├── cmd/
 │   ├── api/          # HTTP API (açılışta kur tazeleme + tekrarlayan işlem üretimi bir kez çalışır)
 │   ├── worker/       # Zamanlı görevler (§5)
-│   ├── migrate/      # Gömülü migration'ları çalıştırır (up / down / version)
+│   ├── migrate/      # Gömülü migration'ları çalıştırır (up / down / goto / version)
+│   ├── seed/         # Demo kullanıcısı ve örnek veri (§3.5)
 │   ├── errcodes/     # Hata kodu kataloğunu frontend'e TypeScript olarak üretir (§4.3)
 │   └── resetdb/      # users ve schema_migrations dışındaki verileri boşaltır (--yes olmadan sadece listeler)
 ├── internal/
 │   ├── apperr/       # Hata kodu kataloğu (kod, HTTP durumu, en/tr metin) ve alan etiketleri
 │   ├── http/         # Router (server.go), middleware (auth, audit, request meta), response
+│   ├── llm/          # Claude ve Gemini metin istemcileri (AI yorumu ve cümleyle ekleme ortak kullanır)
 │   ├── modules/      # Özellik modülleri: handler → service → repository
 │   ├── jobs/         # Worker görevleri
+│   ├── demo/         # Örnek veri planı ve yükleyicisi (§3.5)
+│   ├── asof/         # Geçmiş bir günün tarihini context ile taşır (yalnızca seed kullanır)
 │   ├── secrets/      # AES-256-GCM şifreleme
 │   ├── models/, config/, dependencies/
 ├── infrastructure/
 │   ├── db/migrations/   # golang-migrate SQL çiftleri (.up / .down)
-│   ├── db/seeds/        # Opsiyonel referans veri (make seed)
 │   └── externalapi/     # CollectAPI, Fonoloji, Finnhub, TCMB istemcileri
+├── scripts/          # check-migrations.sh (migration veri taşıma kontrolü)
+├── Dockerfile        # api, worker, migrate ve seed tek imajda
 ├── docs/             # Swagger (make swagger)
 └── Makefile
 ```
 
-Modüller: `accounts`, `aiinsights`, `analytics`, `apikeys` (uygulama + LLM anahtarları), `auditlogs`, `auth`, `calendar`, `categories`, `creditcards`, `dashboard`, `debts`, `dividends`, `exchangerates`, `goals`, `instrumentprices`, `investments`, `networth`, `notifications`, `pricealerts`, `recurringrules`, `telegram`, `transactions`.
+Modüller: `accounts`, `aiinsights`, `analytics`, `apikeys` (uygulama + LLM anahtarları), `auditlogs`, `auth`, `calendar`, `categories`, `creditcards`, `dashboard`, `debts`, `dividends`, `exchangerates`, `goals`, `instrumentprices`, `investments`, `networth`, `notifications`, `pricealerts`, `quickadd` (cümleden işlem taslağı, §8.9), `recurringrules`, `telegram`, `transactions`.
 
 ### 3.2 Migration Sistemi
 - Araç `golang-migrate`; durum `schema_migrations` tablosunda (`version`, `dirty`).
@@ -503,18 +492,38 @@ Modüller: `accounts`, `aiinsights`, `analytics`, `apikeys` (uygulama + LLM anah
 make migrate-up        # bekleyen migration'ları uygular
 make migrate-down      # son migration'ı geri alır
 make migrate-version   # mevcut sürüm
+go run ./cmd/migrate goto 39   # belirli bir sürüme ileri/geri
 ```
+
+Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır: `DATABASE_URL`'deki **yerel** sunucuda geçici bir veritabanı açar, 39. sürüme örnek veri yükler, up → down → up yapıp her tabloyu satır satır karşılaştırır. Yeni bir migration veri taşıyorsa örnek veri ve `scripts/check-migrations/assert_up.sql` da güncellenir.
 
 ### 3.3 Kimlik Doğrulama ve Güvenlik
 - `POST /auth/register`, `POST /auth/login` → JWT access token (yanıt gövdesi) + refresh token (httpOnly cookie). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`.
 - Middleware `Authorization: Bearer <token>` başlığını `ft_app_` önekine göre API anahtarı ya da JWT olarak ayırt eder.
-- Rate limit: tüm `/api/v1` için IP başına 300 istek/dk; `/auth/login` ve `/auth/register` için 10 istek/dk. Limit aşımı da standart JSON hata gövdesiyle döner (`common.rate_limited`).
+- Rate limit: tüm `/api/v1` için IP başına 300 istek/dk; `/auth/login` ve `/auth/register` için 10 istek/dk; `/transactions/parse` için **kullanıcı** başına 20 istek/dk. Limit aşımı da standart JSON hata gövdesiyle döner (`common.rate_limited`).
 - `APP_ENV=production` iken API, `COOKIE_SECURE=true` ve `ALLOWED_ORIGINS` tanımlı değilse başlamaz. `TRUST_PROXY_HEADERS=true` yalnızca güvenilir reverse proxy arkasında açılır.
 - Frontend access token'ı bellekte tutar; `localStorage` kullanılmaz.
 
 ### 3.4 Testler
-- Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme, hata kataloğu ve yanıt sözleşmesi.
-- Frontend: `npm test` (Node test runner) — kur çevrimi ve API hata çevirisi.
+- Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, cümleden işlem doğrulaması, şifreleme, hata kataloğu ve yanıt sözleşmesi.
+- Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration -p 1 ./...`. `TEST_DATABASE_URL` boş bir test veritabanı olmalıdır (demo kullanıcısını sıfırlar, örnek fiyat ekler).
+- Frontend: `npm test` (Node test runner) — kur çevrimi, API hata çevirisi ve cümle taslağının forma çevrilmesi.
+- CI (`.github/workflows/ci.yml`): backend (build, vet, test, `check-migrations`, integration testleri), frontend (tsc, test, build) ve `docker compose` ile açılan demoya karşı duman testi (`e2e/`). Gizli değişken kullanmaz.
+- Eval: `EVAL_GEMINI_API_KEY=... go test -tags eval -run TestEval ./internal/modules/quickadd` — cümleyle eklemeyi 30 cümlede gerçek modelle ölçer (ücretli, CI'da çalışmaz; anahtar yoksa atlanır). Sonuç: `docs/evals/quick-add.md`.
+- Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
+- Demo kaydı: `cd e2e && npm run record` — Playwright senaryosu + ffmpeg ile `docs/media/` (video, iki GIF, kapak); sınırları kendisi denetler. Gerçek LLM anahtarlı demo ister, CI'da çalışmaz (`e2e/README.md`). `npm run record:tour` aynı altyapıyla Türkçe uygulama turunu (`docs/media/tour-tr.mp4`) üretir; sekme adları değişirse `tour.spec.ts` de güncellenir.
+
+### 3.5 Demo Modu ve Örnek Veri
+API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --build` → `http://localhost:8000` → "Demo hesabıyla dene".
+
+- **`DEMO_MODE=true`:** TCMB, CollectAPI, Fonoloji ve Finnhub'a hiç istek atılmaz. Worker bu görevleri kaydetmez (§5), API açılışta kur tazelemez, "Şimdi Hesapla" veritabanındaki son fiyatı kullanır (§8.6), temettü senkronizasyonu reddedilir (§8.7). Hesaplama, tekrarlayan işlem ve snapshot görevleri çalışır. Telegram ve LLM çağrıları yalnızca kullanıcı kendi ayarını girerse yapılır.
+- **`cmd/seed`** (`make seed`, `make seed-reset`): `demo@example.com` / `demo12345` kullanıcısını ve içinde bulunulan ay + önceki 6 ayın verisini oluşturur. Tarihler çalıştırıldığı güne görelidir, rastgelelik sabit tohumludur. Kişi, tutar ve fiyatların tümü **örnektir**; kodlar gerçek (THYAO, BIMAS, VOO, MAC) olsa da fiyatlar piyasa verisi değildir.
+- Dönem gün gün, uygulamanın kendi servisleriyle işlenir (işlemler → kasa bakiyesi, tekrarlayan üretim, adet × fiyat, net varlık); formül kopyalanmaz. Geçmiş gün `internal/asof` ile context'te taşınır: bakiye satırları o güne yazılır, kur ve fiyat o güne kadarki son kayıttan okunur.
+- **Tekrar çalıştırma:** Kullanıcı varsa hiçbir şey değişmez. Seed bitene kadar kullanıcı pasif işaretlidir; yarıda kalan çalıştırma bir sonrakinde baştan yapılır. `--reset` yalnızca demo kullanıcısının satırlarını siler.
+- **Global tablolar:** `exchange_rates` ve `instrument_prices`'a yalnızca o gün için kayıt yoksa `source='manual'` satır eklenir; mevcut satır değişmez ve silinmez.
+- **Koruma:** `APP_ENV=production` iken ya da veritabanı sunucusu yerel değilse çalışmaz (ikincisi `--allow-remote` ile geçilir).
+- `DEMO_CLAUDE_API_KEY` / `DEMO_GEMINI_API_KEY` doluysa demo kullanıcısına şifreli olarak tanımlanır. Yalnızca veri oluşturulurken okunur; sonradan eklemek için `--reset` gerekir.
+- **`docker-compose.yml`:** `db` → `migrate` → `seed` → `api` (8080), `worker`, `web` (8000). Portlar yalnızca `127.0.0.1`'e açılır; sır varsayılanları demoya özeldir. Saat dilimi Europe/Istanbul'dur. `NEXT_PUBLIC_*` değerleri web imajına build sırasında gömülür.
 
 ---
 
@@ -563,7 +572,7 @@ make migrate-version   # mevcut sürüm
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
 | Kategoriler | `GET/POST /categories`, `GET/PUT/DELETE /categories/{id}` |
 | Hesaplar | `GET/POST /accounts`, `GET/PUT/DELETE /accounts/{id}`, `GET/POST /accounts/{id}/balances` |
-| İşlemler | `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `PATCH /transactions/{id}/status` |
+| İşlemler | `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `PATCH /transactions/{id}/status`, `POST /transactions/parse` (cümle → taslak, kaydetmez; §8.9) |
 | Tekrarlayan kurallar | `GET/POST /recurring-rules`, `GET/PUT/DELETE /recurring-rules/{id}` |
 | Kredi kartları | `GET/POST /credit-cards`, `GET/PUT/DELETE /credit-cards/{id}`, `GET/POST /credit-cards/{id}/balances`, `PATCH /credit-cards/{id}/balances/{balanceId}/status` |
 | Borçlar | `GET/POST /debts`, `GET/PUT/DELETE /debts/{id}` |
@@ -605,6 +614,8 @@ make migrate-version   # mevcut sürüm
 | `check_price_alerts` | Her 15 dk | Eşiği geçen alarmlar için Telegram mesajı (bir kez) |
 | `ai_monthly_insights` | Her ayın 1'i 09:10 | LLM anahtarı olan kullanıcılar için geçen ayın portföy yorumu + bildirim |
 
+`DEMO_MODE=true` iken `fetch_*` ve `sync_us_dividends` görevleri kaydedilmez (§3.5).
+
 `SECRETS_ENCRYPTION_KEY` (veya `JWT_SECRET`) yoksa sır gerektiren görevler (Telegram, AI) kaydedilmez.
 
 ---
@@ -618,7 +629,7 @@ make migrate-version   # mevcut sürüm
 | Fonoloji | TEFAS fon fiyatı (`/v1/funds/{code}`); TEFAS'ın bot korumasını kendi tarafında çözen hosted API | `FONOLOJI_API_KEY` |
 | Finnhub | ABD hisse/ETF fiyatı (`/quote`) ve temettü (`/stock/dividend`) | `FINNHUB_API_KEY` |
 | Telegram Bot API | Günlük özet ve fiyat alarmı (kullanıcının kendi bot'u) | Kullanıcı ayarı (şifreli) |
-| Claude / Gemini | AI portföy yorumu (kullanıcının kendi anahtarı) | Kullanıcı ayarı (şifreli) |
+| Claude / Gemini | AI portföy yorumu ve cümleyle işlem ekleme (kullanıcının kendi anahtarı); AI yorumunda varsayılan Gemini modeli `gemini-3.5-flash-lite`, Ayarlar'dan değiştirilebilir | Kullanıcı ayarı (şifreli) |
 
 Tüm değişkenler açıklamalarıyla `backend/.env.example` ve `frontend/.env.example` içindedir.
 
@@ -631,14 +642,14 @@ Menü 5 sayfadır; alt bölümler URL'de `?tab=` ile tutulan sekmelerdir (geri t
 
 | Sayfa | Sekmeler / içerik |
 |---|---|
-| `/dashboard` (Panel) | Tarih aralığı seçici, net varlık / gelir / gider / nakit akışı kartları, net varlık trendi, gider dağılımı, finansal hedefler, yaklaşan ödemeler |
-| `/islemler` | Liste · Takvim · Tekrarlayan |
-| `/varliklarim` | Üstte net varlık özeti; Portföy · Nakit · Kartlar ve Borçlar |
-| `/raporlar` | Aylık Özet · Harcamalar · Net Varlık |
-| `/ayarlar` | Kategoriler (gelir/gider kategorileri + yatırım türleri) · Bildirimler · Entegrasyonlar · Hesap Geçmişi |
-| `/login`, `/register` | |
+| `/dashboard` (Panel) | Tarih aralığı seçici, cümleyle işlem ekleme, AI Portföy Yorumcusu, net varlık / gelir / gider / nakit akışı kartları, net varlık trendi, gider dağılımı, finansal hedefler, yaklaşan ödemeler |
+| `/islemler` | Liste (üstte cümleyle işlem ekleme) · Takvim · Tekrarlayan |
+| `/varliklarim` | Üstte net varlık özeti ve net varlık trendi; Portföy · Nakit · Kartlar ve Borçlar |
+| `/raporlar` | Aylık Özet · Harcamalar |
+| `/ayarlar` | Kategoriler (gelir/gider kategorileri + yatırım türleri) · Bağlantılar (Telegram ve son ödeme hatırlatması, LLM anahtarları, API anahtarları ve son kullanımları) |
+| `/login`, `/register` | `NEXT_PUBLIC_DEMO_MODE=true` ise girişte "Demo hesabıyla dene" düğmesi (aynı giriş ucunu kullanır) |
 
-Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/takvim` vb.) `next.config.mjs`'te yeni sekmelere yönlendirilir.
+Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/takvim` vb.) ve kaldırılan sekmeler (`/ayarlar?tab=bildirimler`, `entegrasyonlar`, `hesap-gecmisi`; `/raporlar?tab=net-varlik`) `next.config.mjs`'te yeni yerlerine yönlendirilir.
 
 ### 7.2 Portföy Sekmesi
 - Üstte özet şeridi: toplam portföy değeri, son 12 ay temettü ("ABD'den çek" ile Finnhub senkronizasyonu), türlere göre dağılım çubuğu.
@@ -646,10 +657,11 @@ Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/ta
 - Bir satır açılınca iki sekme görünür:
   - **Adet ve Değer:** Kodlu yatırımlarda alış/satış adet hareketi ve "Şimdi Hesapla" bulunur; alış ya da satış istenirse nakit hesaba transfer olarak yansıtılır. Kodsuz yatırımlarda değer elle girilir.
   - **Temettüler:** Manuel temettü girişi, liste ve kasaya yansıtma.
-- Altta portföy geçmişi grafiği ve AI Portföy Yorumcusu.
+- Altta portföy geçmişi grafiği ve fiyat alarmları.
 
 ### 7.3 Arayüz Davranışları
-- **Dil:** TR/EN (`lib/i18n`); tercih tarayıcıda saklanır. API hata mesajları koda göre çevrilir. Kabuk (menü, üst bar, giriş/kayıt) çevrilmiştir; diğer ekranlar Türkçedir (§10).
+- **Dil:** TR/EN (`lib/i18n`); tercih tarayıcıda saklanır. API hata mesajları koda göre çevrilir. Kabuk (menü, üst bar, giriş/kayıt), cümleyle ekleme ve işlem formu çevrilmiştir; diğer ekranlar Türkçedir (§10).
+- **İşlem formu:** Elle ve cümleyle ekleme aynı diyaloğu kullanır (`transaction-form-dialog.tsx`). Cümleden gelen taslakta emin olunamayan alanlar renk ve metinle işaretlenir; kullanıcı alanı değiştirince işaret kalkar. Transfer seçilince yön, taslak "bekliyor" ise durum alanı görünür.
 - **Para birimi görünümü:** Üst barda TRY/USD; USD seçiliyse güncel kurla çevrilir, kur yoksa TRY'ye düşer. Geçmiş snapshot'lar kendi kuruyla çevrilir.
 - **Yükleme durumları:** İçerik şeklini taklit eden skeleton bileşenleri (`components/ui/skeletons.tsx`); hareket azaltma tercihine uyar. Oturum doğrulanırken uygulama kabuğu iskeleti gösterilir.
 - **PWA:** `manifest.json`, production'da kaydedilen elle yazılmış service worker (statik dosyalar önbellekten, sayfalar ağdan; API asla önbelleğe alınmaz), çevrimdışı sayfası.
@@ -673,7 +685,8 @@ Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/ta
 `net varlık = nakit + yatırım − (kart borçları + genel borçlar)`, TRY cinsinden.
 - **Nakit:** Her aktif hesabın en son bakiyesi. USD hesaplar USDTRY ile çevrilir.
 - **Yatırım:** Her aktif yatırımın en son değeri. Kodlu yatırımların değeri zaten TRY'dir; kodsuz USD yatırımlar kurla çevrilir.
-- **Borç:** Her kartın en son ekstresi ile aktif genel borçların toplamı.
+- **Borç:** Her aktif kart ve borcun en son `liability_balances` satırının toplamı.
+- **Geçmiş grafik:** Her güne, o tarihteki son bakiye yansır. 000040 öncesinden taşınan borçların geçmişi olmadığından, ilk bakiye satırından önceki günlere (borcun oluşturulduğu günden itibaren) en eski bakiye yansıtılır.
 - **Snapshot:** "Şimdi Hesapla" ya da aylık cron ile oluşur, aynı gün için üzerine yazılır. Kur yoksa hesaplama hata verir.
 
 ### 8.2 Tarih Ayrımı
@@ -692,22 +705,25 @@ Kasadan yatırıma (veya tersine) giden para gelir ya da gider değildir; `trans
 Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending` olarak üretilir; ileri tarihli işlem önceden oluşturulmaz. Üretim idempotenttir.
 
 ### 8.6 Otomatik Fiyatlama
-`symbol_code`'u dolu yatırımlar otomatik fiyatlanır.
-- **Fiyatlama sınıfı yatırım türünün adından çıkarılır** (büyük/küçük harf ve Türkçe karakter duyarsız):
+`symbol_code`'u dolu ve türünün fiyatlama sınıfı seçili yatırımlar otomatik fiyatlanır.
+- **Fiyatlama sınıfı yatırım türünde seçilir** (`investment_types.pricing_class`, Yatırım Türleri formundaki "Fiyatlama"). Türün adı fiyatlamayı etkilemez.
 
-  | Tür adında geçen | Sınıf | Kaynak |
+  | Sınıf | Formda | Kaynak |
   |---|---|---|
-  | `hisse` | hisse | CollectAPI (TR) / Finnhub (US) |
-  | `fon` | fon | Fonoloji |
-  | `döviz` / `doviz` | doviz | CollectAPI |
-  | `altın` / `altin` | altin | CollectAPI |
+  | `hisse` | Hisse | CollectAPI (TR) / Finnhub (US; ETF dahil) |
+  | `fon` | Fon | Fonoloji (TR) / Finnhub (US) |
+  | `doviz` | Döviz | CollectAPI |
+  | `altin` | Altın | CollectAPI |
+  | NULL | Elle | — |
 
-  Bu kelimelerden birini içermeyen bir tür (ör. "ABD ETF") otomatik fiyatlanmaz ve "Şimdi Hesapla" hata verir. ETF'ler için tür adı örneğin "ABD Hisse/ETF" olmalıdır (kalıcı çözüm: §10).
+  Sınıfı olmayan bir türde "Şimdi Hesapla" `investments.not_instrument_backed` hatası verir. `PUT /investment-types/{id}` gövdesinde `pricing_class` gönderilmezse mevcut değer korunur, `""` ise temizlenir.
 - **Değer:** güncel adet × fiyat. US fiyatları USD'dir ve USDTRY ile TRY'ye çevrilip kaydedilir; kur yoksa değer yazılmaz.
-- **"Şimdi Hesapla":** Her zaman canlı fiyat çeker ve fiyatı `instrument_prices`'a da yazar. "Tümünü Hesapla" asenkron çalışır; ilerlemesi sorgulanabilir.
+- **"Şimdi Hesapla":** Her zaman canlı fiyat çeker ve fiyatı `instrument_prices`'a da yazar. "Tümünü Hesapla" asenkron çalışır; ilerlemesi sorgulanabilir. Görev durumu API sürecinin belleğindedir: tamamlananlar 30 dk, takılı kalanlar 24 saat sonra temizlenir; birden çok API instance'ı ya da yeniden başlatma durumu paylaşmaz.
+- **`DEMO_MODE`:** Canlı fiyat çekilmez, `instrument_prices`'taki son satır kullanılır; satır yoksa `investments.demo_price_not_available` hatası döner.
 
 ### 8.7 Temettüler
 - ABD hisseleri Finnhub'dan otomatik gelir: ex-date öncesi elde tutulan adet × hisse başı tutar. Aynı yatırım ve ex-date için tek kayıt oluşur.
+- `DEMO_MODE`'da senkronizasyon `dividends.sync_disabled` hatası verir.
 - TR hisseleri elle girilir.
 - **Kasaya yansıtma:** Seçilen hesaba "Temettü" kategorisinde (yoksa açılır) bir gelir işlemi yazılır. Ödeme günü gelmemişse işlem `pending` olur. USD temettü TRY hesaba kurla çevrilir.
 - Temettü silinirse bağlı işlem de silinir. İşlem ayrıca silinirse bağ kopar, temettü kaydı kalır.
@@ -715,6 +731,16 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 
 ### 8.8 Finansal Hedefler
 `manual` modda ilerleme kullanıcının girdiği tutardır. `net_worth`, `portfolio` ve `cash` modlarında ilerleme güncel verilerden canlı hesaplanır.
+
+### 8.9 Cümleyle İşlem Ekleme
+"dün migros 450 tl kartla" gibi bir cümle (1-300 karakter) `POST /transactions/parse` ile işlem taslağına çevrilir. **Uç hiçbir şey kaydetmez;** taslak formu doldurur, kayıt kullanıcı onayıyla `POST /transactions` üzerinden yapılır. Bu yüzden çağrı `audit_logs`'a da yazılmaz.
+- Kullanıcının kendi LLM anahtarı kullanılır (yoksa `quickadd.no_llm_key`). Model seçilmemişse Claude'da AI yorumuyla aynı model, Gemini'de hafif model (`gemini-3.1-flash-lite`) çağrılır; en düşük düşünme düzeyi, 20 sn zaman aşımı.
+- Modele bugünün tarihi ve haftanın günü (Europe/Istanbul), aktif kategoriler, aktif hesaplar ve cümle JSON verisi olarak gider; isim ve e-posta gitmez.
+- Modelin yanıtına güvenilmez, sunucu doğrular: kategori ve hesap kullanıcının aktif kayıtlarından olmalı, kategori tipi işlem tipiyle uyuşmalı, tutar 0'dan büyük ve `NUMERIC(14,2)` sınırında, tarih bugünden en çok bir yıl uzakta olmalı. Uymayan alan `null` döner ve `missing` listesine girer.
+- `status` sunucuda hesaplanır: bugün ve geçmiş `paid`, gelecek `pending`. Para birimi cümlede yoksa hesabın birimi, o da yoksa TRY; desteklenmeyen birim (ör. EUR) boş bırakılır.
+- Hesap opsiyoneldir: cümlede hesap adı geçmiyorsa ("kartla", "nakit") boş kalır ve eksik sayılmaz.
+- Birden çok işlem varsa ilki döner, `missing`'e `multiple_transactions` eklenir. Yanıtta JSON yoksa ya da ne tip ne tutar anlaşılabiliyorsa `quickadd.unparseable` (422). Yalnız tutar eksikse form tutar işaretli açılır.
+- Sağlayıcı hatası `quickadd.provider_error` (502) olur; sağlayıcının metni yanıta ve loga yazılmaz.
 
 ---
 
@@ -732,7 +758,7 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ### 9.2 Kararlaştırılan Noktalar
 - Veritabanı PostgreSQL/Supabase (yalnızca veritabanı); auth Go backend'de (JWT + refresh token).
 - Migration `golang-migrate`, sıra numaralı SQL; mevcut migration'lar düzenlenmez.
-- Bakiye, ekstre, yatırım değeri ve adet hareketleri ekleme bazlı (yeni satır).
+- Bakiye, ekstre, borç, yatırım değeri ve adet hareketleri ekleme bazlı (yeni satır).
 - Kategori silme soft delete.
 - Hesaplamalar TRY bazlı, USD çevrimi yalnızca `exchange_rates` üzerinden; kur yoksa tahmin yok.
 - Kasa ↔ yatırım para hareketi `transfer` tipi.
@@ -745,16 +771,18 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ## 10. Açık İşler ve Gelecek Fazlar
 
 ### 10.1 Bilinen Açık İşler
-- **Fiyatlama sınıfının tür adına bağlı olması:** "ABD ETF" gibi adlar sessizce dışarıda kalıyor. Yatırım türü kaydında fiyatlama sınıfı (hisse/fon/döviz/altın/yok) açıkça seçtirilmeli (yeni migration + tür formu).
-- **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları) henüz `t()` ile çevrilmedi.
+- **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları; işlem formu hariç) henüz `t()` ile çevrilmedi.
 
-### 10.2 Faz 3 — Bildirim Gönderimi ve Harici Erişim
-- E-posta bildirim gönderimi (`email_enabled` şu an yalnızca ayar).
-- Push bildirim gönderimi (`push_enabled` şu an yalnızca ayar).
+### 10.2 Sonraki Adımlar
+- Fiş fotoğrafından işlem ekleme: `POST /transactions/parse` ucuna görüntü desteği; doğrulama ve onay akışı aynı kalır (§8.9).
+- Salt okunur MCP sunucusu (mevcut `api_keys` ve `audit_logs` üzerine; bu iki tablo bunun için korunur).
+
+### 10.3 Faz 3 — Bildirim Gönderimi ve Harici Erişim
+- E-posta ve push bildirim gönderimi (ayarlarıyla birlikte; eski, hiçbir şey göndermeyen iki düğme 000041'de kaldırıldı).
 - API anahtarları için anahtar bazlı rate limiting.
 - Harici erişim için webhook vb. ihtiyaçların değerlendirilmesi.
 
-### 10.3 Faz 4 — Mobil Uygulama (React Native / Expo)
+### 10.4 Faz 4 — Mobil Uygulama (React Native / Expo)
 - Aynı API ve veritabanı; yalnızca yeni istemci.
 - Auth: aynı JWT + refresh akışı, refresh token Expo SecureStore'da.
 - Ekranlar: Panel, gelir/gider ekleme ve listeleme, takvim, portföy.
@@ -768,7 +796,10 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 financial-tracking-app/
 ├── frontend/     # Next.js — app/, components/, lib/ (api, i18n), public/
 ├── backend/      # Go — cmd/, internal/, infrastructure/, docs/
-├── docs/SPEC.md  # Bu doküman
+├── e2e/          # Playwright duman testi ve demo kaydı (kendi package.json'u)
+├── docs/         # SPEC.md (bu doküman), evals/ (model değerlendirmeleri), media/ (demo videosu ve GIF'ler)
+├── docker-compose.yml  # Anahtarsız yerel demo (§3.5)
+├── .github/workflows/  # CI (§3.4)
 ├── README.md     # Tanıtım ve kurulum
 └── CLAUDE.md     # Geliştirme kuralları
 ```

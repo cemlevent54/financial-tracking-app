@@ -22,6 +22,7 @@ var (
 	ErrInvalidCurrency     = apperr.InvalidEnum.Field("currency").With("allowed", "TRY, USD")
 	ErrPaymentDateRequired = apperr.Required.Field("payment_date")
 	ErrAlreadyRecorded     = apperr.Define("dividends.already_recorded", http.StatusConflict, "this dividend is already recorded in a cash account", "Bu temettü zaten bir nakit hesaba yansıtılmış.")
+	ErrSyncDisabled        = apperr.Define("dividends.sync_disabled", http.StatusBadRequest, "dividend sync is disabled in demo mode", "Demo modunda temettüler ABD'den çekilmez; temettüyü elle ekleyebilirsin.")
 )
 
 const dateLayout = "2006-01-02"
@@ -77,10 +78,23 @@ type dividendService struct {
 	now   func() time.Time
 	// delay between Finnhub calls (60 req/min free tier).
 	delay time.Duration
+	// syncDisabled: never call Finnhub (DEMO_MODE).
+	syncDisabled bool
 }
 
-func NewService(repo Repository, cash CashRecorder) Service {
-	return &dividendService{repo: repo, cash: cash, fetch: externalapi.FetchUSDividends, now: time.Now, delay: 1100 * time.Millisecond}
+type Option func(*dividendService)
+
+// WithSyncDisabled makes SyncUS fail with ErrSyncDisabled when disabled is true (DEMO_MODE).
+func WithSyncDisabled(disabled bool) Option {
+	return func(s *dividendService) { s.syncDisabled = disabled }
+}
+
+func NewService(repo Repository, cash CashRecorder, opts ...Option) Service {
+	s := &dividendService{repo: repo, cash: cash, fetch: externalapi.FetchUSDividends, now: time.Now, delay: 1100 * time.Millisecond}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *dividendService) CreateManual(ctx context.Context, userID uuid.UUID, in ManualInput) (*models.Dividend, error) {
@@ -232,6 +246,9 @@ func BuildAutoDividend(investmentID uuid.UUID, row externalapi.FinnhubDividend, 
 }
 
 func (s *dividendService) SyncUS(ctx context.Context, userID *uuid.UUID) (int, error) {
+	if s.syncDisabled {
+		return 0, ErrSyncDisabled
+	}
 	holdings, err := s.repo.ListUSHoldings(ctx, userID)
 	if err != nil {
 		return 0, err

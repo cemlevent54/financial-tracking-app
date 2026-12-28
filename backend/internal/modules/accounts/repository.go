@@ -34,14 +34,14 @@ func NewRepository(db *pgxpool.Pool) Repository {
 }
 
 func (r *accountRepository) Create(ctx context.Context, a *models.Account) error {
-	q := `INSERT INTO accounts (id, user_id, name, account_type, currency, is_active)
-	      VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`
-	return r.db.QueryRow(ctx, q, a.ID, a.UserID, a.Name, a.AccountType, a.Currency, a.IsActive).
+	q := `INSERT INTO accounts (id, user_id, name, currency, is_active)
+	      VALUES ($1, $2, $3, $4, $5) RETURNING created_at`
+	return r.db.QueryRow(ctx, q, a.ID, a.UserID, a.Name, a.Currency, a.IsActive).
 		Scan(&a.CreatedAt)
 }
 
 func (r *accountRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([]models.Account, error) {
-	q := `SELECT id, user_id, name, account_type, currency, is_active, created_at
+	q := `SELECT id, user_id, name, currency, is_active, created_at
 	      FROM accounts WHERE user_id = $1 AND is_active = TRUE ORDER BY name ASC`
 	rows, err := r.db.Query(ctx, q, userID)
 	if err != nil {
@@ -52,7 +52,7 @@ func (r *accountRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([
 	list := []models.Account{}
 	for rows.Next() {
 		var a models.Account
-		if err := rows.Scan(&a.ID, &a.UserID, &a.Name, &a.AccountType, &a.Currency, &a.IsActive, &a.CreatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.UserID, &a.Name, &a.Currency, &a.IsActive, &a.CreatedAt); err != nil {
 			return nil, err
 		}
 		list = append(list, a)
@@ -61,11 +61,11 @@ func (r *accountRepository) ListByUser(ctx context.Context, userID uuid.UUID) ([
 }
 
 func (r *accountRepository) GetByID(ctx context.Context, id, userID uuid.UUID) (*models.Account, error) {
-	q := `SELECT id, user_id, name, account_type, currency, is_active, created_at
+	q := `SELECT id, user_id, name, currency, is_active, created_at
 	      FROM accounts WHERE id = $1 AND user_id = $2`
 	var a models.Account
 	err := r.db.QueryRow(ctx, q, id, userID).Scan(
-		&a.ID, &a.UserID, &a.Name, &a.AccountType, &a.Currency, &a.IsActive, &a.CreatedAt,
+		&a.ID, &a.UserID, &a.Name, &a.Currency, &a.IsActive, &a.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -77,9 +77,9 @@ func (r *accountRepository) GetByID(ctx context.Context, id, userID uuid.UUID) (
 }
 
 func (r *accountRepository) Update(ctx context.Context, a *models.Account) error {
-	q := `UPDATE accounts SET name = $1, account_type = $2, currency = $3
-	      WHERE id = $4 AND user_id = $5`
-	cmd, err := r.db.Exec(ctx, q, a.Name, a.AccountType, a.Currency, a.ID, a.UserID)
+	q := `UPDATE accounts SET name = $1, currency = $2
+	      WHERE id = $3 AND user_id = $4`
+	cmd, err := r.db.Exec(ctx, q, a.Name, a.Currency, a.ID, a.UserID)
 	if err != nil {
 		return err
 	}

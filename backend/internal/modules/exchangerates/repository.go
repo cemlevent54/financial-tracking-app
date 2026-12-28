@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/apperr"
+	"finans-app-backend/internal/asof"
 	"finans-app-backend/internal/models"
 	"net/http"
 
@@ -61,10 +62,11 @@ func (r *exchangeRateRepository) List(ctx context.Context, currencyPair string) 
 
 func (r *exchangeRateRepository) Latest(ctx context.Context, currencyPair string) (*models.ExchangeRate, error) {
 	q := `SELECT id, currency_pair, rate, effective_date, source, entered_at
-	      FROM exchange_rates WHERE currency_pair = $1
+	      FROM exchange_rates
+	      WHERE currency_pair = $1 AND ($2::date IS NULL OR effective_date <= $2::date)
 	      ORDER BY effective_date DESC, entered_at DESC LIMIT 1`
 	var e models.ExchangeRate
-	err := r.db.QueryRow(ctx, q, currencyPair).Scan(
+	err := r.db.QueryRow(ctx, q, currencyPair, asof.Date(ctx)).Scan(
 		&e.ID, &e.CurrencyPair, &e.Rate, &e.EffectiveDate, &e.Source, &e.EnteredAt,
 	)
 	if err != nil {

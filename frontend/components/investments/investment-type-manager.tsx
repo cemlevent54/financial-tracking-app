@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,11 +18,48 @@ import {
   investmentTypesApi,
   type InvestmentType,
   type InvestmentTypeInput,
+  type PricingClass,
 } from "@/lib/api/investments";
 import { useAuth } from "@/lib/auth-context";
 import { ListSkeleton } from "@/components/ui/skeletons";
 
-const emptyTypeForm: InvestmentTypeInput = { name: "", color_hex: "#3B82F6" };
+const emptyTypeForm: InvestmentTypeInput = { name: "", color_hex: "#3B82F6", pricing_class: "" };
+
+const pricingLabels: Record<PricingClass, string> = {
+  hisse: "Hisse",
+  fon: "Fon",
+  doviz: "Döviz",
+  altin: "Altın",
+};
+
+function PricingSelect({
+  id,
+  className,
+  value,
+  onChange,
+}: {
+  id?: string;
+  className: string;
+  value: InvestmentTypeInput["pricing_class"];
+  onChange: (value: PricingClass | "") => void;
+}) {
+  return (
+    <select
+      id={id}
+      aria-label={id ? undefined : "Fiyatlama"}
+      className={`h-10 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${className}`}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value as PricingClass | "")}
+    >
+      <option value="">Elle</option>
+      {Object.entries(pricingLabels).map(([key, label]) => (
+        <option key={key} value={key}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /** Yatırım türleri (BES, Fon, Hisse, ...) — bir kez kurulan ayar, Ayarlar > Kategoriler'de durur. */
 export function InvestmentTypeManager() {
@@ -69,7 +107,7 @@ export function InvestmentTypeManager() {
 
   function startEdit(t: InvestmentType) {
     setEditingId(t.id);
-    setEditForm({ name: t.name, color_hex: t.color_hex });
+    setEditForm({ name: t.name, color_hex: t.color_hex, pricing_class: t.pricing_class ?? "" });
   }
 
   function cancelEdit() {
@@ -98,10 +136,11 @@ export function InvestmentTypeManager() {
         <CardTitle>Yatırım Türleri</CardTitle>
         <CardDescription>
           BES, Fon, Hisse, Döviz, Kıymetli Maden gibi türler ve renkleri. Portföydeki dağılım bu türlere göre gösterilir.
+          Fiyatlama seçilen türlerdeki kodlu yatırımların değeri otomatik hesaplanır; &quot;Elle&quot; seçilirse değeri sen girersin.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-[1fr_72px_auto] sm:items-end">
+        <form onSubmit={onCreate} className="grid gap-3 sm:grid-cols-[1fr_130px_72px_auto] sm:items-end">
           <div className="space-y-2">
             <Label htmlFor="new-type-name">İsim</Label>
             <Input
@@ -110,6 +149,15 @@ export function InvestmentTypeManager() {
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-type-pricing">Fiyatlama</Label>
+            <PricingSelect
+              id="new-type-pricing"
+              className="w-full"
+              value={form.pricing_class}
+              onChange={(pricing_class) => setForm((f) => ({ ...f, pricing_class }))}
             />
           </div>
           <div className="space-y-2">
@@ -151,6 +199,11 @@ export function InvestmentTypeManager() {
                       value={editForm.name}
                       onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
                     />
+                    <PricingSelect
+                      className="w-28"
+                      value={editForm.pricing_class}
+                      onChange={(pricing_class) => setEditForm((f) => ({ ...f, pricing_class }))}
+                    />
                     <div className="ml-auto flex gap-1">
                       <Button
                         size="icon"
@@ -170,6 +223,7 @@ export function InvestmentTypeManager() {
                   <>
                     <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: t.color_hex }} />
                     <span className="font-medium">{t.name}</span>
+                    <Badge variant="secondary">{t.pricing_class ? pricingLabels[t.pricing_class] : "Elle"}</Badge>
                     <div className="ml-auto">
                       <Button size="icon" variant="ghost" aria-label="Düzenle" onClick={() => startEdit(t)}>
                         <Pencil className="h-4 w-4" />

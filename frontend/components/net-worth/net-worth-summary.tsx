@@ -25,7 +25,7 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function NetWorthSummary() {
+export function NetWorthSummary({ onComputed }: { onComputed?: () => void }) {
   const { accessToken } = useAuth();
   const [snapshot, setSnapshot] = useState<NetWorthSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,6 +82,7 @@ export function NetWorthSummary() {
     try {
       await netWorthApi.createSnapshot(accessToken);
       toast.success("Net varlık hesaplandı");
+      onComputed?.();
       await load();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Hesaplanamadı";

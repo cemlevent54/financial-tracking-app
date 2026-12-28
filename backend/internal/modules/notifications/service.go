@@ -13,17 +13,17 @@ import (
 )
 
 var (
-	ErrInvalidNotifyDays     = apperr.MustBeNonNeg.Field("notify_days_before_due")
+	ErrInvalidNotifyDays     = apperr.OutOfRange.Field("notify_days_before_due").With("min", 0).With("max", maxNotifyDays)
 	ErrTelegramNotConfigured = apperr.Define("notifications.telegram_not_configured", http.StatusBadRequest, "telegram is not configured: set bot token and chat id first", "Telegram ayarlı değil; önce bot token ve chat ID gir.")
 )
+
+const maxNotifyDays = 365
 
 // SettingsUpdate is a full update of the user's notification settings.
 // TelegramBotToken: nil keeps the stored token, "" clears it, anything else
 // replaces it — so the UI never has to echo the secret back.
 type SettingsUpdate struct {
 	NotifyDaysBeforeDue int
-	EmailEnabled        bool
-	PushEnabled         bool
 	TelegramEnabled     bool
 	TelegramBotToken    *string
 	TelegramChatID      *string
@@ -73,7 +73,7 @@ func trimmedOrNil(v *string) *string {
 }
 
 func (s *notificationService) UpdateSettings(ctx context.Context, userID uuid.UUID, in SettingsUpdate) (*models.NotificationSettings, error) {
-	if in.NotifyDaysBeforeDue < 0 {
+	if in.NotifyDaysBeforeDue < 0 || in.NotifyDaysBeforeDue > maxNotifyDays {
 		return nil, ErrInvalidNotifyDays
 	}
 	current, err := s.repo.GetSettings(ctx, userID)
@@ -84,8 +84,6 @@ func (s *notificationService) UpdateSettings(ctx context.Context, userID uuid.UU
 	next := &models.NotificationSettings{
 		UserID:              userID,
 		NotifyDaysBeforeDue: in.NotifyDaysBeforeDue,
-		EmailEnabled:        in.EmailEnabled,
-		PushEnabled:         in.PushEnabled,
 		TelegramEnabled:     in.TelegramEnabled,
 		TelegramChatID:      trimmedOrNil(in.TelegramChatID),
 		// Token gönderilmediyse mevcut şifreli değer olduğu gibi korunur.

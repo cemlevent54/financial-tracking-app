@@ -1,0 +1,16 @@
+{
+  "name": "finans-app-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "record": "node demo/record.mjs",
+    "record:tour": "node demo/record.mjs --tour"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22",
+    "typescript": "^5"
+  }
+}

@@ -26,6 +26,7 @@ import { apiKeysApi, type ApiKey } from "@/lib/api/api-keys";
 import { useAuth } from "@/lib/auth-context";
 import { useConfirm } from "@/hooks/use-confirm";
 import { ListSkeleton } from "@/components/ui/skeletons";
+import { ApiKeyUsage } from "./api-key-usage";
 
 function formatDate(value: string | null) {
   if (!value) return "—";
@@ -150,7 +151,7 @@ export function ApiKeyManager() {
   }
 
   return (
-    <>
+    <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>API Anahtarları</CardTitle>
@@ -259,6 +260,8 @@ export function ApiKeyManager() {
         </CardContent>
       </Card>
 
+      <ApiKeyUsage keys={keys} />
+
       <Dialog open={!!rawKey} onOpenChange={(open) => !open && setRawKey(null)}>
         <DialogContent>
           <DialogHeader>
@@ -279,6 +282,6 @@ export function ApiKeyManager() {
         </DialogContent>
       </Dialog>
       {confirmDialog}
-    </>
+    </div>
   );
 }
