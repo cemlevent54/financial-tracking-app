@@ -4,6 +4,7 @@ import (
 	"context"
 	"finans-app-backend/internal/models"
 	"finans-app-backend/internal/modules/exchangerates"
+	"finans-app-backend/internal/modules/instrumentprices"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ type fakeInvRepo struct {
 	Repository
 	inv         *models.Investment
 	upsertCalls int
+	value       float64
 }
 
 func (f *fakeInvRepo) GetByID(context.Context, uuid.UUID, uuid.UUID) (*models.Investment, error) {
@@ -32,8 +34,9 @@ func (f *fakeInvRepo) GetByID(context.Context, uuid.UUID, uuid.UUID) (*models.In
 }
 func (f *fakeInvRepo) GetInstrumentType(context.Context, uuid.UUID) (string, error) { return "hisse", nil }
 func (f *fakeInvRepo) SumQuantity(context.Context, uuid.UUID) (float64, error)      { return 2, nil }
-func (f *fakeInvRepo) UpsertAutoValue(context.Context, uuid.UUID, float64, time.Time) (*models.InvestmentValue, error) {
+func (f *fakeInvRepo) UpsertAutoValue(_ context.Context, _ uuid.UUID, value float64, _ time.Time) (*models.InvestmentValue, error) {
 	f.upsertCalls++
+	f.value = value
 	return &models.InvestmentValue{}, nil
 }
 
@@ -119,6 +122,38 @@ func TestPricingClassOnTypes(t *testing.T) {
 		check("update", err)
 		if repo.setPricing != c.set {
 			t.Fatalf("%s: setPricing = %v, want %v", c.name, repo.setPricing, c.set)
+		}
+	}
+}
+
+type fakePrices struct {
+	instrumentprices.Service
+	price *models.InstrumentPrice
+}
+
+func (f fakePrices) Latest(context.Context, string, string) (*models.InstrumentPrice, error) {
+	if f.price == nil {
+		return nil, instrumentprices.ErrInstrumentPriceNotFound
+	}
+	return f.price, nil
+}
+
+// DEMO_MODE: değer kayıtlı fiyatla hesaplanır; fiyat yoksa anlaşılır hata döner.
+func TestComputeValue_StoredPrices(t *testing.T) {
+	code, market := "THYAO", "TR"
+	newRepo := func() *fakeInvRepo {
+		return &fakeInvRepo{inv: &models.Investment{SymbolCode: &code, InstrumentMarket: &market}}
+	}
+	repo := newRepo()
+	svc := NewService(repo, fakePrices{price: &models.InstrumentPrice{Price: 342.75, Market: "TR"}}, noRates{}, nil, WithStoredPrices(true))
+	if _, err := svc.ComputeValue(context.Background(), uuid.New(), uuid.New()); err != nil || repo.upsertCalls != 1 || repo.value != 685.5 {
+		t.Fatalf("err=%v calls=%d value=%v", err, repo.upsertCalls, repo.value)
+	}
+	for name, p := range map[string]*models.InstrumentPrice{"fiyat yok": nil, "başka piyasa": {Price: 1, Market: "US"}} {
+		repo := newRepo()
+		svc := NewService(repo, fakePrices{price: p}, noRates{}, nil, WithStoredPrices(true))
+		if _, err := svc.ComputeValue(context.Background(), uuid.New(), uuid.New()); err != ErrDemoPriceNotAvailable || repo.upsertCalls != 0 {
+			t.Fatalf("%s: err=%v calls=%d", name, err, repo.upsertCalls)
 		}
 	}
 }

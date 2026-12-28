@@ -66,6 +66,8 @@ Supabase yalnızca **yönetilen PostgreSQL** olarak kullanılır; Supabase Auth/
 
 ### 2.2 Tablo ve İlişki Özeti
 
+24 tablo (`schema_migrations` hariç):
+
 ```
 users                  (1) ── (N) kullanıcıya ait tüm tablolar (user_id)
 users                  (1) ── (N) refresh_tokens, api_keys, user_integrations
@@ -455,6 +457,7 @@ backend/
 │   ├── api/          # HTTP API (açılışta kur tazeleme + tekrarlayan işlem üretimi bir kez çalışır)
 │   ├── worker/       # Zamanlı görevler (§5)
 │   ├── migrate/      # Gömülü migration'ları çalıştırır (up / down / goto / version)
+│   ├── seed/         # Demo kullanıcısı ve örnek veri (§3.5)
 │   ├── errcodes/     # Hata kodu kataloğunu frontend'e TypeScript olarak üretir (§4.3)
 │   └── resetdb/      # users ve schema_migrations dışındaki verileri boşaltır (--yes olmadan sadece listeler)
 ├── internal/
@@ -462,13 +465,15 @@ backend/
 │   ├── http/         # Router (server.go), middleware (auth, audit, request meta), response
 │   ├── modules/      # Özellik modülleri: handler → service → repository
 │   ├── jobs/         # Worker görevleri
+│   ├── demo/         # Örnek veri planı ve yükleyicisi (§3.5)
+│   ├── asof/         # Geçmiş bir günün tarihini context ile taşır (yalnızca seed kullanır)
 │   ├── secrets/      # AES-256-GCM şifreleme
 │   ├── models/, config/, dependencies/
 ├── infrastructure/
 │   ├── db/migrations/   # golang-migrate SQL çiftleri (.up / .down)
-│   ├── db/seeds/        # Opsiyonel referans veri (make seed)
 │   └── externalapi/     # CollectAPI, Fonoloji, Finnhub, TCMB istemcileri
 ├── scripts/          # check-migrations.sh (migration veri taşıma kontrolü)
+├── Dockerfile        # api, worker, migrate ve seed tek imajda
 ├── docs/             # Swagger (make swagger)
 └── Makefile
 ```
@@ -500,8 +505,20 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 
 ### 3.4 Testler
 - Backend: `go test ./...` — net varlık formülü, portföy geçmişi, çapraz kur ve transfer yönü, US değer hesaplama, hedef ilerlemesi, temettü senkronizasyonu, Telegram/LLM istemcileri, şifreleme, hata kataloğu ve yanıt sözleşmesi.
-- Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration ./...`.
+- Veritabanı isteyen testler: `TEST_DATABASE_URL=<yerel, migration'ları uygulanmış veritabanı> go test -tags integration -p 1 ./...`. `TEST_DATABASE_URL` boş bir test veritabanı olmalıdır (demo kullanıcısını sıfırlar, örnek fiyat ekler).
 - Frontend: `npm test` (Node test runner) — kur çevrimi ve API hata çevirisi.
+
+### 3.5 Demo Modu ve Örnek Veri
+API anahtarı olmadan dolu bir uygulama görmek içindir: `docker compose up --build` → `http://localhost:8000` → "Demo hesabıyla dene".
+
+- **`DEMO_MODE=true`:** TCMB, CollectAPI, Fonoloji ve Finnhub'a hiç istek atılmaz. Worker bu görevleri kaydetmez (§5), API açılışta kur tazelemez, "Şimdi Hesapla" veritabanındaki son fiyatı kullanır (§8.6), temettü senkronizasyonu reddedilir (§8.7). Hesaplama, tekrarlayan işlem ve snapshot görevleri çalışır. Telegram ve LLM çağrıları yalnızca kullanıcı kendi ayarını girerse yapılır.
+- **`cmd/seed`** (`make seed`, `make seed-reset`): `demo@example.com` / `demo12345` kullanıcısını ve içinde bulunulan ay + önceki 6 ayın verisini oluşturur. Tarihler çalıştırıldığı güne görelidir, rastgelelik sabit tohumludur. Kişi, tutar ve fiyatların tümü **örnektir**; kodlar gerçek (THYAO, BIMAS, VOO, MAC) olsa da fiyatlar piyasa verisi değildir.
+- Dönem gün gün, uygulamanın kendi servisleriyle işlenir (işlemler → kasa bakiyesi, tekrarlayan üretim, adet × fiyat, net varlık); formül kopyalanmaz. Geçmiş gün `internal/asof` ile context'te taşınır: bakiye satırları o güne yazılır, kur ve fiyat o güne kadarki son kayıttan okunur.
+- **Tekrar çalıştırma:** Kullanıcı varsa hiçbir şey değişmez. Seed bitene kadar kullanıcı pasif işaretlidir; yarıda kalan çalıştırma bir sonrakinde baştan yapılır. `--reset` yalnızca demo kullanıcısının satırlarını siler.
+- **Global tablolar:** `exchange_rates` ve `instrument_prices`'a yalnızca o gün için kayıt yoksa `source='manual'` satır eklenir; mevcut satır değişmez ve silinmez.
+- **Koruma:** `APP_ENV=production` iken ya da veritabanı sunucusu yerel değilse çalışmaz (ikincisi `--allow-remote` ile geçilir).
+- `DEMO_CLAUDE_API_KEY` / `DEMO_GEMINI_API_KEY` doluysa demo kullanıcısına şifreli olarak tanımlanır. Yalnızca veri oluşturulurken okunur; sonradan eklemek için `--reset` gerekir.
+- **`docker-compose.yml`:** `db` → `migrate` → `seed` → `api` (8080), `worker`, `web` (8000). Portlar yalnızca `127.0.0.1`'e açılır; sır varsayılanları demoya özeldir. Saat dilimi Europe/Istanbul'dur. `NEXT_PUBLIC_*` değerleri web imajına build sırasında gömülür.
 - Duman testi: `cd e2e && npm test` (Playwright, çalışan uygulamaya karşı) — her sayfa ve sekme, eski URL yönlendirmeleri, kart ekstresi ve borcun net varlığa etkisi. Sekme/yönlendirme beklentileri `e2e/routes.ts` içindedir; sekmeler değişince aynı commit'te güncellenir.
 
 ---
@@ -593,6 +610,8 @@ Veri taşıyan migration'lar (000040+) `make check-migrations` ile doğrulanır:
 | `check_price_alerts` | Her 15 dk | Eşiği geçen alarmlar için Telegram mesajı (bir kez) |
 | `ai_monthly_insights` | Her ayın 1'i 09:10 | LLM anahtarı olan kullanıcılar için geçen ayın portföy yorumu + bildirim |
 
+`DEMO_MODE=true` iken `fetch_*` ve `sync_us_dividends` görevleri kaydedilmez (§3.5).
+
 `SECRETS_ENCRYPTION_KEY` (veya `JWT_SECRET`) yoksa sır gerektiren görevler (Telegram, AI) kaydedilmez.
 
 ---
@@ -624,7 +643,7 @@ Menü 5 sayfadır; alt bölümler URL'de `?tab=` ile tutulan sekmelerdir (geri t
 | `/varliklarim` | Üstte net varlık özeti ve net varlık trendi; Portföy · Nakit · Kartlar ve Borçlar |
 | `/raporlar` | Aylık Özet · Harcamalar |
 | `/ayarlar` | Kategoriler (gelir/gider kategorileri + yatırım türleri) · Bağlantılar (Telegram ve son ödeme hatırlatması, LLM anahtarları, API anahtarları ve son kullanımları) |
-| `/login`, `/register` | |
+| `/login`, `/register` | `NEXT_PUBLIC_DEMO_MODE=true` ise girişte "Demo hesabıyla dene" düğmesi (aynı giriş ucunu kullanır) |
 
 Bildirimler üst bardaki çandadır. Eski adresler (`/portfoy`, `/borclar`, `/takvim` vb.) ve kaldırılan sekmeler (`/ayarlar?tab=bildirimler`, `entegrasyonlar`, `hesap-gecmisi`; `/raporlar?tab=net-varlik`) `next.config.mjs`'te yeni yerlerine yönlendirilir.
 
@@ -695,9 +714,11 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
   Sınıfı olmayan bir türde "Şimdi Hesapla" `investments.not_instrument_backed` hatası verir. `PUT /investment-types/{id}` gövdesinde `pricing_class` gönderilmezse mevcut değer korunur, `""` ise temizlenir.
 - **Değer:** güncel adet × fiyat. US fiyatları USD'dir ve USDTRY ile TRY'ye çevrilip kaydedilir; kur yoksa değer yazılmaz.
 - **"Şimdi Hesapla":** Her zaman canlı fiyat çeker ve fiyatı `instrument_prices`'a da yazar. "Tümünü Hesapla" asenkron çalışır; ilerlemesi sorgulanabilir. Görev durumu API sürecinin belleğindedir: tamamlananlar 30 dk, takılı kalanlar 24 saat sonra temizlenir; birden çok API instance'ı ya da yeniden başlatma durumu paylaşmaz.
+- **`DEMO_MODE`:** Canlı fiyat çekilmez, `instrument_prices`'taki son satır kullanılır; satır yoksa `investments.demo_price_not_available` hatası döner.
 
 ### 8.7 Temettüler
 - ABD hisseleri Finnhub'dan otomatik gelir: ex-date öncesi elde tutulan adet × hisse başı tutar. Aynı yatırım ve ex-date için tek kayıt oluşur.
+- `DEMO_MODE`'da senkronizasyon `dividends.sync_disabled` hatası verir.
 - TR hisseleri elle girilir.
 - **Kasaya yansıtma:** Seçilen hesaba "Temettü" kategorisinde (yoksa açılır) bir gelir işlemi yazılır. Ödeme günü gelmemişse işlem `pending` olur. USD temettü TRY hesaba kurla çevrilir.
 - Temettü silinirse bağlı işlem de silinir. İşlem ayrıca silinirse bağ kopar, temettü kaydı kalır.
@@ -737,12 +758,16 @@ Bir kuralın işlemi, günü geldiğinde (`transaction_date <= bugün`) `pending
 ### 10.1 Bilinen Açık İşler
 - **İngilizce çeviri:** Kabuk dışındaki ekran metinleri (yöneticiler, raporlar, bileşen toast'ları) henüz `t()` ile çevrilmedi.
 
-### 10.2 Faz 3 — Bildirim Gönderimi ve Harici Erişim
+### 10.2 Sonraki Adımlar
+- Fiş fotoğrafından işlem ekleme.
+- Salt okunur MCP sunucusu (mevcut `api_keys` ve `audit_logs` üzerine; bu iki tablo bunun için korunur).
+
+### 10.3 Faz 3 — Bildirim Gönderimi ve Harici Erişim
 - E-posta ve push bildirim gönderimi (ayarlarıyla birlikte; eski, hiçbir şey göndermeyen iki düğme 000041'de kaldırıldı).
 - API anahtarları için anahtar bazlı rate limiting.
 - Harici erişim için webhook vb. ihtiyaçların değerlendirilmesi.
 
-### 10.3 Faz 4 — Mobil Uygulama (React Native / Expo)
+### 10.4 Faz 4 — Mobil Uygulama (React Native / Expo)
 - Aynı API ve veritabanı; yalnızca yeni istemci.
 - Auth: aynı JWT + refresh akışı, refresh token Expo SecureStore'da.
 - Ekranlar: Panel, gelir/gider ekleme ve listeleme, takvim, portföy.
@@ -757,7 +782,9 @@ financial-tracking-app/
 ├── frontend/     # Next.js — app/, components/, lib/ (api, i18n), public/
 ├── backend/      # Go — cmd/, internal/, infrastructure/, docs/
 ├── e2e/          # Playwright duman testi (kendi package.json'u)
+├── e2e/          # Playwright duman testi
 ├── docs/SPEC.md  # Bu doküman
+├── docker-compose.yml  # Anahtarsız yerel demo (§3.5)
 ├── README.md     # Tanıtım ve kurulum
 └── CLAUDE.md     # Geliştirme kuralları
 ```

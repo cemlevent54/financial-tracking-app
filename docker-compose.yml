@@ -1,0 +1,90 @@
+# Anahtarsız yerel demo: `docker compose up --build` → http://localhost:8000
+# Sırlar yalnızca demo içindir; gerçek kurulum için README'ye bak.
+name: financial-tracking-app
+
+x-backend: &backend
+  build: ./backend
+  image: financial-tracking-app-backend
+  environment: &backend-env
+    DATABASE_URL: &db-url postgresql://postgres:postgres@db:5432/finans?sslmode=disable
+    DATABASE_POOL_URL: *db-url
+    JWT_SECRET: ${JWT_SECRET:-demo-only-not-secret}
+    SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-demo-only-not-secret}
+    APP_ENV: development
+    COOKIE_SECURE: "false"
+    ALLOWED_ORIGINS: http://localhost:8000
+    DEMO_MODE: "true"
+
+services:
+  db:
+    image: postgres:16-alpine
+    # Tarihler uygulamayla aynı güne göre hesaplansın.
+    command: ["postgres", "-c", "timezone=Europe/Istanbul"]
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: finans
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "finans"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    command: ["migrate", "up"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Demo kullanıcısı varsa hiçbir şey yapmaz. Yenilemek için:
+  #   docker compose run --rm seed --reset
+  seed:
+    <<: *backend
+    entrypoint: ["seed"]
+    command: []
+    environment:
+      <<: *backend-env
+      DEMO_CLAUDE_API_KEY: ${DEMO_CLAUDE_API_KEY:-}
+      DEMO_GEMINI_API_KEY: ${DEMO_GEMINI_API_KEY:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *backend
+    command: ["api"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    <<: *backend
+    command: ["worker"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8080
+        NEXT_PUBLIC_DEMO_MODE: "true"
+    image: financial-tracking-app-web
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

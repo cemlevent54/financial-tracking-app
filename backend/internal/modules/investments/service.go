@@ -2,6 +2,7 @@ package investments
 
 import (
 	"context"
+	"errors"
 	"finans-app-backend/infrastructure/externalapi"
 	"finans-app-backend/internal/apperr"
 	"finans-app-backend/internal/models"
@@ -31,6 +32,9 @@ var (
 	ErrNotInstrumentBacked        = apperr.Define("investments.not_instrument_backed", http.StatusBadRequest, "the investment type has no pricing class; select one for automatic pricing", "Otomatik fiyatlama için yatırım türünün fiyatlama sınıfı seçilmeli (Ayarlar > Kategoriler).")
 	ErrNoQuantity                 = apperr.Define("investments.no_quantity", http.StatusBadRequest, "no unit transactions recorded yet for this investment", "Bu yatırım için henüz adet hareketi yok.")
 	ErrPriceNotAvailable          = apperr.Define("investments.price_not_available", http.StatusBadRequest, "symbol_code was not found in the live CollectAPI price list", "Sembol kodu canlı fiyat listesinde bulunamadı.")
+	// ErrDemoPriceNotAvailable: demo mode never calls a provider, so only
+	// instruments with a stored price can be valued.
+	ErrDemoPriceNotAvailable = apperr.Define("investments.demo_price_not_available", http.StatusBadRequest, "demo mode uses stored prices only and there is none for this symbol_code", "Demo modunda yalnızca kayıtlı örnek fiyatlar kullanılır; bu sembol için kayıtlı fiyat yok.")
 	// ErrExchangeRateUnavailable is returned for US-market instruments when no
 	// valid USDTRY rate exists in exchange_rates — the USD price must never be
 	// stored as if it were TRY.
@@ -85,6 +89,21 @@ type investmentService struct {
 	// computeDelay throttles ProcessComputeAllAsync between instruments to
 	// respect external API rate limits.
 	computeDelay time.Duration
+	// storedPrices: value with the latest instrument_prices row instead of
+	// fetching a live price (DEMO_MODE).
+	storedPrices bool
+}
+
+type Option func(*investmentService)
+
+// WithStoredPrices turns off live price requests when enabled (DEMO_MODE).
+func WithStoredPrices(enabled bool) Option {
+	return func(s *investmentService) {
+		if enabled {
+			s.storedPrices = true
+			s.computeDelay = 0
+		}
+	}
 }
 
 // NewService wires the investments service. rateSvc is the TCMB-backed
@@ -92,11 +111,15 @@ type investmentService struct {
 // US instrument values are converted with a single, consistent USDTRY rate.
 // taskStore holds "Tümünü Hesapla" task state; nil falls back to an
 // in-memory store.
-func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service, taskStore TaskStore) Service {
+func NewService(repo Repository, priceSvc instrumentprices.Service, rateSvc exchangerates.Service, taskStore TaskStore, opts ...Option) Service {
 	if taskStore == nil {
 		taskStore = NewMemoryTaskStore(DefaultTaskTTL)
 	}
-	return &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc, taskStore: taskStore, computeDelay: time.Second}
+	s := &investmentService{repo: repo, priceSvc: priceSvc, rateSvc: rateSvc, taskStore: taskStore, computeDelay: time.Second}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ConvertUSDToTRY converts a USD amount to TRY with the given USDTRY rate. It
@@ -437,9 +460,45 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		}
 	}
 
-	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, *inv.SymbolCode)
+	var price float64
+	if s.storedPrices {
+		price, err = s.storedPrice(ctx, instrumentType, market, *inv.SymbolCode)
+	} else {
+		price, err = s.refreshPrice(ctx, instrumentType, market, *inv.SymbolCode)
+	}
 	if err != nil {
 		return nil, err
+	}
+
+	autoValue := quantity * price
+	if market == "US" {
+		autoValue, err = ConvertUSDToTRY(autoValue, usdTry)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	today := time.Now().Truncate(24 * time.Hour)
+	return s.repo.UpsertAutoValue(ctx, investmentID, autoValue, today)
+}
+
+// storedPrice returns the latest instrument_prices row for the instrument.
+func (s *investmentService) storedPrice(ctx context.Context, instrumentType, market, symbolCode string) (float64, error) {
+	p, err := s.priceSvc.Latest(ctx, instrumentType, symbolCode)
+	if errors.Is(err, instrumentprices.ErrInstrumentPriceNotFound) || (err == nil && p.Market != market) {
+		return 0, ErrDemoPriceNotAvailable
+	}
+	if err != nil {
+		return 0, err
+	}
+	return p.Price, nil
+}
+
+// refreshPrice fetches the live price and stores it in instrument_prices.
+func (s *investmentService) refreshPrice(ctx context.Context, instrumentType, market, symbolCode string) (float64, error) {
+	price, priceDate, err := s.fetchLivePrice(ctx, instrumentType, market, symbolCode)
+	if err != nil {
+		return 0, err
 	}
 
 	source := "collectapi"
@@ -456,7 +515,7 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 	}
 
 	if err := s.priceSvc.Upsert(ctx, &models.InstrumentPrice{
-		InstrumentCode: *inv.SymbolCode,
+		InstrumentCode: symbolCode,
 		InstrumentType: instrumentType,
 		Market:         market,
 		Price:          price,
@@ -464,19 +523,9 @@ func (s *investmentService) ComputeValue(ctx context.Context, investmentID, user
 		PriceDate:      priceDate,
 		Source:         source,
 	}); err != nil {
-		return nil, err
+		return 0, err
 	}
-
-	autoValue := quantity * price
-	if market == "US" {
-		autoValue, err = ConvertUSDToTRY(autoValue, usdTry)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	today := time.Now().Truncate(24 * time.Hour)
-	return s.repo.UpsertAutoValue(ctx, investmentID, autoValue, today)
+	return price, nil
 }
 
 // fetchLivePrice calls the right CollectAPI/Fonoloji endpoint for the given

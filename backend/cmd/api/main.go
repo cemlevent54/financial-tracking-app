@@ -109,7 +109,7 @@ func main() {
 	exchangeRatesHandler := exchangerates.NewHandler(exchangeRatesSvc)
 
 	investmentsRepo := investments.NewRepository(pool)
-	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc, exchangeRatesSvc, investments.NewMemoryTaskStore(investments.DefaultTaskTTL))
+	investmentsSvc := investments.NewService(investmentsRepo, instrumentPricesSvc, exchangeRatesSvc, investments.NewMemoryTaskStore(investments.DefaultTaskTTL), investments.WithStoredPrices(config.DemoMode()))
 	investmentsHandler := investments.NewHandler(investmentsSvc)
 
 	transactionsSvc := transactions.NewService(transactionsRepo, exchangeRatesSvc)
@@ -152,7 +152,7 @@ func main() {
 	auditLogsSvc := auditlogs.NewService(auditLogsRepo)
 	auditLogsHandler := auditlogs.NewHandler(auditLogsSvc)
 
-	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool), transactionsSvc))
+	dividendsHandler := dividends.NewHandler(dividends.NewService(dividends.NewRepository(pool), transactionsSvc, dividends.WithSyncDisabled(config.DemoMode())))
 	priceAlertsHandler := pricealerts.NewHandler(pricealerts.NewService(pricealerts.NewRepository(pool)))
 
 	notificationsRepo := notifications.NewRepository(pool)
@@ -194,13 +194,17 @@ func main() {
 	}()
 
 	// Açılışta bir kez USDTRY kurunu tazeler (son auto kayıt 10 dk'dan taze ise no-op).
-	go func() {
-		bootCtx, bootCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer bootCancel()
-		if err := jobs.FetchExchangeRate(bootCtx, pool); err != nil {
-			log.Printf("boot fetch_exchange_rate failed: %v", err)
-		}
-	}()
+	if config.DemoMode() {
+		log.Println("DEMO_MODE: dış fiyat/kur/temettü istekleri kapalı, kayıtlı örnek fiyatlar kullanılıyor")
+	} else {
+		go func() {
+			bootCtx, bootCancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer bootCancel()
+			if err := jobs.FetchExchangeRate(bootCtx, pool); err != nil {
+				log.Printf("boot fetch_exchange_rate failed: %v", err)
+			}
+		}()
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {

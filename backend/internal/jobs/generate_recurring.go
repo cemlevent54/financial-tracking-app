@@ -28,24 +28,38 @@ type recurringRuleRow struct {
 // asOf'un bulunduğu ay ve bir önceki ay taranır. Aynı kural+ay için tekrar çalıştırıldığında
 // var olan kaydı bulup atlar (idempotent).
 func GenerateRecurring(ctx context.Context, db *pgxpool.Pool, asOf time.Time) error {
+	total, err := generateRecurring(ctx, db, nil, asOf)
+	if err != nil {
+		return err
+	}
+	log.Printf("generate_recurring: %d transaction(s) created (as of %s)", total, asOf.Format("2006-01-02"))
+	return nil
+}
+
+// GenerateUserRecurring aynı üretimi tek kullanıcı için yapar (demo seed).
+func GenerateUserRecurring(ctx context.Context, db *pgxpool.Pool, userID uuid.UUID, asOf time.Time) error {
+	_, err := generateRecurring(ctx, db, &userID, asOf)
+	return err
+}
+
+func generateRecurring(ctx context.Context, db *pgxpool.Pool, userID *uuid.UUID, asOf time.Time) (int, error) {
 	asOf = time.Date(asOf.Year(), asOf.Month(), asOf.Day(), 0, 0, 0, 0, time.UTC)
 	currentMonthStart := time.Date(asOf.Year(), asOf.Month(), 1, 0, 0, 0, 0, time.UTC)
 	previousMonthStart := currentMonthStart.AddDate(0, -1, 0)
 
 	total := 0
 	for _, monthStart := range []time.Time{previousMonthStart, currentMonthStart} {
-		n, err := generateForMonth(ctx, db, monthStart, asOf)
+		n, err := generateForMonth(ctx, db, userID, monthStart, asOf)
 		if err != nil {
-			return err
+			return total, err
 		}
 		total += n
 	}
 
-	log.Printf("generate_recurring: %d transaction(s) created (as of %s)", total, asOf.Format("2006-01-02"))
-	return nil
+	return total, nil
 }
 
-func generateForMonth(ctx context.Context, db *pgxpool.Pool, monthStart, asOf time.Time) (int, error) {
+func generateForMonth(ctx context.Context, db *pgxpool.Pool, userID *uuid.UUID, monthStart, asOf time.Time) (int, error) {
 	monthEnd := monthStart.AddDate(0, 1, 0)
 
 	rows, err := db.Query(ctx, `
@@ -54,7 +68,8 @@ func generateForMonth(ctx context.Context, db *pgxpool.Pool, monthStart, asOf ti
 		WHERE is_active = TRUE
 		  AND start_date < $1
 		  AND (end_date IS NULL OR end_date >= $2)
-	`, monthEnd, monthStart)
+		  AND ($3::uuid IS NULL OR user_id = $3::uuid)
+	`, monthEnd, monthStart, userID)
 	if err != nil {
 		return 0, err
 	}

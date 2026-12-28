@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/apperr"
+	"finans-app-backend/internal/asof"
 	"finans-app-backend/internal/models"
 	"fmt"
 	"net/http"
@@ -187,8 +188,8 @@ func (r *transactionRepository) AdjustAccountBalance(ctx context.Context, accoun
 
 	_, err = r.db.Exec(ctx, `
 		INSERT INTO cash_balances (id, account_id, balance, currency, balance_date, note)
-		VALUES ($1, $2, $3, $4, CURRENT_DATE, $5)
-	`, uuid.New(), accountID, latestBalance+deltaSigned, currency, note)
+		VALUES ($1, $2, $3, $4, COALESCE($6::date, CURRENT_DATE), $5)
+	`, uuid.New(), accountID, latestBalance+deltaSigned, currency, note, asof.Date(ctx))
 	return err
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"finans-app-backend/internal/apperr"
+	"finans-app-backend/internal/asof"
 	"finans-app-backend/internal/models"
 	"math"
 	"net/http"
@@ -58,7 +59,7 @@ func scanDebt(row pgx.Row) (*models.Debt, error) {
 
 func insertBalance(ctx context.Context, tx pgx.Tx, id uuid.UUID, d *models.Debt) error {
 	_, err := tx.Exec(ctx, `INSERT INTO liability_balances (id, liability_id, balance, currency, snapshot_date, status)
-	      VALUES ($1,$2,$3,$4,CURRENT_DATE,'pending')`, id, d.ID, d.Balance, d.Currency)
+	      VALUES ($1,$2,$3,$4,COALESCE($5::date, CURRENT_DATE),'pending')`, id, d.ID, d.Balance, d.Currency, asof.Date(ctx))
 	return err
 }
 

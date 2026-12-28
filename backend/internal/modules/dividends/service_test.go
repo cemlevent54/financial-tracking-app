@@ -209,3 +209,15 @@ func TestDelete_RemovesLinkedTransaction(t *testing.T) {
 		t.Fatal("dividend not deleted")
 	}
 }
+
+// DEMO_MODE: senkronizasyon Finnhub'a hiç gitmeden reddedilir.
+func TestSyncUS_Disabled(t *testing.T) {
+	svc := NewService(&fakeRepo{holdings: []USHolding{{Symbol: "VOO"}}}, nil, WithSyncDisabled(true)).(*dividendService)
+	svc.fetch = func(context.Context, string, time.Time, time.Time) ([]externalapi.FinnhubDividend, error) {
+		t.Fatal("dış istek atıldı")
+		return nil, nil
+	}
+	if _, err := svc.SyncUS(context.Background(), nil); err != ErrSyncDisabled {
+		t.Fatalf("err = %v", err)
+	}
+}

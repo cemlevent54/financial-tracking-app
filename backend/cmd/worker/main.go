@@ -36,6 +36,20 @@ func main() {
 
 	c := cron.New()
 
+	// DEMO_MODE: dış servislerden (TCMB, CollectAPI, Fonoloji, Finnhub) veri
+	// çeken görevler hiç kaydedilmez; hesaplama görevleri çalışmaya devam eder.
+	addFetchJob := func(name, schedule string, job func()) {
+		if config.DemoMode() {
+			return
+		}
+		if _, err := c.AddFunc(schedule, job); err != nil {
+			log.Fatalf("cron: %s kaydı başarısız: %v", name, err)
+		}
+	}
+	if config.DemoMode() {
+		log.Println("worker: DEMO_MODE açık, dış fiyat/kur/temettü görevleri kaydedilmedi")
+	}
+
 	// Her gün 00:05 — günü gelmiş (bugün veya geçmiş tarihli) aktif kurallardan transactions üretir.
 	if _, err := c.AddFunc("5 0 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -60,15 +74,13 @@ func main() {
 
 	// Her 10 dakikada bir — global USDTRY kurunu TCMB'den tazeler (son auto kayıt
 	// 10 dk'dan taze ise no-op, gerçek istek atılmaz).
-	if _, err := c.AddFunc("@every 10m", func() {
+	addFetchJob("fetch_exchange_rate", "@every 10m", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer jobCancel()
 		if err := jobs.FetchExchangeRate(jobCtx, pool); err != nil {
 			log.Printf("fetch_exchange_rate failed: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: fetch_exchange_rate kaydı başarısız: %v", err)
-	}
+	})
 
 	// Her gün 08:00 — yaklaşan kredi kartı son ödeme günleri için in-app bildirim oluşturur.
 	if _, err := c.AddFunc("0 8 * * *", func() {
@@ -82,59 +94,49 @@ func main() {
 	}
 
 	// Her gün 18:15 — CollectAPI'den BIST hisse fiyatlarını çeker (Faz 2.5).
-	if _, err := c.AddFunc("15 18 * * *", func() {
+	addFetchJob("fetch_stock_prices", "15 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer jobCancel()
 		if err := jobs.FetchStockPrices(jobCtx, pool); err != nil {
 			log.Printf("fetch_stock_prices failed: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: fetch_stock_prices kaydı başarısız: %v", err)
-	}
+	})
 
 	// Her gün 23:45 — Finnhub'dan ABD hisse fiyatlarını çeker.
-	if _, err := c.AddFunc("45 23 * * *", func() {
+	addFetchJob("fetch_us_stock_prices", "45 23 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer jobCancel()
 		if err := jobs.FetchUSStockPrices(jobCtx, pool); err != nil {
 			log.Printf("fetch_us_stock_prices failed: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: fetch_us_stock_prices kaydı başarısız: %v", err)
-	}
+	})
 
 	// Her gün 18:16 — CollectAPI'den döviz kurlarını kod başına çeker (Faz 2.5).
-	if _, err := c.AddFunc("16 18 * * *", func() {
+	addFetchJob("fetch_exchange_prices", "16 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer jobCancel()
 		if err := jobs.FetchExchangePrices(jobCtx, pool); err != nil {
 			log.Printf("fetch_exchange_prices failed: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: fetch_exchange_prices kaydı başarısız: %v", err)
-	}
+	})
 
 	// Her gün 18:17 — Fonoloji'den TEFAS fon fiyatlarını kod başına çeker (Faz 2.5).
-	if _, err := c.AddFunc("17 18 * * *", func() {
+	addFetchJob("fetch_fund_prices", "17 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer jobCancel()
 		if err := jobs.FetchFundPrices(jobCtx, pool); err != nil {
 			log.Printf("fetch_fund_prices failed: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: fetch_fund_prices kaydı başarısız: %v", err)
-	}
+	})
 
 	// Her gün 18:18 — CollectAPI'den altın fiyatlarını tek çağrıda çeker (Faz 2.5).
-	if _, err := c.AddFunc("18 18 * * *", func() {
+	addFetchJob("fetch_gold_prices", "18 18 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer jobCancel()
 		if err := jobs.FetchGoldPrices(jobCtx, pool); err != nil {
 			log.Printf("fetch_gold_prices failed: %v", err)
 		}
-	}); err != nil {
-		log.Fatalf("cron: fetch_gold_prices kaydı başarısız: %v", err)
-	}
+	})
 
 	// Her gün 18:20 — dört fetch job'ından hemen sonra, adet × güncel fiyat ile
 	// investment_values'a source='auto' satır ekler (Faz 2.5).
@@ -165,7 +167,7 @@ func main() {
 	// Senkronizasyon kasaya yazmaz (hangi hesaba gideceği bilinmiyor); bu
 	// yüzden kasa kaydedicisi gerekmez.
 	dividendSvc := dividends.NewService(dividends.NewRepository(pool), nil)
-	if _, err := c.AddFunc("50 23 * * *", func() {
+	addFetchJob("sync_us_dividends", "50 23 * * *", func() {
 		jobCtx, jobCancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer jobCancel()
 		n, err := dividendSvc.SyncUS(jobCtx, nil)
@@ -174,9 +176,7 @@ func main() {
 			return
 		}
 		log.Printf("sync_us_dividends: %d yeni temettü kaydı", n)
-	}); err != nil {
-		log.Fatalf("cron: sync_us_dividends kaydı başarısız: %v", err)
-	}
+	})
 
 	// Kullanıcı sırlarını (LLM anahtarı, Telegram bot token) çözen anahtar.
 	// Yoksa bu sırlara bağlı job'lar (AI yorumu, Telegram) devre dışı kalır.

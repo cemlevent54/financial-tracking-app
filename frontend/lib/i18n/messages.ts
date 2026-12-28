@@ -40,6 +40,8 @@ const tr = {
   "login.noToken": "Erişim jetonu alınamadı",
   "login.noAccount": "Hesabın yok mu?",
   "login.toRegister": "Kayıt ol",
+  "login.demo": "Demo hesabıyla dene",
+  "login.demoHint": "Örnek verilerle dolu bir hesap; kayıt gerekmez.",
 
   "register.title": "Hesabını oluştur",
   "register.subtitle": "Birkaç saniye, sonra panelin hazır.",
@@ -92,6 +94,8 @@ const en: Record<MessageKey, string> = {
   "login.noToken": "Couldn't get an access token",
   "login.noAccount": "Don't have an account?",
   "login.toRegister": "Sign up",
+  "login.demo": "Try the demo account",
+  "login.demoHint": "An account filled with sample data; no sign-up needed.",
 
   "register.title": "Create your account",
   "register.subtitle": "A few seconds, then your dashboard is ready.",

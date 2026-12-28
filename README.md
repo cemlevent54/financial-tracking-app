@@ -130,6 +130,25 @@ flowchart TB
 
 ---
 
+#### Quick start (demo)
+
+The only requirement is Docker. No API keys, no accounts.
+
+```cmd
+git clone https://github.com/cemlevent54/financial-tracking-app.git
+cd financial-tracking-app
+docker compose up --build
+```
+
+Open `http://localhost:8000` and click **"Demo hesabıyla dene"** (Try the demo account). The demo user (`demo@example.com` / `demo12345`) comes with about six months of sample transactions, cards, a loan and a portfolio.
+
+- All names, amounts and prices are **sample data**, not market data. In demo mode the app never calls a price provider.
+- Starting it again keeps your changes. To rebuild the sample data: `docker compose run --rm seed --reset`. To remove everything: `docker compose down -v`.
+- Optional: set `DEMO_CLAUDE_API_KEY` or `DEMO_GEMINI_API_KEY` before the first start to try the AI commentary.
+- Ports 8080 (API) and 8000 (web) must be free; both are only reachable from your own machine.
+
+#### Full setup
+
 **0. Requirements**
 
 - Go 1.24+
@@ -193,6 +212,7 @@ financial-tracking-app/
 │   │   ├── api/              # HTTP API entry point
 │   │   ├── worker/           # Scheduled background jobs
 │   │   ├── migrate/          # Database migration runner
+│   │   ├── seed/             # Demo user and sample data
 │   │   └── errcodes/         # Exports error codes to the frontend
 │   ├── internal/
 │   │   ├── modules/          # Features: accounts, transactions, investments, ...
@@ -207,6 +227,8 @@ financial-tracking-app/
 │   ├── app/                  # Pages: dashboard, transactions, assets, reports, settings
 │   ├── components/           # UI components
 │   └── lib/                  # API client, i18n, helpers
+├── e2e/                      # Playwright smoke tests
+├── docker-compose.yml        # Local demo, no API keys needed
 └── docs/
     └── SPEC.md               # Detailed design, current state and open items (Turkish)
 ```

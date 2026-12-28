@@ -23,6 +23,8 @@ const legacyTabRedirects = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Docker imajı yalnızca gereken dosyalarla çalışsın; `next start` etkilenmez.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   async redirects() {
     return [
       ...legacyRedirects.map(([source, destination]) => ({
