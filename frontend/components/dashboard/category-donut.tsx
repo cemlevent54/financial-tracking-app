@@ -17,7 +17,7 @@ export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row">
+    <div className="flex flex-col items-center gap-6 sm:flex-row lg:flex-col">
       <div className="relative h-[180px] w-[180px] shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
